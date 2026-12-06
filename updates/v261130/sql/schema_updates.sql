@@ -121,6 +121,35 @@ SELECT 'HSEG_FIN_INVEST_HIGH_YIELD','body','Investment spam: daily or monthly re
 WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_INVEST_HIGH_YIELD');
 
 -- ---------------------------------------------------------------------
+-- Mail Import: calendars and contacts over CalDAV / CardDAV (#418).
+-- Job options and per-run counters. NULL counters mean the run had no
+-- calendar and contact part. dav_username / dav_password (encrypted like
+-- source_password, deleted with it) are only set when the DAV login differs
+-- from the mail login. dav_selection holds the calendars and address books
+-- the administrator ticked or unticked, one "+path" or "-path" per line.
+-- FRESH-INSTALL: covered-by config/database/hermes_install.sql  creates the same columns
+-- ---------------------------------------------------------------------
+ALTER TABLE mail_import_jobs
+  ADD COLUMN IF NOT EXISTS dav_enabled TINYINT(3) NOT NULL DEFAULT 0 AFTER io_timeout,
+  ADD COLUMN IF NOT EXISTS dav_url VARCHAR(512) DEFAULT NULL AFTER dav_enabled,
+  ADD COLUMN IF NOT EXISTS carddav_url VARCHAR(512) DEFAULT NULL AFTER dav_url,
+  ADD COLUMN IF NOT EXISTS dav_username VARCHAR(255) DEFAULT NULL AFTER carddav_url,
+  ADD COLUMN IF NOT EXISTS dav_password TEXT DEFAULT NULL AFTER dav_username,
+  ADD COLUMN IF NOT EXISTS dav_selection TEXT DEFAULT NULL AFTER dav_password;
+
+ALTER TABLE mail_import_runs
+  ADD COLUMN IF NOT EXISTS phase VARCHAR(8) NOT NULL DEFAULT 'mail' AFTER token,
+  ADD COLUMN IF NOT EXISTS dav_token CHAR(32) DEFAULT NULL AFTER phase,
+  ADD COLUMN IF NOT EXISTS calendars_found INT(11) DEFAULT NULL AFTER messages_after,
+  ADD COLUMN IF NOT EXISTS events_created INT(11) DEFAULT NULL AFTER calendars_found,
+  ADD COLUMN IF NOT EXISTS events_skipped INT(11) DEFAULT NULL AFTER events_created,
+  ADD COLUMN IF NOT EXISTS events_failed INT(11) DEFAULT NULL AFTER events_skipped,
+  ADD COLUMN IF NOT EXISTS addressbooks_found INT(11) DEFAULT NULL AFTER events_failed,
+  ADD COLUMN IF NOT EXISTS contacts_created INT(11) DEFAULT NULL AFTER addressbooks_found,
+  ADD COLUMN IF NOT EXISTS contacts_skipped INT(11) DEFAULT NULL AFTER contacts_created,
+  ADD COLUMN IF NOT EXISTS contacts_failed INT(11) DEFAULT NULL AFTER contacts_skipped;
+
+-- ---------------------------------------------------------------------
 -- Version stamp -- MUST be the last statement (advances build_no so
 -- the update orchestrator records this release as applied).
 -- FRESH-INSTALL: n/a  the installer sets build_no directly for a fresh install

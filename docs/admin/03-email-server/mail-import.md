@@ -2,7 +2,10 @@
 
 Admin path: **Email Server > Mail Import**
 (`view_mail_import.cfm`, `inc/mail_import_actions.cfm`,
-`schedule/mail_import.cfm`, `scripts/mail_import_run.sh` in `hermes_dovecot`).
+`inc/mail_import_validate.cfm`, `inc/mail_import_test.cfm`,
+`schedule/mail_import.cfm`, `scripts/mail_import_run.sh` in `hermes_dovecot`,
+`/opt/hermes/scripts/dav_import_run.sh` and `dav_import.php` in
+`hermes_nextcloud`).
 
 This page copies mail from another IMAP server into a Hermes mailbox, including
 folders and subscriptions. Use it when you move a mailbox to Hermes.
@@ -12,7 +15,10 @@ folders and subscriptions. Use it when you move a mailbox to Hermes.
 - Running an import again copies only what is new.
 - Each import fills one mailbox. To move several, add one import for each.
 
-Sieve rules, contacts and calendars are not imported.
+Calendars and contacts can be copied too, from the source's CalDAV and
+CardDAV server into the mailbox's Nextcloud account. See
+[Import calendars and contacts](#import-calendars-and-contacts). Sieve rules
+are not imported.
 
 ## Before you start
 
@@ -21,6 +27,8 @@ Sieve rules, contacts and calendars are not imported.
    fit stops before copying anything.
 3. Get the source server's IMAP host, port and encryption, plus the username and
    password. Gmail and similar providers need an app password.
+4. To copy calendars and contacts too, turn on Nextcloud for the mailbox under
+   **Email Server > Mailboxes**, and get the source's CalDAV / CardDAV address.
 
 **Important:** Microsoft 365 no longer accepts passwords over IMAP, so it cannot
 be imported from this page.
@@ -42,13 +50,79 @@ be imported from this page.
      that arrives before your cutover is copied too.
 9. Check **Exclude Folders**, with one folder per line. The Gmail folders listed
    by default hold copies of mail in other folders.
-10. Click **Add Import**.
+10. To copy calendars and contacts as well, tick **Also import calendars &
+    contacts** and fill in the fields below it. See
+    [Import calendars and contacts](#import-calendars-and-contacts).
+11. Click **Test Connection**. See [Test the connection](#test-the-connection).
+12. Click **Add Import**.
 
 The import starts within a minute. Progress and results are under **Recent
 Runs**. If an import fails, the administrator receives an e-mail.
 
 **Important:** with **Encryption** set to **None**, the password and all mail
 cross the network in clear text.
+
+## Test the connection
+
+**Test Connection** in the **Add Import** and **Edit Import** windows logs in
+to the source with what is in the form and copies nothing. It takes up to 45
+seconds. On an edit, blank password fields use the stored passwords.
+
+| Result | Meaning |
+|---|---|
+| **Mail: Logged in. N folders, M messages.** | The login works and every folder answered |
+| **Mail** in yellow, naming folders | The login works, but the source server did not report on those folders within 30 seconds. The import waits longer (the **Timeout** option), so it may still copy them. If the import then fails on them, add them to **Exclude Folders** |
+| **Mail** in red, login refused | Check the **Source Username** and **Source Password** |
+| **Mail** in red, any other error | Check the host, port and encryption, and that Hermes can reach the source (see Troubleshooting below) |
+| **Calendars and contacts: Logged in. Found ...** | Followed by the list of calendars and address books. Tick the ones to import |
+| **Calendars and contacts** in red | The reason is shown: a refused login, nothing found at the **DAV Server URL**, or no Nextcloud account for the mailbox |
+
+Changing a field clears the result. Ticking a calendar or address book does
+not.
+
+## Import calendars and contacts
+
+Calendars and contacts are copied into the mailbox's Nextcloud account after
+the mail, in the same run. They use the source username and password unless a
+**DAV Username** is set.
+
+1. Make sure the Hermes mailbox has Nextcloud enabled. The option is greyed out
+   otherwise.
+2. Enter the **DAV Server URL** of the source server. The server's address
+   alone, for example `https://mail.domain.tld`, is usually enough: Hermes finds
+   the calendars and address books on its own. If not, use the full DAV path,
+   for example `https://mail.domain.tld/SOGo/dav/` for mailcow and SOGo or
+   `https://cloud.domain.tld/remote.php/dav/` for Nextcloud.
+3. Enter **Contacts URL (if different)** only if the provider serves contacts
+   from another address. Leave it blank otherwise.
+4. Leave **DAV Username** and **DAV Password** blank to use the source username
+   and password. Fill them in if the provider needs a different login for
+   calendars and contacts, for example an app password limited to them.
+
+What is copied:
+
+- The calendars and address books ticked in the list that **Test Connection**
+  shows. By default everything is ticked except calendars the account can
+  only read (shared by someone else) and directory address books such as
+  SOGo's "GAL" (the organisation's address list, which would go stale as a
+  copy). Untick or tick any of them before you save. Without a test, the
+  defaults apply, and on **Keep syncing until stopped** a calendar added on
+  the source later is imported by default.
+- Collections the source server generates for itself, such as Nextcloud's
+  birthday calendar, are never listed or imported.
+- A source calendar or address book with the default name goes into the
+  user's default one in Nextcloud. Others are created with the same name.
+- An event or contact already in Nextcloud is not copied again, so repeated
+  runs only add what is new.
+
+The **Calendars & Contacts** column under **Recent Runs** shows how many
+events and contacts were added, were already there or failed. If the mail was
+copied but the calendars or contacts were not, the run fails with the reason
+and the copied mail is kept.
+
+**Important:** Google and Microsoft 365 do not accept passwords for calendars
+and contacts, so they cannot be imported from this page. Export them from the
+source as `.ics` and `.vcf` files and import those in Nextcloud instead.
 
 ## Advanced Options
 
@@ -74,11 +148,14 @@ about how many the source account holds. The status updates by itself every
 30 seconds and the counts change once a minute. Mail already in the Hermes mailbox
 is not copied again, so the two numbers do not have to meet.
 
+With calendars and contacts turned on, **Status** shows **Mail done.
+Importing calendars and contacts.** once the mail part has finished.
+
 ## Actions
 
 | Action | Result |
 |---|---|
-| **Edit** | Changes the import and runs it within a minute. Leave the password blank to keep the stored one. A finished or stopped import no longer has one, so enter it again. Not available while the import is running |
+| **Edit** | Changes the import and runs it within a minute. Leave the password (and **DAV Password**) blank to keep the stored one. A finished or stopped import no longer has one, so enter it again. **Test Connection** works here too. Not available while the import is running |
 | **Run Now** | Runs a queued or failed import within a minute |
 | **Stop** | Ends the import and deletes the source password. Copied mail is kept |
 | **Delete** | Removes the import and its history. Copied mail is kept |
@@ -97,7 +174,22 @@ Mail after a few minutes.
 
 ## How the source password is handled
 
-The password is stored encrypted and deleted when an import finishes or is
-stopped. It is passed to Dovecot over standard input and a temporary file that
-only root can read, never on a command line. That file is deleted when the run
-ends.
+The password, and the DAV Password if one is set, is stored encrypted and
+deleted when an import finishes or is stopped. It is passed to Dovecot, and to
+Nextcloud for calendars and contacts, over standard input and a temporary file
+that only root can read, never on a command line. That file is deleted when the
+run or the connection test ends.
+
+## Troubleshooting
+
+Expand **Troubleshooting Commands** on the Mail Import page for the full list.
+The most useful:
+
+| Command | Shows |
+|---|---|
+| `docker exec hermes_dovecot sh -c 'tail -n 50 /logs/mail_import/*.log'` | doveadm output of a running mail import |
+| `docker exec hermes_nextcloud sh -c 'tail -n 50 /opt/hermes/tmp/dav_import/*.log'` | Output of a running calendar and contact import |
+| `docker exec -u www-data hermes_nextcloud php /opt/hermes/scripts/dav_import.php selftest user@domain.tld` | Whether calendar and contact import works for that mailbox's Nextcloud account. It imports one event and one contact into a temporary calendar and address book, then deletes them. Prints `SELFTEST_OK` on success |
+
+In the selftest command, replace `user@domain.tld` with the Hermes mailbox
+address.

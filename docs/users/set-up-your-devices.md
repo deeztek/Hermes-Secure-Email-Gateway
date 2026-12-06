@@ -20,6 +20,11 @@ Whichever you pick, the goal is the same: one **app password** per device, used 
 
 ## Before you start
 
+**Important:** The password you use to sign in to the user portal and webmail
+will **not** work in Outlook, Apple Mail, your phone's mail app or any other
+email app. Each device needs its own app password, which this wizard creates
+for you. Until you have one, the Dashboard shows a red reminder.
+
 A few things go more smoothly if you have them ready:
 
 - **Your full email address.** This is your username for every device.

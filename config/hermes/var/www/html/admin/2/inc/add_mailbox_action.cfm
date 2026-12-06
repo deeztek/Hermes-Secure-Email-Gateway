@@ -423,6 +423,21 @@ Requires form variables:
     </cfif>
 </cfif>
 
+<!--- HANDOVER NOTE. The welcome email lands in the new mailbox, which the
+     user can only read in webmail, so anyone who goes straight to Outlook or
+     a phone never sees its app password warning. The success message shows a
+     note for the admin to send along with the password instead. No password
+     goes in it; only what view_mailboxes.cfm needs to word it. --->
+<cfquery name="getHandoverHost" datasource="hermes">
+    SELECT value2 FROM parameters2 WHERE module = 'console' AND parameter = 'console.host'
+</cfquery>
+<cfset session.newMailboxNote = {
+    "email": recipientEmail,
+    "remote": (form.auth_type EQ "remote"),
+    "webmail": (form.nextcloud_enabled EQ "1"),
+    "host": getHandoverHost.value2
+}>
+
 <!--- SUCCESS --->
 <cfset session.m = 1>
 <cflocation url="view_mailboxes.cfm" addtoken="no">

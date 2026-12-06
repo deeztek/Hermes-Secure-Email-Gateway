@@ -5,110 +5,18 @@ MAIL IMPORT ACTION HANDLERS (#356)
 
 add_import, edit_import, run_import, stop_import, delete_import. Every branch ends in
 cflocation. Nothing here talks to the source server: schedule/mail_import.cfm
-starts queued jobs within a minute.
-
-The switches are a fixed allowlist rather than free text, because they end up
-in a config file used by a root doveadm command.
+starts queued jobs within a minute. Test Connection is mail_import_test.cfm.
 --->
 
 <cfset miPage = "view_mail_import.cfm">
-<cfset miFeatureAllowlist = "no-examine,no-qresync,no-modseq,zimbra-workarounds,fetch-msn-workarounds">
 
 <cfif ListFind("add_import,edit_import", action)>
 
-  <cfset isEdit = (action is "edit_import")>
-
-  <cfif NOT StructKeyExists(form, "source_host")
-        OR NOT StructKeyExists(form, "source_username") OR NOT StructKeyExists(form, "source_password")
-        OR (isEdit AND (NOT StructKeyExists(form, "job_id") OR NOT IsNumeric(form.job_id)))
-        OR (NOT isEdit AND NOT StructKeyExists(form, "mailbox_id"))>
-    <cfset session.m = 20>
-    <cflocation url="#miPage#" addtoken="no">
-  </cfif>
-
-  <!--- An edit keeps its mailbox. Changing a running job would leave the worker
-       on the old settings. --->
-  <cfif isEdit>
-    <cfquery name="editJob" datasource="hermes">
-      SELECT id, mailbox_id, status, source_password
-      FROM mail_import_jobs
-      WHERE id = <cfqueryparam value="#form.job_id#" cfsqltype="cf_sql_integer">
-    </cfquery>
-    <cfif editJob.recordcount LT 1>
-      <cfset session.m = 21>
-      <cflocation url="#miPage#" addtoken="no">
-    </cfif>
-    <cfif editJob.status EQ "running">
-      <cfset session.m = 24>
-      <cflocation url="#miPage#" addtoken="no">
-    </cfif>
-    <cfset theMailboxId = Val(editJob.mailbox_id)>
-  <cfelse>
-    <cfset theMailboxId = Val(form.mailbox_id)>
-  </cfif>
-
-  <cfset theHost = Trim(form.source_host)>
-  <cfset thePort = StructKeyExists(form, "source_port") ? Trim(form.source_port) : "">
-  <cfset theSsl = StructKeyExists(form, "source_ssl") ? Trim(form.source_ssl) : "">
-  <cfset theUser = Trim(form.source_username)>
-  <cfset thePass = form.source_password>
-  <cfset thePrefix = StructKeyExists(form, "folder_prefix") ? Trim(form.folder_prefix) : "">
-  <cfset theExcludes = StructKeyExists(form, "exclude_folders") ? Trim(form.exclude_folders) : "">
-  <cfset theFeatures = StructKeyExists(form, "imapc_features") ? form.imapc_features : "">
-  <cfset theSince = StructKeyExists(form, "since_days") ? Trim(form.since_days) : "0">
-  <cfset theMaxMb = StructKeyExists(form, "max_message_mb") ? Trim(form.max_message_mb) : "0">
-  <cfset theTimeout = StructKeyExists(form, "io_timeout") ? Trim(form.io_timeout) : "600">
-  <cfset theMode = StructKeyExists(form, "mode") ? Trim(form.mode) : "once">
-  <cfset theInterval = StructKeyExists(form, "interval_minutes") ? Trim(form.interval_minutes) : "60">
-  <cfset theVerify = StructKeyExists(form, "verify_cert") ? 1 : 0>
-
-  <cfif NOT REFind("^[A-Za-z0-9._-]{1,255}$", theHost)
-        OR NOT REFind("^[0-9]{1,5}$", thePort) OR Val(thePort) LT 1 OR Val(thePort) GT 65535
-        OR NOT ListFind("imaps,starttls,no", theSsl)>
-    <cfset session.m = 10>
-    <cflocation url="#miPage#" addtoken="no">
-  </cfif>
-
-  <!--- A blank password on an edit keeps the stored one, if there still is one. --->
-  <cfset keepPass = isEdit AND NOT Len(thePass) AND Len(editJob.source_password) GT 0>
-
-  <cfif NOT Len(theUser) OR Len(theUser) GT 255 OR (NOT Len(thePass) AND NOT keepPass)
-        OR REFind("[\r\n]", theUser) OR REFind("[\r\n]", thePass)>
-    <cfset session.m = 11>
-    <cflocation url="#miPage#" addtoken="no">
-  </cfif>
-
-  <!--- REFind returns 0 on an empty string whatever the pattern, so a blank
-       prefix has to be let through before the check. --->
-  <cfif (Len(thePrefix) AND NOT REFind("^[A-Za-z0-9._/-]{1,100}$", thePrefix))
-        OR NOT REFind("^[0-9]{1,5}$", theSince)
-        OR NOT REFind("^[0-9]{1,6}$", theMaxMb)
-        OR NOT REFind("^[0-9]{2,5}$", theTimeout) OR Val(theTimeout) LT 30
-        OR NOT ListFind("once,repeat", theMode)
-        OR (theMode EQ "repeat" AND (NOT REFind("^[0-9]{2,5}$", theInterval) OR Val(theInterval) LT 15))>
-    <cfset session.m = 12>
-    <cflocation url="#miPage#" addtoken="no">
-  </cfif>
-
-  <cfif theMode EQ "once">
-    <cfset theInterval = 60>
-  </cfif>
-
-  <cfset cleanFeatures = "">
-  <cfloop list="#theFeatures#" index="oneFeature">
-    <cfif ListFind(miFeatureAllowlist, Trim(oneFeature))>
-      <cfset cleanFeatures = ListAppend(cleanFeatures, Trim(oneFeature), " ")>
-    </cfif>
-  </cfloop>
-
-  <cfquery name="checkMailbox" datasource="hermes">
-    SELECT id FROM mailboxes
-    WHERE id = <cfqueryparam value="#theMailboxId#" cfsqltype="cf_sql_integer">
-      AND active = 1
-      AND mailbox_type = 'user'
-  </cfquery>
-  <cfif checkMailbox.recordcount LT 1>
-    <cfset session.m = 13>
+  <!--- All input checks live in mail_import_validate.cfm, shared with Test
+       Connection. --->
+  <cfinclude template="mail_import_validate.cfm">
+  <cfif miErr NEQ 0>
+    <cfset session.m = miErr>
     <cflocation url="#miPage#" addtoken="no">
   </cfif>
 
@@ -126,6 +34,7 @@ in a config file used by a root doveadm command.
 
   <cffile action="read" file="/opt/hermes/keys/hermes.key" variable="hermesKey" charset="utf-8">
   <cfset encryptedPass = Len(thePass) ? encrypt(thePass, hermesKey, "AES", "Base64") : "">
+  <cfset encryptedDavPass = Len(theDavPass) ? encrypt(theDavPass, hermesKey, "AES", "Base64") : "">
 
   <cfif isEdit>
     <!--- Saving queues the job, so an edit also re-runs a finished one. --->
@@ -145,6 +54,15 @@ in a config file used by a root doveadm command.
         io_timeout = <cfqueryparam value="#Val(theTimeout)#" cfsqltype="cf_sql_integer">,
         mode = <cfqueryparam value="#theMode#" cfsqltype="cf_sql_varchar">,
         interval_minutes = <cfqueryparam value="#Val(theInterval)#" cfsqltype="cf_sql_integer">,
+        dav_enabled = <cfqueryparam value="#theDav#" cfsqltype="cf_sql_tinyint">,
+        dav_url = <cfqueryparam value="#theDavUrl#" cfsqltype="cf_sql_varchar" null="#NOT Len(theDavUrl)#">,
+        carddav_url = <cfqueryparam value="#theCardUrl#" cfsqltype="cf_sql_varchar" null="#NOT Len(theCardUrl)#">,
+        dav_username = <cfqueryparam value="#theDavUser#" cfsqltype="cf_sql_varchar" null="#NOT Len(theDavUser)#">,
+        dav_selection = <cfqueryparam value="#theDavSelection#" cfsqltype="cf_sql_longvarchar" null="#NOT Len(theDavSelection)#">,
+        <!--- A blank DAV username drops any stored DAV password; a blank DAV
+             password with a username keeps the stored one. --->
+        <cfif NOT Len(theDavUser)>dav_password = NULL,
+        <cfelseif Len(encryptedDavPass)>dav_password = <cfqueryparam value="#encryptedDavPass#" cfsqltype="cf_sql_longvarchar">,</cfif>
         status = 'queued',
         next_run_at = NOW(),
         last_error = NULL
@@ -159,7 +77,7 @@ in a config file used by a root doveadm command.
     INSERT INTO mail_import_jobs
       (mailbox_id, source_host, source_port, source_ssl, verify_cert, source_username, source_password,
        exclude_folders, folder_prefix, imapc_features, since_days, max_message_mb, io_timeout,
-       mode, interval_minutes, status, next_run_at)
+       mode, interval_minutes, dav_enabled, dav_url, carddav_url, dav_username, dav_password, dav_selection, status, next_run_at)
     VALUES (
       <cfqueryparam value="#theMailboxId#" cfsqltype="cf_sql_integer">,
       <cfqueryparam value="#theHost#" cfsqltype="cf_sql_varchar">,
@@ -176,6 +94,12 @@ in a config file used by a root doveadm command.
       <cfqueryparam value="#Val(theTimeout)#" cfsqltype="cf_sql_integer">,
       <cfqueryparam value="#theMode#" cfsqltype="cf_sql_varchar">,
       <cfqueryparam value="#Val(theInterval)#" cfsqltype="cf_sql_integer">,
+      <cfqueryparam value="#theDav#" cfsqltype="cf_sql_tinyint">,
+      <cfqueryparam value="#theDavUrl#" cfsqltype="cf_sql_varchar" null="#NOT Len(theDavUrl)#">,
+      <cfqueryparam value="#theCardUrl#" cfsqltype="cf_sql_varchar" null="#NOT Len(theCardUrl)#">,
+      <cfqueryparam value="#theDavUser#" cfsqltype="cf_sql_varchar" null="#NOT Len(theDavUser)#">,
+      <cfqueryparam value="#encryptedDavPass#" cfsqltype="cf_sql_longvarchar" null="#NOT Len(encryptedDavPass)#">,
+      <cfqueryparam value="#theDavSelection#" cfsqltype="cf_sql_longvarchar" null="#NOT Len(theDavSelection)#">,
       'queued',
       NOW()
     )
@@ -220,15 +144,25 @@ in a config file used by a root doveadm command.
   <cfif action is "stop_import">
     <cfif getJob.status EQ "running">
       <cfquery name="getOpenRun" datasource="hermes">
-        SELECT id, token FROM mail_import_runs
+        SELECT id, token, phase, dav_token FROM mail_import_runs
         WHERE job_id = <cfqueryparam value="#getJob.id#" cfsqltype="cf_sql_integer">
           AND ended_at IS NULL
       </cfquery>
       <cfloop query="getOpenRun">
         <cftry>
-          <cfexecute name="/usr/local/bin/docker"
-              arguments="exec hermes_dovecot /bin/bash /scripts/mail_import_run.sh stop #getOpenRun.token#"
-              variable="stopOut" timeout="30"></cfexecute>
+          <cfif getOpenRun.phase EQ "dav" AND REFind("^[a-z0-9]{32}$", getOpenRun.dav_token)>
+            <cfexecute name="/usr/local/bin/docker"
+                arguments="exec -u www-data hermes_nextcloud /bin/bash /opt/hermes/scripts/dav_import_run.sh stop #getOpenRun.dav_token#"
+                variable="stopOut" timeout="30"></cfexecute>
+            <cfloop list="status,log" index="stateExt">
+              <cfset statePath = "/opt/hermes/tmp/dav_import/" & getOpenRun.dav_token & "." & stateExt>
+              <cftry><cfif FileExists(statePath)><cffile action="delete" file="#statePath#"></cfif><cfcatch></cfcatch></cftry>
+            </cfloop>
+          <cfelse>
+            <cfexecute name="/usr/local/bin/docker"
+                arguments="exec hermes_dovecot /bin/bash /scripts/mail_import_run.sh stop #getOpenRun.token#"
+                variable="stopOut" timeout="30"></cfexecute>
+          </cfif>
           <cfcatch></cfcatch>
         </cftry>
         <cfquery datasource="hermes">
@@ -244,7 +178,7 @@ in a config file used by a root doveadm command.
     </cfif>
     <cfquery datasource="hermes">
       UPDATE mail_import_jobs
-         SET status = 'stopped', next_run_at = NULL, source_password = NULL
+         SET status = 'stopped', next_run_at = NULL, source_password = NULL, dav_password = NULL
        WHERE id = <cfqueryparam value="#getJob.id#" cfsqltype="cf_sql_integer">
     </cfquery>
     <cfset session.m = 3>

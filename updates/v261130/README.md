@@ -3,7 +3,8 @@
 ## Synopsis
 
 Administrators can give one mailbox full access to another and let it send
-as that mailbox. Link Guard now decides whether to restore original links by
+as that mailbox, and Mail Import can now bring calendars and contacts along
+with the mail. Link Guard now decides whether to restore original links by
 recipient rather than by sender, the built-in mailbox rule that moves spam to
 the Spam folder works, and a new user's first webmail sign-in no longer times
 out.
@@ -38,6 +39,29 @@ out.
   (Email, Display Name, Domain, Mail Delivery, Quota, Auth, Status). The
   rest, including Send As and the new Delegates column, open in a details
   panel from the arrow next to **Actions**. The filters work as before.
+- **Mail Import copies calendars and contacts.** Tick **Also import
+  calendars & contacts** on an import to copy them from the source's CalDAV
+  and CardDAV server into the mailbox's Nextcloud account, after the mail and
+  with the same login. Works with standard DAV servers such as mailcow, SOGo,
+  Nextcloud and Fastmail; Google and Microsoft 365 are not supported. Events
+  and contacts already there are not copied again. A separate **DAV
+  Username** and **DAV Password** can be set where the provider needs a
+  different login. Needs Nextcloud on the mailbox. (#418)
+- **Test Connection on Mail Import.** The Add and Edit Import form can now
+  log in to the source before saving and show how many folders and messages
+  it holds, and lists the calendars and address books it found, each with a
+  checkbox, so unwanted ones (a shared directory such as SOGo's GAL is
+  unticked by default) are left out. Nothing is copied.
+
+- **Clearer welcome email for new mailboxes.** The "Welcome - Mailbox
+  Created" email now opens with a red warning that the password will not work
+  in email apps such as Outlook, Apple Mail or phone mail apps, and that each
+  app needs an app password, with a button to create one in the user portal.
+- **App password reminders where users look first.** After **Add Mailbox**,
+  the Mailboxes page shows a short note to copy and send to the user with
+  their password, saying the password will not work in email apps and how to
+  create an app password. The user portal Dashboard also shows a red reminder
+  until the user has created an app password.
 
 ## Bug fixes
 

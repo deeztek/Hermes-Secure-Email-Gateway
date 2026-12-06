@@ -8,6 +8,10 @@
 #   mail_import_run.sh start <token>   read a job from stdin, start it detached
 #   mail_import_run.sh alive <token>   print "alive" or "gone"
 #   mail_import_run.sh stop  <token>   kill a running import and clean up
+#   mail_import_run.sh test  <token>   read a job from stdin, log in to the
+#                                      source and count its folders and mail,
+#                                      print the result (Test Connection;
+#                                      copies nothing)
 #
 # WHY IT DETACHES
 #
@@ -90,7 +94,8 @@ need() {
     fi
 }
 
-start_job() {
+# Read the job from stdin into $dir and write job.conf. Shared by start and test.
+prepare_job() {
     local host="" port="" ssl="" verify="yes" target="" quota="0" features=""
     local prefix="" since_days="0" max_mb="0" timeout="600" job="0" line key val version
 
@@ -183,7 +188,10 @@ start_job() {
 
     printf '%s' "$target" > "$dir/target"
     printf '%s' "$quota" > "$dir/quota"
+}
 
+start_job() {
+    prepare_job
     setsid nohup /bin/bash "$0" work "$token" > /dev/null 2>&1 < /dev/null &
     echo "started"
 }
@@ -395,6 +403,64 @@ work_job() {
     write_status "$rc" "$before" "$after" "$reason"
 }
 
+# Test Connection: the same login and folder listing a real run starts with,
+# then nothing. Prints key=value lines: exit (0 ok, 2 login refused, 1 other),
+# folders, messages, failed (folders the source would not report), reason.
+# Message counts only: over imapc, vsize means
+# fetching the size of every message, far too slow for a quick test (a real
+# run still checks the size against the quota before copying).
+test_job() {
+    local conf="$dir/job.conf" out err rc target folders messages failed reason
+    prepare_job > /dev/null
+    target=$(< "$dir/target")
+    local started=$SECONDS rows
+    out=$(timeout 45 doveadm -c "$conf" -o mail_driver=imapc -o mail_path= \
+              -o imapc_cmd_timeout=30s \
+              -f tab mailbox status -u "$target" 'messages' '*' 2> "$dir/err")
+    rc=$?
+    err=$(< "$dir/err")
+    rm -rf "$dir"
+    # doveadm goes on to the next folder when one fails, so a listing with
+    # some folders unreadable (old Exchange "Sync Issues" folders that make
+    # the server stall, for example) is still a working login. Those folders
+    # are named in "failed" so the console can warn about them.
+    failed=$(sed -n 's/.*Mailbox \(.*\): Failed to lookup mailbox status.*/\1/p' <<< "$err" | head -n 20 | paste -sd ',' - | sed 's/,/, /g' | cut -c1-500)
+    if (( rc != 124 )) && head -n 1 <<< "$out" | grep -q 'messages' && { [[ $rc -eq 0 ]] || [[ -n "$failed" ]]; }; then
+        folders=$(( $(wc -l <<< "$out") - 1 ))
+        messages=$(awk -F'\t' 'NR == 1 { for (i = 1; i <= NF; i++) c[$i] = i; next }
+            { m += $c["messages"] } END { printf "%d\n", m }' <<< "$out")
+        printf 'exit=0\nfolders=%s\nmessages=%s\nfailed=%s\nreason=\n' "$folders" "$messages" "$failed"
+        return
+    fi
+    # Killed by the 45 s limit: doveadm then logs "Operation interrupted" for
+    # whatever it was doing, which is not the cause, so say what happened.
+    if (( rc == 124 )); then
+        if grep -q 'Connected to' <<< "$err" && ! grep -qi 'authentication failed' <<< "$err"; then
+            printf 'exit=1\nreason=%s\n' "Connected, but the source server did not finish listing its folders within 45 seconds. It may be slow or very large; the import itself has no such limit."
+        else
+            reason="The source server did not answer within 45 seconds."
+            if grep -q 'Warning:' <<< "$err"; then
+                reason="$reason $(grep -m1 'Warning:' <<< "$err" | sed 's/^.*Warning: //; s/ - reconnecting.*//' | cut -c1-300)"
+            fi
+            printf 'exit=1\nreason=%s\n' "$reason"
+        fi
+        return
+    fi
+    # Errors first; a refused connection is only logged as a warning while
+    # imapc retries, so a timeout reports that line rather than nothing.
+    reason=$(grep -m1 -E '(Error|Fatal):' <<< "$err" | sed 's/^.*\(Error\|Fatal\): //' | cut -c1-500)
+    [[ -n "$reason" ]] || reason=$(grep -v '^[[:space:]]*$' <<< "$err$out" | tail -n 1 | cut -c1-500)
+    # What doveadm got through before it stopped, for the console.
+    rows=$(grep -c . <<< "$out")
+    (( rows > 0 )) && rows=$(( rows - 1 ))
+    reason="$reason (doveadm exit $rc after $(( SECONDS - started )) s, $rows folders listed)"
+    if grep -qiE 'authenticat|login|password|credentials' <<< "$reason"; then
+        printf 'exit=2\nreason=%s\n' "$reason"
+    else
+        printf 'exit=1\nreason=%s\n' "$reason"
+    fi
+}
+
 is_alive() {
     local pid
     if [[ -f "$pidfile" ]]; then
@@ -412,6 +478,9 @@ case "$cmd" in
         ;;
     work)
         work_job
+        ;;
+    test)
+        test_job
         ;;
     alive)
         if is_alive; then
@@ -432,7 +501,7 @@ case "$cmd" in
         echo "stopped"
         ;;
     *)
-        echo "usage: $0 start|alive|stop <token>"
+        echo "usage: $0 start|alive|stop|test <token>"
         exit 64
         ;;
 esac

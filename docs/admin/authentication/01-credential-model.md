@@ -343,7 +343,7 @@ The flow runs through `admin/2/inc/add_mailbox_action.cfm`. Most steps are ident
 
 5. The NC Mail account is provisioned with the Hermes System app password — step 4f. This is what makes webmail work on day 1 without the user having ever set up an app password themselves. Same for both auth types.
 
-6. The welcome email is sent. **No credential is included in the email.** The email tells the user to sign in to the user portal with their login password (received out-of-band from the admin) and generate per-device app passwords from My App Passwords. The local-auth and remote-auth variants of the welcome email differ only in tone — local-auth says "your login password" while remote-auth specifies "your organization (AD/LDAP) password."
+6. The welcome email is sent. **No credential is included in the email.** The email tells the user to sign in to the user portal with their login password (received out-of-band from the admin) and generate per-device app passwords from My App Passwords. It opens with a red warning box, also used as the inbox preview text, saying that the password will not work in email apps and that each app needs an app password, with a **Create an App Password** button to the user portal. The local-auth and remote-auth variants of the welcome email differ only in tone — local-auth says "your login password" while remote-auth specifies "your organization (AD/LDAP) password."
 
 ## Related documentation
 

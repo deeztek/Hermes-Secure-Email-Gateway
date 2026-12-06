@@ -109,6 +109,29 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     </cfif>
 </cfif>
 
+<!--- ===== NO APP PASSWORD YET ===== --->
+<!--- The sign-in password does not work in email apps, and the sign-in page
+     is Authelia's, which cannot carry a notice. So the first page after
+     sign-in says it, until the user has created an app password. The Hermes
+     System password used by webmail (is_system = 1) does not count. --->
+<cfif isMailboxUser>
+    <cfquery name="getUserAppPasswords" datasource="hermes">
+        SELECT COUNT(*) AS cnt
+        FROM app_passwords
+        WHERE username = <cfqueryparam value="#session.email#" cfsqltype="cf_sql_varchar">
+          AND revoked_at IS NULL
+          AND is_system = 0
+    </cfquery>
+    <cfif Val(getUserAppPasswords.cnt) EQ 0>
+        <div class="alert alert-danger">
+          <h5 class="mb-2"><i class="icon fas fa-exclamation-triangle me-2"></i>Setting up Outlook, Apple Mail or your phone? Your password will NOT work there.</h5>
+          <p class="mb-2">Email apps need an <strong>app password</strong>, not the password you just signed in with. Create one for each device before you set it up. Your sign-in password works only here and in webmail.</p>
+          <a href="setup_devices.cfm" class="btn btn-light btn-sm me-2"><i class="fas fa-mobile-alt me-1"></i>Set Up Your Devices</a>
+          <a href="view_app_passwords.cfm" class="btn btn-light btn-sm"><i class="fas fa-key me-1"></i>My App Passwords</a>
+        </div>
+    </cfif>
+</cfif>
+
 <!--- ===== GATHER STATS ===== --->
 
 <!--- Catch-all detection. Mirrors view_message_history.cfm so the dashboard

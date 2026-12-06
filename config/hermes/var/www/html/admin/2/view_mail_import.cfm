@@ -77,25 +77,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 </cfif>
 
 <!--- SUCCESS / ERROR MESSAGES --->
-<cfset miMessages = {
-  "1"  = "Import added. It starts within a minute.",
-  "2"  = "Import queued. It starts within a minute.",
-  "3"  = "Import stopped and the source password deleted. Mail already copied is kept.",
-  "4"  = "Import removed. Mail already copied is kept.",
-  "5"  = "Import saved. It starts within a minute."
-}>
-<cfset miErrors = {
-  "10" = "Check the source host, port and encryption.",
-  "11" = "Enter the source username and password.",
-  "12" = "Check the import options. The timeout must be at least 30 seconds, the sync interval at least 15 minutes, and the Folder Prefix can only contain letters, numbers, dots, dashes, underscores and slashes.",
-  "13" = "The target must be an active user mailbox.",
-  "14" = "That mailbox already has an open import. Stop or delete it first.",
-  "20" = "Missing required form fields.",
-  "21" = "Import not found.",
-  "22" = "That import cannot be run. Finished and stopped imports no longer hold the source password, so use Edit to enter it again.",
-  "23" = "Stop the import before deleting it.",
-  "24" = "Stop the import before editing it."
-}>
+<cfinclude template="./inc/mail_import_messages.cfm">
 <cfif StructKeyExists(miMessages, m)>
   <div class="alert alert-success alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -115,6 +97,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
   <h5><i class="icon fas fa-info-circle"></i> About Mail Import</h5>
   <p class="mb-1">Copies mail from another IMAP server into a Hermes mailbox. The source is only read, and mail already in the Hermes mailbox is kept. Repeat runs copy only what is new.</p>
+  <p class="mb-1">It can also copy the account's calendars and contacts from the source's CalDAV / CardDAV server into the mailbox's Nextcloud account, after the mail. Events and contacts already there are skipped. Google and Microsoft 365 do not allow this with a password; export their calendars and contacts to files and import those in Nextcloud instead.</p>
   <p class="mb-0">The source password is stored encrypted and deleted when the import finishes or is stopped. Check that the mailbox quota can hold the source account before you start.</p>
 </div>
 
@@ -153,6 +136,14 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                         <td>Show doveadm output of a running import. The file is removed once the result is recorded under <strong>Recent Runs</strong></td>
                     </tr>
                     <tr>
+                        <td><code>docker exec hermes_nextcloud sh -c 'tail -n 50 /opt/hermes/tmp/dav_import/*.log'</code></td>
+                        <td>Show the output of a running calendar and contact import</td>
+                    </tr>
+                    <tr>
+                        <td><code>docker exec -u www-data hermes_nextcloud php /opt/hermes/scripts/dav_import.php selftest user@domain.tld</code></td>
+                        <td>Test calendar and contact import into the mailbox's Nextcloud account. Imports one event and one contact into a temporary calendar and address book, then deletes them. Prints <code>SELFTEST_OK</code> on success</td>
+                    </tr>
+                    <tr>
                         <td><code>docker exec hermes_dovecot doveadm mailbox status -u user@domain.tld messages '*'</code></td>
                         <td>Show the message count of each folder in the Hermes mailbox</td>
                     </tr>
@@ -184,9 +175,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   SELECT j.id, j.mailbox_id, j.source_host, j.source_port, j.source_ssl, j.verify_cert, j.source_username,
          j.exclude_folders, j.folder_prefix, j.imapc_features, j.since_days, j.max_message_mb, j.io_timeout,
          j.mode, j.interval_minutes, j.status, j.next_run_at, j.last_error, m.username,
+         j.dav_enabled, j.dav_url, j.carddav_url, j.dav_username, j.dav_selection,
          IF(j.source_password IS NULL, 0, 1) AS has_password,
+         IF(j.dav_password IS NULL, 0, 1) AS has_dav_password,
          (SELECT MAX(r.ended_at) FROM mail_import_runs r WHERE r.job_id = j.id) AS last_run,
-         (SELECT r.token FROM mail_import_runs r WHERE r.job_id = j.id AND r.ended_at IS NULL ORDER BY r.id DESC LIMIT 1) AS run_token
+         (SELECT r.token FROM mail_import_runs r WHERE r.job_id = j.id AND r.ended_at IS NULL ORDER BY r.id DESC LIMIT 1) AS run_token,
+         (SELECT r.phase FROM mail_import_runs r WHERE r.job_id = j.id AND r.ended_at IS NULL ORDER BY r.id DESC LIMIT 1) AS run_phase
   FROM mail_import_jobs j
   LEFT JOIN mailboxes m ON m.id = j.mailbox_id
   ORDER BY j.created_at DESC, j.id DESC
@@ -194,6 +188,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
 <cfquery name="getRuns" datasource="hermes">
   SELECT r.id, r.started_at, r.ended_at, r.exit_code, r.messages_before, r.messages_after, r.error_text,
+         r.phase, r.calendars_found, r.events_created, r.events_skipped, r.events_failed,
+         r.addressbooks_found, r.contacts_created, r.contacts_skipped, r.contacts_failed,
          j.source_host, m.username
   FROM mail_import_runs r
   INNER JOIN mail_import_jobs j ON j.id = r.job_id
@@ -203,7 +199,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 </cfquery>
 
 <cfquery name="getMailboxes" datasource="hermes">
-  SELECT id, username FROM mailboxes
+  SELECT id, username, nextcloud_enabled FROM mailboxes
   WHERE active = 1 AND mailbox_type = 'user'
   ORDER BY username
 </cfquery>
@@ -292,7 +288,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                       data-max-mb="#max_message_mb#"
                       data-timeout="#io_timeout#"
                       data-prefix="#EncodeForHTMLAttribute(folder_prefix)#"
-                      data-features="#EncodeForHTMLAttribute(imapc_features)#"><i class="fas fa-edit me-2"></i>Edit</a></li>
+                      data-features="#EncodeForHTMLAttribute(imapc_features)#"
+                      data-dav="#Val(dav_enabled)#"
+                      data-dav-url="#EncodeForHTMLAttribute(dav_url)#"
+                      data-carddav-url="#EncodeForHTMLAttribute(carddav_url)#"
+                      data-dav-user="#EncodeForHTMLAttribute(dav_username)#"
+                      data-dav-selection="#EncodeForHTMLAttribute(dav_selection)#"
+                      data-has-dav-password="#has_dav_password#"><i class="fas fa-edit me-2"></i>Edit</a></li>
                 </cfif>
                 <cfif ListFind("queued,running,failed", status)>
                   <li><a class="dropdown-item" href="##" onclick="confirmImportAction('stop_import', #id#, '#JSStringFormat(username)#'); return false;"><i class="fas fa-stop me-2"></i>Stop</a></li>
@@ -305,10 +307,11 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           </td>
           <td>#HTMLEditFormat(username)#</td>
           <td>#HTMLEditFormat(source_username)#<br><small class="text-muted">#HTMLEditFormat(source_host)#:#source_port#</small></td>
-          <td><cfif mode EQ "repeat">Every #interval_minutes# minutes<cfelse>Once</cfif></td>
+          <td><cfif mode EQ "repeat">Every #interval_minutes# minutes<cfelse>Once</cfif><cfif Val(dav_enabled) EQ 1><br><small class="text-muted">+ calendars and contacts</small></cfif></td>
           <td>
             <span class="badge #StructKeyExists(miBadges, status) ? miBadges[status] : 'bg-secondary'#">#HTMLEditFormat(status)#</span>
-            <cfif status EQ "running"><br><small class="text-muted">#HTMLEditFormat(miProgressText(run_token))#</small></cfif>
+            <cfif status EQ "running" AND run_phase EQ "dav"><br><small class="text-muted">Mail done. Importing calendars and contacts.</small>
+            <cfelseif status EQ "running"><br><small class="text-muted">#HTMLEditFormat(miProgressText(run_token))#</small></cfif>
             <cfif Len(last_error)><br><small class="text-danger">#HTMLEditFormat(last_error)#</small></cfif>
           </td>
           <td><cfif Len(last_run)>#DateFormat(last_run, "yyyy-mm-dd")# #TimeFormat(last_run, "HH:mm")#</cfif></td>
@@ -334,6 +337,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <th>Mailbox</th>
           <th>Source</th>
           <th>Messages Copied</th>
+          <th>Calendars &amp; Contacts</th>
           <th>Result</th>
         </tr>
       </thead>
@@ -345,6 +349,20 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <td>#HTMLEditFormat(username)#</td>
           <td>#HTMLEditFormat(source_host)#</td>
           <td><cfif IsNumeric(messages_after) AND IsNumeric(messages_before)>#messages_after - messages_before#</cfif></td>
+          <!--- Imported / already there / failed. Empty when the run had no
+               calendar and contact part or it did not report back. --->
+          <td>
+            <cfif IsNumeric(events_created) OR IsNumeric(contacts_created)>
+              <small>
+                Events: #Val(events_created)# new, #Val(events_skipped)# already there<cfif Val(events_failed)>, <span class="text-danger">#Val(events_failed)# failed</span></cfif>
+                <span class="text-muted">(#Val(calendars_found)# calendar<cfif Val(calendars_found) NEQ 1>s</cfif>)</span><br>
+                Contacts: #Val(contacts_created)# new, #Val(contacts_skipped)# already there<cfif Val(contacts_failed)>, <span class="text-danger">#Val(contacts_failed)# failed</span></cfif>
+                <span class="text-muted">(#Val(addressbooks_found)# address book<cfif Val(addressbooks_found) NEQ 1>s</cfif>)</span>
+              </small>
+            <cfelseif NOT Len(ended_at) AND phase EQ "dav">
+              <small class="text-muted">importing</small>
+            </cfif>
+          </td>
           <td>
             <cfif NOT Len(ended_at)>
               <span class="badge bg-primary">running</span>
@@ -386,7 +404,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
             <label><strong>Hermes Mailbox</strong></label>
             <select class="form-select" name="mailbox_id" id="importMailbox" required>
               <option value="">Select a mailbox</option>
-              <cfoutput query="getMailboxes"><option value="#id#">#HTMLEditFormat(username)#</option></cfoutput>
+              <cfoutput query="getMailboxes"><option value="#id#" data-nc="#Val(nextcloud_enabled)#">#HTMLEditFormat(username)#</option></cfoutput>
             </select>
           </div>
 
@@ -453,6 +471,38 @@ This file is part of Hermes Secure Email Gateway Community Edition.
             <small class="text-muted">One per line. The Gmail folders are excluded by default because they hold copies of mail in other folders.</small>
           </div>
 
+          <!--- Calendars and contacts (#418) --->
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="dav_enabled" id="davEnabled" value="1">
+            <label class="form-check-label" for="davEnabled">Also import calendars &amp; contacts</label>
+            <small class="text-muted d-block" id="davNoNextcloud">Needs Nextcloud turned on for the selected mailbox.</small>
+          </div>
+          <div class="d-none mb-3" id="davGroup">
+            <div class="form-group mb-2">
+              <label><strong>DAV Server URL</strong></label>
+              <input type="text" class="form-control" name="dav_url" id="davUrl" maxlength="500" placeholder="https://mail.domain.tld">
+              <small class="text-muted">The source's CalDAV / CardDAV address. A bare host name is often enough; otherwise, for example: mailcow and SOGo <code>https://host/SOGo/dav/</code>, Nextcloud <code>https://host/remote.php/dav/</code>, Fastmail <code>https://caldav.fastmail.com/</code>.</small>
+            </div>
+            <div class="form-group">
+              <label><strong>Contacts URL (if different)</strong></label>
+              <input type="text" class="form-control" name="carddav_url" id="cardDavUrl" maxlength="500" placeholder="Leave blank to use the DAV Server URL">
+              <small class="text-muted">Only for providers that serve contacts from another address, for example Fastmail <code>https://carddav.fastmail.com/</code>.</small>
+            </div>
+            <div class="row mt-2">
+              <div class="col-md-6 form-group">
+                <label><strong>DAV Username</strong></label>
+                <input type="text" class="form-control" name="dav_username" id="davUser" maxlength="255" autocomplete="off">
+                <small class="text-muted">Leave blank to use the source username and password.</small>
+              </div>
+              <div class="col-md-6 form-group">
+                <label><strong>DAV Password</strong></label>
+                <input type="password" class="form-control" name="dav_password" id="davPassword" autocomplete="new-password">
+                <small class="text-muted d-block d-none" id="davPasswordHint"></small>
+                <small class="text-muted">Only with a DAV Username, for example an app password limited to calendars and contacts.</small>
+              </div>
+            </div>
+          </div>
+
           <p class="mb-2"><a data-bs-toggle="collapse" href="#importAdvanced" role="button"><i class="fas fa-sliders-h me-1"></i>Advanced Options</a></p>
           <div class="collapse" id="importAdvanced">
 
@@ -505,7 +555,16 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           </div>
 
         </div>
+        <div class="px-3" id="testResult" style="display:none">
+          <div class="alert mb-2 py-2" id="testResultImap"></div>
+          <div class="alert mb-2 py-2" id="testResultDav" style="display:none"></div>
+          <div class="mb-2" id="davCollections" style="display:none"></div>
+        </div>
+        <!--- The ticked / unticked calendars and address books, "+path" or
+             "-path" per line; kept up to date by the checklist above. --->
+        <input type="hidden" name="dav_selection" id="davSelection" value="">
         <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary me-auto" id="testConnection"><i class="fas fa-plug me-1"></i>Test Connection</button>
           <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
           <button type="submit" class="btn btn-primary" id="importSubmit">Add Import</button>
         </div>
@@ -611,6 +670,19 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       $('#intervalGroup').toggleClass('d-none', $(this).val() !== 'repeat');
     });
 
+    // Calendars and contacts go into Nextcloud, so the option is offered only
+    // for a mailbox that has it. The server checks again on save.
+    $('#importMailbox').on('change', syncDavOption);
+    $('#davEnabled').on('change', function() {
+      $('#davGroup').toggleClass('d-none', !this.checked);
+      $('#davUrl').prop('required', this.checked);
+    });
+
+    $('#testConnection').on('click', testConnection);
+    // Editing a field clears the test result; ticking a calendar does not.
+    $('#importForm').on('input change', 'input:not(.dav-collection), select, textarea', clearTestResult);
+    $('#importForm').on('change', '.dav-collection', syncSelection);
+
     $('#confirmImportButton').on('click', function() {
       importAction(pendingImportAction.name, pendingImportAction.id);
     });
@@ -627,6 +699,114 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     $('#importPasswordHint').addClass('d-none').text('');
     $('#intervalGroup').addClass('d-none');
     $('#noEncryptionWarning').addClass('d-none');
+    $('#davGroup').addClass('d-none');
+    $('#davUrl').prop('required', false);
+    $('#davPasswordHint').addClass('d-none').text('');
+    $('#davSelection').val('');
+    clearTestResult();
+    syncDavOption();
+  }
+
+  function clearTestResult() {
+    $('#testResult').hide();
+    $('#davCollections').hide().empty();
+    $('#testResultImap, #testResultDav').removeClass('alert-success alert-warning alert-danger alert-secondary').text('');
+  }
+
+  function showTest(el, state, label, text) {
+    var cls = { ok: 'alert-success', warn: 'alert-warning', fail: 'alert-danger', wait: 'alert-secondary' }[state] || 'alert-danger';
+    $(el).removeClass('alert-success alert-warning alert-danger alert-secondary').addClass(cls)
+      .empty().append($('<strong>').text(label + ': ')).append(document.createTextNode(text)).show();
+  }
+
+  // One checkbox per calendar and address book the test found. Names come
+  // from the source server, so they go in with .text() only. Only boxes that
+  // differ from the default are saved, so a job nobody tested behaves the same.
+  function showCollections(list) {
+    var box = $('#davCollections').empty();
+    if (!list.length) {
+      box.hide();
+      return;
+    }
+    [['calendar', 'Calendars'], ['addressbook', 'Address books']].forEach(function(group) {
+      var items = list.filter(function(c) { return c.kind === group[0]; });
+      if (!items.length) {
+        return;
+      }
+      box.append($('<div class="fw-bold small mt-1">').text(group[1]));
+      items.forEach(function(c, i) {
+        var id = 'davc-' + group[0] + '-' + i;
+        var input = $('<input type="checkbox" class="form-check-input dav-collection">')
+          .attr('id', id).prop('checked', c.on === true)
+          .data('key', c.key).data('default', c['default'] === true);
+        var label = $('<label class="form-check-label">').attr('for', id).text(c.name || c.key);
+        if (c['default'] !== true) {
+          label.append($('<span class="text-muted small ms-1">').text('(off by default: read-only or directory)'));
+        }
+        box.append($('<div class="form-check">').append(input, label));
+      });
+    });
+    box.show();
+    syncSelection();
+  }
+
+  function syncSelection() {
+    var lines = [];
+    $('#davCollections .dav-collection').each(function() {
+      var el = $(this);
+      if (el.prop('checked') !== el.data('default')) {
+        lines.push((el.prop('checked') ? '+' : '-') + el.data('key'));
+      }
+    });
+    $('#davSelection').val(lines.join('\n'));
+  }
+
+  // Test Connection: sends the form as it stands, copies nothing. The
+  // mailbox select is disabled on an edit, so it is added by hand there.
+  function testConnection() {
+    var btn = $('#testConnection');
+    var data = $('#importForm').serializeArray();
+    var dav = $('#davEnabled').prop('checked');
+    if ($('#importMailbox').prop('disabled')) {
+      data.push({ name: 'mailbox_id', value: $('#importMailbox').val() });
+    }
+    $('#testResult').show();
+    showTest('#testResultImap', 'wait', 'Mail', 'Testing. This can take up to 45 seconds.');
+    if (dav) {
+      showTest('#testResultDav', 'wait', 'Calendars and contacts', 'Testing.');
+    } else {
+      $('#testResultDav').hide();
+    }
+    btn.prop('disabled', true);
+    $.ajax({ url: './inc/mail_import_test.cfm', method: 'POST', data: $.param(data), dataType: 'json', timeout: 110000 })
+      .done(function(r) {
+        r = r || {};
+        if (r.error) {
+          showTest('#testResultImap', 'fail', 'Test', r.error);
+          $('#testResultDav').hide();
+          return;
+        }
+        showTest('#testResultImap', r.imap.state, 'Mail', r.imap.text);
+        if (r.dav && r.dav.state !== 'none') {
+          showTest('#testResultDav', r.dav.state, 'Calendars and contacts', r.dav.text);
+          showCollections(r.dav.collections || []);
+        }
+      })
+      .fail(function() {
+        showTest('#testResultImap', 'fail', 'Test', 'The test did not finish. Reload the page and try again.');
+        $('#testResultDav').hide();
+      })
+      .always(function() { btn.prop('disabled', false); });
+  }
+
+  function syncDavOption() {
+    var nc = $('#importMailbox option:selected').attr('data-nc') === '1';
+    var box = $('#davEnabled');
+    if (!nc && box.prop('checked')) {
+      box.prop('checked', false).trigger('change');
+    }
+    box.prop('disabled', !nc);
+    $('#davNoNextcloud').toggleClass('d-none', nc);
   }
 
   // The mailbox is shown but not sent: an edit keeps it. The password field
@@ -660,6 +840,17 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     form.find('[name=imapc_features]').each(function() {
       this.checked = features.indexOf(this.value) !== -1;
     });
+    syncDavOption();
+    $('#davUrl').val(job.attr('data-dav-url'));
+    $('#cardDavUrl').val(job.attr('data-carddav-url'));
+    $('#davUser').val(job.attr('data-dav-user'));
+    $('#davSelection').val(job.attr('data-dav-selection') || '');
+    if (job.attr('data-dav-user')) {
+      $('#davPasswordHint').removeClass('d-none').text(job.attr('data-has-dav-password') === '1'
+        ? 'Leave blank to keep the stored password.'
+        : 'The stored password was deleted when this import ended. Enter it again.');
+    }
+    $('#davEnabled').prop('checked', job.attr('data-dav') === '1' && !$('#davEnabled').prop('disabled')).trigger('change');
 
     $('#importPassword').prop('required', !hasPassword);
     $('#importPasswordHint').removeClass('d-none').text(hasPassword

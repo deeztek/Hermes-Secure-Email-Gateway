@@ -12,6 +12,14 @@
 
   2. Start due jobs, up to maxConcurrent, so imports do not starve live mail.
 
+  CALENDARS AND CONTACTS (#418). A job with dav_enabled runs in two phases in
+  one run row. When the mail part has finished cleanly, step 1 starts the
+  calendar and contact importer in hermes_nextcloud
+  (/opt/hermes/scripts/dav_import_run.sh) instead of closing the run, and sets
+  phase = 'dav'. The job stays running until that part reports back through
+  /opt/hermes/tmp/dav_import/<token>.status. A rejected DAV login fails the
+  run; it is never recorded as "0 imported".
+
   THE SOURCE PASSWORD: decrypted here into a local variable, passed to the
   runner over stdin through a mode 600 file that is deleted straight after, and
   cleared from mail_import_jobs when a job finishes. Lucee's cfexecute cannot
@@ -23,6 +31,7 @@
 <cfsetting requesttimeout="120">
 
 <cfset stateDir = "/servicelogs/dovecot/mail_import">
+<cfset davStateDir = "/opt/hermes/tmp/dav_import">
 <cfset maxConcurrent = 2>
 
 <cftry>
@@ -77,11 +86,87 @@
   <cfreturn Left(ArrayToList(kept, Chr(10)), 2000)>
 </cffunction>
 
+<!--- Start the calendar and contact part of a run (#418). Returns "" on
+     success, else the error. The password goes over stdin through a mode 600
+     file deleted straight after, the same as the mail part. --->
+<cffunction name="miStartDav" returntype="string" output="false">
+  <cfargument name="job" type="struct" required="true">
+  <cfargument name="davToken" type="string" required="true">
+  <cfset var inPath = "/opt/hermes/tmp/" & arguments.davToken & "_dav.in">
+  <cfset var shPath = "/opt/hermes/tmp/" & arguments.davToken & "_dav.sh">
+  <cfset var lines = []>
+  <cfset var out = "">
+  <cfset var err = "">
+  <cfset var sourcePass = "">
+  <cfset var davUser = "">
+  <cfset var selLine = "">
+  <cftry>
+    <cfif NOT Len(arguments.job.source_password)>
+      <cfthrow message="the source password is no longer stored. Edit the import and enter it again.">
+    </cfif>
+    <cfif Val(arguments.job.nextcloud_enabled) NEQ 1>
+      <cfthrow message="Nextcloud is turned off for this mailbox.">
+    </cfif>
+    <!--- A separate DAV login, when the job has one, else the mail login. --->
+    <cfif Len(arguments.job.dav_username) AND Len(arguments.job.dav_password)>
+      <cfset sourcePass = decrypt(Trim(arguments.job.dav_password), hermesKey, "AES", "Base64")>
+      <cfset davUser = arguments.job.dav_username>
+    <cfelse>
+      <cfset sourcePass = decrypt(Trim(arguments.job.source_password), hermesKey, "AES", "Base64")>
+      <cfset davUser = arguments.job.source_username>
+    </cfif>
+    <cfset ArrayAppend(lines, "CALDAV=" & arguments.job.dav_url)>
+    <cfset ArrayAppend(lines, "CARDDAV=" & arguments.job.carddav_url)>
+    <cfset ArrayAppend(lines, "VERIFY=" & (Val(arguments.job.verify_cert) EQ 1 ? "yes" : "no"))>
+    <cfset ArrayAppend(lines, "TARGET=" & arguments.job.username)>
+    <cfset ArrayAppend(lines, "USER=" & davUser)>
+    <cfset ArrayAppend(lines, "PASS=" & sourcePass)>
+    <cfloop list="#arguments.job.dav_selection#" delimiters="#Chr(10)##Chr(13)#" index="selLine">
+      <cfif Len(Trim(selLine))><cfset ArrayAppend(lines, "SELECT=" & Trim(selLine))></cfif>
+    </cfloop>
+    <!--- The state directory is shared through /opt/hermes and must be
+         writable by www-data, which runs the importer. --->
+    <cffile action="write" file="#shPath#" charset="utf-8" mode="700"
+        output="/usr/local/bin/docker exec hermes_nextcloud sh -c 'mkdir -p #davStateDir# && chown www-data:www-data #davStateDir# && chmod 755 #davStateDir#' 2>&1#Chr(10)#/usr/local/bin/docker exec -i -u www-data hermes_nextcloud /bin/bash /opt/hermes/scripts/dav_import_run.sh start #arguments.davToken# < #inPath# 2>&1">
+    <cffile action="write" file="#inPath#" output="#ArrayToList(lines, Chr(10))#" charset="utf-8" mode="600" addNewLine="yes">
+    <cfexecute name="/bin/bash" arguments="#shPath#" variable="out" timeout="60"></cfexecute>
+    <cfif NOT Find("started", out)>
+      <cfthrow message="the importer did not start: #Left(out, 500)#">
+    </cfif>
+    <cfcatch>
+      <cfset err = cfcatch.message>
+    </cfcatch>
+  </cftry>
+  <cftry><cfif FileExists(inPath)><cffile action="delete" file="#inPath#"></cfif><cfcatch></cfcatch></cftry>
+  <cftry><cfif FileExists(shPath)><cffile action="delete" file="#shPath#"></cfif><cfcatch></cfcatch></cftry>
+  <cfset sourcePass = "">
+  <cfreturn err>
+</cffunction>
+
+<!--- Read a key=value status file into the keys of `into`. --->
+<cffunction name="miReadStatus" returntype="void" output="false">
+  <cfargument name="path" type="string" required="true">
+  <cfargument name="into" type="struct" required="true">
+  <cfset var raw = "">
+  <cfset var line = "">
+  <cfset var key = "">
+  <cffile action="read" file="#arguments.path#" variable="raw" charset="utf-8">
+  <cfloop list="#raw#" delimiters="#Chr(10)#" index="line">
+    <cfset key = ListFirst(line, "=")>
+    <cfif StructKeyExists(arguments.into, key)>
+      <cfset arguments.into[key] = ListLen(line, "=") GT 1 ? ListRest(line, "=") : "">
+    </cfif>
+  </cfloop>
+</cffunction>
+
 <!--- ================================================================
      1. RECORD FINISHED RUNS
      ================================================================ --->
 <cfquery name="openRuns" datasource="hermes">
-  SELECT r.id AS run_id, r.job_id, r.token, j.mode, j.interval_minutes, j.source_host, m.username
+  SELECT r.id AS run_id, r.job_id, r.token, r.phase, r.dav_token,
+         j.mode, j.interval_minutes, j.source_host, j.source_username, j.source_password, j.verify_cert,
+         j.dav_enabled, j.dav_url, j.carddav_url, j.dav_username, j.dav_password, j.dav_selection,
+         m.username, m.nextcloud_enabled
   FROM mail_import_runs r
   INNER JOIN mail_import_jobs j ON j.id = r.job_id
   LEFT JOIN mailboxes m ON m.id = j.mailbox_id
@@ -89,58 +174,143 @@
 </cfquery>
 
 <cfloop query="openRuns">
-  <cfset statusPath = stateDir & "/" & openRuns.token & ".status">
-  <cfset logPath = stateDir & "/" & openRuns.token & ".log">
-  <cfset result = {"exit" = -1, "before" = "", "after" = "", "reason" = ""}>
-  <cfset haveResult = false>
+  <cfset runError = "">
 
-  <cfif NOT FileExists(statusPath)>
-    <cfset aliveOut = "">
-    <cftry>
-      <cfexecute name="/usr/local/bin/docker"
-          arguments="exec hermes_dovecot /bin/bash /scripts/mail_import_run.sh alive #openRuns.token#"
-          variable="aliveOut" timeout="30"></cfexecute>
-      <cfcatch><cfset aliveOut = "alive"></cfcatch>
-    </cftry>
-    <cfif Find("alive", aliveOut)>
+  <cfif openRuns.phase EQ "dav">
+    <!--- ---- Calendar and contact part (#418) ---- --->
+    <cfset davOk = REFind("^[a-z0-9]{32}$", openRuns.dav_token) GT 0>
+    <cfset davStatusPath = davStateDir & "/" & openRuns.dav_token & ".status">
+    <cfset davLogPath = davStateDir & "/" & openRuns.dav_token & ".log">
+    <cfif davOk AND NOT FileExists(davStatusPath)>
+      <cfset aliveOut = "">
+      <cftry>
+        <cfexecute name="/usr/local/bin/docker"
+            arguments="exec -u www-data hermes_nextcloud /bin/bash /opt/hermes/scripts/dav_import_run.sh alive #openRuns.dav_token#"
+            variable="aliveOut" timeout="30"></cfexecute>
+        <cfcatch><cfset aliveOut = "alive"></cfcatch>
+      </cftry>
+      <cfif Find("alive", aliveOut)>
+        <cfcontinue>
+      </cfif>
+    </cfif>
+
+    <cfset dav = {"exit" = -1, "reason" = "", "calendars" = "", "events_created" = "", "events_skipped" = "", "events_failed" = "",
+                  "addressbooks" = "", "contacts_created" = "", "contacts_skipped" = "", "contacts_failed" = ""}>
+    <cfif davOk AND FileExists(davStatusPath)>
+      <cfset miReadStatus(davStatusPath, dav)>
+      <cfif Val(dav.exit) EQ 2>
+        <cfset runError = "Mail was imported, but the DAV server rejected the username or password, so no calendars or contacts were imported. Check the DAV URL and the source password.">
+      <cfelseif Val(dav.exit) NEQ 0>
+        <cfset runError = "Mail was imported, but calendars and contacts were not: " & dav.reason>
+      </cfif>
+    <cfelse>
+      <cfset runError = "Mail was imported, but the calendar and contact import stopped unexpectedly, usually because hermes_nextcloud restarted. Use Run Now to continue; nothing is imported twice.">
+    </cfif>
+
+    <cfquery datasource="hermes">
+      UPDATE mail_import_runs
+         SET ended_at = NOW(),
+             exit_code = <cfqueryparam value="#Val(dav.exit)#" cfsqltype="cf_sql_integer">,
+             calendars_found = <cfqueryparam value="#dav.calendars#" cfsqltype="cf_sql_integer" null="#NOT IsNumeric(dav.calendars)#">,
+             events_created = <cfqueryparam value="#dav.events_created#" cfsqltype="cf_sql_integer" null="#NOT IsNumeric(dav.events_created)#">,
+             events_skipped = <cfqueryparam value="#dav.events_skipped#" cfsqltype="cf_sql_integer" null="#NOT IsNumeric(dav.events_skipped)#">,
+             events_failed = <cfqueryparam value="#dav.events_failed#" cfsqltype="cf_sql_integer" null="#NOT IsNumeric(dav.events_failed)#">,
+             addressbooks_found = <cfqueryparam value="#dav.addressbooks#" cfsqltype="cf_sql_integer" null="#NOT IsNumeric(dav.addressbooks)#">,
+             contacts_created = <cfqueryparam value="#dav.contacts_created#" cfsqltype="cf_sql_integer" null="#NOT IsNumeric(dav.contacts_created)#">,
+             contacts_skipped = <cfqueryparam value="#dav.contacts_skipped#" cfsqltype="cf_sql_integer" null="#NOT IsNumeric(dav.contacts_skipped)#">,
+             contacts_failed = <cfqueryparam value="#dav.contacts_failed#" cfsqltype="cf_sql_integer" null="#NOT IsNumeric(dav.contacts_failed)#">,
+             error_text = <cfqueryparam value="#runError#" cfsqltype="cf_sql_longvarchar" null="#NOT Len(runError)#">
+       WHERE id = <cfqueryparam value="#openRuns.run_id#" cfsqltype="cf_sql_integer">
+    </cfquery>
+    <cfif davOk>
+      <cftry><cfif FileExists(davStatusPath)><cffile action="delete" file="#davStatusPath#"></cfif><cfcatch></cfcatch></cftry>
+      <cftry><cfif FileExists(davLogPath)><cffile action="delete" file="#davLogPath#"></cfif><cfcatch></cfcatch></cftry>
+    </cfif>
+
+  <cfelse>
+    <!--- ---- Mail part ---- --->
+    <cfset statusPath = stateDir & "/" & openRuns.token & ".status">
+    <cfset logPath = stateDir & "/" & openRuns.token & ".log">
+    <cfset result = {"exit" = -1, "before" = "", "after" = "", "reason" = ""}>
+    <cfset haveResult = false>
+
+    <cfif NOT FileExists(statusPath)>
+      <cfset aliveOut = "">
+      <cftry>
+        <cfexecute name="/usr/local/bin/docker"
+            arguments="exec hermes_dovecot /bin/bash /scripts/mail_import_run.sh alive #openRuns.token#"
+            variable="aliveOut" timeout="30"></cfexecute>
+        <cfcatch><cfset aliveOut = "alive"></cfcatch>
+      </cftry>
+      <cfif Find("alive", aliveOut)>
+        <cfcontinue>
+      </cfif>
+    </cfif>
+
+    <!--- Read again: the run may have finished between the two checks. --->
+    <cfif FileExists(statusPath)>
+      <cfset miReadStatus(statusPath, result)>
+      <cfset haveResult = true>
+    </cfif>
+
+    <cfif NOT haveResult>
+      <cfset runError = "The import stopped unexpectedly, usually because hermes_dovecot restarted. Mail copied so far is kept. Use Run Now to continue.">
+    <cfelseif Val(result.exit) EQ 70 AND Left(result.reason, 17) EQ "source_too_large:">
+      <cfset runError = "The source account is about " & NumberFormat(Val(ListLast(result.reason, ":")) / 1048576, "9") & " MB, which is more than the mailbox quota. Nothing was copied. Raise the quota, then use Run Now.">
+    <cfelseif Val(result.exit) NEQ 0>
+      <cfset runError = miErrorText(logPath)>
+      <cfif NOT Len(runError)>
+        <cfset runError = "doveadm exited with code " & Val(result.exit) & ".">
+      </cfif>
+    </cfif>
+
+    <!--- Mail finished cleanly and the job also imports calendars and
+         contacts: hand the run to that part instead of closing it. --->
+    <cfset handedOff = false>
+    <cfif NOT Len(runError) AND Val(openRuns.dav_enabled) EQ 1 AND Len(openRuns.dav_url)>
+      <cfset davToken = LCase(Replace(CreateUUID(), "-", "", "all"))>
+      <cfset davStartError = miStartDav({
+          "source_password": openRuns.source_password, "nextcloud_enabled": openRuns.nextcloud_enabled,
+          "dav_url": openRuns.dav_url, "carddav_url": openRuns.carddav_url, "verify_cert": openRuns.verify_cert,
+          "username": openRuns.username, "source_username": openRuns.source_username,
+          "dav_username": openRuns.dav_username, "dav_password": openRuns.dav_password,
+          "dav_selection": openRuns.dav_selection}, davToken)>
+      <cfif Len(davStartError)>
+        <cfset runError = "Mail was imported, but calendars and contacts were not: " & davStartError>
+      <cfelse>
+        <cfset handedOff = true>
+        <cfquery datasource="hermes">
+          UPDATE mail_import_runs
+             SET phase = 'dav',
+                 dav_token = <cfqueryparam value="#davToken#" cfsqltype="cf_sql_char">,
+                 messages_before = <cfqueryparam value="#result.before#" cfsqltype="cf_sql_bigint" null="#NOT IsNumeric(result.before)#">,
+                 messages_after = <cfqueryparam value="#result.after#" cfsqltype="cf_sql_bigint" null="#NOT IsNumeric(result.after)#">
+           WHERE id = <cfqueryparam value="#openRuns.run_id#" cfsqltype="cf_sql_integer">
+        </cfquery>
+      </cfif>
+    </cfif>
+
+    <cfif NOT handedOff>
+      <cfquery datasource="hermes">
+        UPDATE mail_import_runs
+           SET ended_at = NOW(),
+               exit_code = <cfqueryparam value="#Val(result.exit)#" cfsqltype="cf_sql_integer">,
+               messages_before = <cfqueryparam value="#result.before#" cfsqltype="cf_sql_bigint" null="#NOT IsNumeric(result.before)#">,
+               messages_after = <cfqueryparam value="#result.after#" cfsqltype="cf_sql_bigint" null="#NOT IsNumeric(result.after)#">,
+               error_text = <cfqueryparam value="#runError#" cfsqltype="cf_sql_longvarchar" null="#NOT Len(runError)#">
+         WHERE id = <cfqueryparam value="#openRuns.run_id#" cfsqltype="cf_sql_integer">
+      </cfquery>
+    </cfif>
+
+    <cftry><cfif FileExists(statusPath)><cffile action="delete" file="#statusPath#"></cfif><cfcatch></cfcatch></cftry>
+    <cftry><cfif FileExists(logPath)><cffile action="delete" file="#logPath#"></cfif><cfcatch></cfcatch></cftry>
+
+    <cfif handedOff>
       <cfcontinue>
     </cfif>
   </cfif>
 
-  <!--- Read again: the run may have finished between the two checks. --->
-  <cfif FileExists(statusPath)>
-    <cffile action="read" file="#statusPath#" variable="statusRaw" charset="utf-8">
-    <cfloop list="#statusRaw#" delimiters="#Chr(10)#" index="statusLine">
-      <cfset statusKey = ListFirst(statusLine, "=")>
-      <cfif StructKeyExists(result, statusKey)>
-        <cfset result[statusKey] = ListLen(statusLine, "=") GT 1 ? ListRest(statusLine, "=") : "">
-      </cfif>
-    </cfloop>
-    <cfset haveResult = true>
-  </cfif>
-
-  <cfset runError = "">
-  <cfif NOT haveResult>
-    <cfset runError = "The import stopped unexpectedly, usually because hermes_dovecot restarted. Mail copied so far is kept. Use Run Now to continue.">
-  <cfelseif Val(result.exit) EQ 70 AND Left(result.reason, 17) EQ "source_too_large:">
-    <cfset runError = "The source account is about " & NumberFormat(Val(ListLast(result.reason, ":")) / 1048576, "9") & " MB, which is more than the mailbox quota. Nothing was copied. Raise the quota, then use Run Now.">
-  <cfelseif Val(result.exit) NEQ 0>
-    <cfset runError = miErrorText(logPath)>
-    <cfif NOT Len(runError)>
-      <cfset runError = "doveadm exited with code " & Val(result.exit) & ".">
-    </cfif>
-  </cfif>
-
-  <cfquery datasource="hermes">
-    UPDATE mail_import_runs
-       SET ended_at = NOW(),
-           exit_code = <cfqueryparam value="#Val(result.exit)#" cfsqltype="cf_sql_integer">,
-           messages_before = <cfqueryparam value="#result.before#" cfsqltype="cf_sql_bigint" null="#NOT IsNumeric(result.before)#">,
-           messages_after = <cfqueryparam value="#result.after#" cfsqltype="cf_sql_bigint" null="#NOT IsNumeric(result.after)#">,
-           error_text = <cfqueryparam value="#runError#" cfsqltype="cf_sql_longvarchar" null="#NOT Len(runError)#">
-     WHERE id = <cfqueryparam value="#openRuns.run_id#" cfsqltype="cf_sql_integer">
-  </cfquery>
-
+  <!--- ---- Close the job (either part) ---- --->
   <cfif Len(runError)>
     <cfquery datasource="hermes">
       UPDATE mail_import_jobs
@@ -161,14 +331,11 @@
   <cfelse>
     <cfquery datasource="hermes">
       UPDATE mail_import_jobs
-         SET status = 'finished', next_run_at = NULL, last_error = NULL, source_password = NULL
+         SET status = 'finished', next_run_at = NULL, last_error = NULL, source_password = NULL, dav_password = NULL
        WHERE id = <cfqueryparam value="#openRuns.job_id#" cfsqltype="cf_sql_integer">
          AND status = 'running'
     </cfquery>
   </cfif>
-
-  <cftry><cfif FileExists(statusPath)><cffile action="delete" file="#statusPath#"></cfif><cfcatch></cfcatch></cftry>
-  <cftry><cfif FileExists(logPath)><cffile action="delete" file="#logPath#"></cfif><cfcatch></cfcatch></cftry>
 </cfloop>
 
 <!--- ================================================================

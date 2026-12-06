@@ -108,6 +108,49 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       <cfset session.pgpQueued = "">
     </cfif>
   </div>
+  <!--- Note for the admin to send with the password. The welcome email goes
+       to the new mailbox, so a user who sets up Outlook or a phone first
+       never reads it; this note reaches them where the password does. --->
+  <cfif StructKeyExists(session, "newMailboxNote") AND IsStruct(session.newMailboxNote)>
+    <cfset hn = session.newMailboxNote>
+    <cfset session.newMailboxNote = "">
+    <cfset hnNl = Chr(10)>
+    <cfset hnPortal = "https://" & hn.host & "/users">
+    <cfset hnText = "Your new email address is " & hn.email & "." & hnNl & hnNl
+        & (hn.remote ? "Sign in with your email address and your usual organization password." : "Sign in with your email address and the password I am sending you separately.") & hnNl
+        & "That password works only in a web browser:" & hnNl
+        & "- User portal: " & hnPortal & hnNl
+        & (hn.webmail ? "- Webmail: https://" & hn.host & "/nc" & hnNl : "")
+        & hnNl
+        & "IMPORTANT: Your password will NOT work in Outlook, Apple Mail, the mail app on your phone or any other email app. "
+        & "Before you set up any of them, sign in to the user portal at " & hnPortal
+        & " and click Set Up Your Devices. It creates an app password for each device and walks you through the setup. "
+        & "Use that app password in the email app, not your sign-in password.">
+    <div class="card card-outline card-warning mb-3">
+      <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-paper-plane me-1"></i> Send this to the user with their password</h3>
+      </div>
+      <div class="card-body">
+        <p class="mb-2">The welcome email goes to the new mailbox, which the user can only read in webmail. Most users set up Outlook or their phone first, where their password does not work. Please send them this note along with the password (or before, for an organization password).</p>
+        <textarea class="form-control mb-2" id="handoverNote" rows="10" readonly><cfoutput>#EncodeForHTML(hnText)#</cfoutput></textarea>
+        <button type="button" class="btn btn-sm btn-primary" id="copyHandoverNote"><i class="fas fa-copy me-1"></i> Copy</button>
+        <span class="text-success small ms-2 d-none" id="copyHandoverDone">Copied.</span>
+      </div>
+    </div>
+    <script>
+      document.getElementById('copyHandoverNote').addEventListener('click', function() {
+        var note = document.getElementById('handoverNote');
+        var done = function() { document.getElementById('copyHandoverDone').classList.remove('d-none'); };
+        if (navigator.clipboard && window.isSecureContext) {
+          navigator.clipboard.writeText(note.value).then(done);
+        } else {
+          note.select();
+          document.execCommand('copy');
+          done();
+        }
+      });
+    </script>
+  </cfif>
 <cfelseif m EQ 2>
   <div class="alert alert-success alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>

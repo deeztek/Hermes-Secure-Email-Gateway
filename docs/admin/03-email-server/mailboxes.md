@@ -183,6 +183,35 @@ RemoteAuth mailboxes (`auth_type='remote'`):
   IMAP/SMTP/DAV — these remain Hermes-owned regardless of upstream
   password rotation.
 
+### Telling the user about app passwords
+
+The sign-in password works only in a browser (user portal and webmail).
+Outlook, Apple Mail, phone mail apps and every other email app need an app
+password. Users miss this all the time, so Hermes says it in three places:
+
+| Where | When the user sees it |
+| --- | --- |
+| **Handover note** on the Mailboxes page after **Add Mailbox** | Before they try any app, if you send it with the password |
+| Red warning at the top of the **Welcome - Mailbox Created** email | Only once they open webmail, because the email goes to the new mailbox |
+| Red warning on the user portal **Dashboard** | After they sign in to the portal, until they have created an app password |
+
+After you add a mailbox, the success message on the Mailboxes page shows a
+**Send this to the user with their password** box:
+
+1. Click **Copy**.
+2. Paste it into the message, text or ticket you use to give the user their
+   password, or send it before you give them an organization password.
+
+The note contains the address, the user portal and webmail links, and the
+app password warning. It never contains the password. It is shown once;
+reloading the page clears it.
+
+The **Dashboard** warning cannot be closed by the user. It checks on every
+Dashboard load for an active app password the user created (the internal
+**Hermes System** password used by webmail does not count). So it disappears
+once they create one, comes back if they revoke them all, and stays for users
+who only use webmail. That is intended: the user can safely ignore it.
+
 ## The Mailboxes table
 
 Single DataTable with 24 columns and an optional Domain filter

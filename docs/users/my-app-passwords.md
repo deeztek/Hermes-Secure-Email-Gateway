@@ -193,6 +193,9 @@ Don't. App passwords are device-scoped, but they are still credentials to your m
 **Will revoking an app password log me out of the user portal?**
 No. The user portal uses your main password (and 2FA, if enabled), not an app password. App passwords are only used by mail, calendar, and contacts apps.
 
+**Why does the Dashboard show a red warning about app passwords?**
+It shows until you have created at least one app password, as a reminder that your sign-in password will not work in email apps. It cannot be closed. It goes away the next time you open the Dashboard after you create an app password here or in **Set Up Your Devices**, and comes back if you revoke all of them. If you only use webmail and never set up an email app, you can ignore it.
+
 **Does the QR code contain anything besides the password?**
 No. It encodes the 30-character password and nothing else — no URLs, no account information, no metadata. Scanning it just puts the password on your phone's clipboard so you can paste it into the Mail app.
 
