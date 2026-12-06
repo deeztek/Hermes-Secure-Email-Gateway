@@ -57,6 +57,7 @@ out.
   Created" email now opens with a red warning that the password will not work
   in email apps such as Outlook, Apple Mail or phone mail apps, and that each
   app needs an app password, with a button to create one in the user portal.
+  (#428)
 - **App password reminders where users look first.** After **Add Mailbox**,
   the Mailboxes page shows a short note to copy and send to the user with
   their password, saying the password will not work in email apps and how to
