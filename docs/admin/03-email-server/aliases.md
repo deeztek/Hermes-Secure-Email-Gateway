@@ -353,12 +353,19 @@ the alias.
 Send-As is granted under [Mailboxes](mailboxes.md) > Actions > Send As,
 not on this page. There is no Send-As control in the Add or Edit modal.
 
+To let one mailbox send as **another mailbox's** address, use
+[Mailboxes > Actions > Delegates](mailboxes.md#delegates) on the owner's
+mailbox. An alias cannot be used for that: an alias with the same address
+as an existing mailbox is refused.
+
 **Why it moved.** A single Yes/No toggle on an alias worked while an alias
 had exactly one destination. It stopped making sense the moment an alias
 could have twenty, because one toggle would have granted send-as to every
 member of a list at once, with no way to say "these three may, the other
 seventeen may not". Membership and identity are separate questions.
-`sender_login_maps` now has exactly one writer.
+For alias addresses, `sender_login_maps` now has exactly one writer.
+Shared mailboxes and delegates write their own rows, which the Send As
+modal leaves alone.
 
 The grant itself is unchanged. Selecting an alias for a mailbox inserts:
 

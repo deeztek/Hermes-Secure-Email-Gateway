@@ -143,6 +143,12 @@ Behavior:
          written from stdin and copied into each, which keeps them identical
          by construction rather than by two code paths agreeing.
 
+         The owner's folders are created first: Dovecot lists a new
+         mailbox's standard folders but creates them on disk only on first
+         use, so on a mailbox nobody has opened they would otherwise appear
+         after this runs, without an ACL. Creating one that exists only
+         fails, which is ignored.
+
          A folder created after this runs will not have one. The sync runs on
          every permission change, so it corrects itself the next time anyone
          touches the membership.
@@ -159,11 +165,20 @@ Behavior:
          Maildir++ names subfolders .Sent and nested ones .Parent.Child, while
          the namespace separator is /, hence the leading dot is dropped and the
          rest translated. Failures are ignored: a member whose account has gone
-         away must not stop the ACLs being written. --->
+         away must not stop the ACLs being written.
+
+         Before subscribing, delete the mailbox's dovecot-acl-list and run
+         doveadm acl recalc. That file is the vfile backend's index of which
+         folders carry ACLs; IMAP LIST reads only the index, and Dovecot never
+         updates it when the files are written directly as here. A stale index
+         is the real reason a shared subfolder was missing from LIST (#344);
+         the subscriptions above covered for it in clients that build their
+         tree from LSUB, but Nextcloud Mail uses LIST. --->
     <cfsavecontent variable="aclScript"><cfoutput>#chr(35)#!/bin/bash
 set -e
 docker exec -i hermes_dovecot sh -c "
   mkdir -p '#aclMailDirPath#' &&
+  { doveadm mailbox list -u '#aclMailLocal#@#aclMailDomain#' 2>/dev/null | while IFS= read -r m ; do doveadm mailbox create -u '#aclMailLocal#@#aclMailDomain#' \"\$m\" 2>/dev/null ; done ; true ; } &&
   cat > '#aclFilePath#' &&
   chown vmail:vmail '#aclFilePath#' &&
   chmod 0660 '#aclFilePath#' &&
@@ -173,6 +188,8 @@ docker exec -i hermes_dovecot sh -c "
     chown vmail:vmail \"\$d/dovecot-acl\"
     chmod 0660 \"\$d/dovecot-acl\"
   done
+  rm -f '#aclMailDirPath#/dovecot-acl-list'
+  doveadm acl recalc -u '#aclMailLocal#@#aclMailDomain#' 2>/dev/null || true
 
   for u in #aclMemberList# ; do
     doveadm mailbox subscribe -u \"\$u\" 'Shared/#sharedAddress#' 2>/dev/null || true

@@ -281,6 +281,41 @@ db_root_import() {
     esac
 }
 
+# raise_db_max_connections -- #425. The MariaDB image's /config/custom.cnf
+# sets max_connections = 100 and is read AFTER Hermes' hermes.cnf, so the
+# limit can only be raised in custom.cnf itself. A burst of mail used all 100
+# (Postfix opened its own connections per process) and Postfix deferred mail
+# with "451 queue file write error". Raise it to 300 only while it is still the
+# image default, so an operator's own value is kept, and apply it live too so
+# no database restart is needed. The file is rewritten in place (not sed -i),
+# so its owner and mode are kept for the image's non-root mariadbd.
+raise_db_max_connections() {
+    if (( DRY_RUN )); then
+        echo -e "${CYAN}[dry-run]${NC} raise MariaDB max_connections 100 -> 300 (custom.cnf + SET GLOBAL)"
+        return 0
+    fi
+    local cnf live
+    cnf=$(docker exec hermes_db_server sh -c \
+            "sed -n -E 's/^[[:space:]]*max_connections[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/\\1/p' /config/custom.cnf" \
+            2>/dev/null | head -1)
+    if [[ "$cnf" == "100" ]]; then
+        if docker exec hermes_db_server sh -c \
+               'new=$(sed -E "s/^([[:space:]]*max_connections[[:space:]]*=[[:space:]]*)100([[:space:]]*)$/\\1300\\2/" /config/custom.cnf) && printf "%s\\n" "$new" > /config/custom.cnf' \
+               2>>"$LOG_FILE"; then
+            log "  MariaDB max_connections 100 -> 300 in custom.cnf ✓"
+        else
+            warn "Could not raise max_connections in custom.cnf (still 100)."
+        fi
+    elif [[ -n "$cnf" ]]; then
+        log "  MariaDB max_connections is $cnf in custom.cnf; left as is"
+    fi
+    live=$(db_root_query mysql "SELECT @@GLOBAL.max_connections;")
+    if [[ "$live" == "100" ]]; then
+        db_root_query mysql "SET GLOBAL max_connections = 300;" >/dev/null
+        log "  MariaDB max_connections raised to 300 on the running server ✓"
+    fi
+}
+
 # Read current build_no from the live database.
 get_current_build_no() {
     db_root_query hermes "SELECT value FROM system_settings WHERE parameter='build_no';"
@@ -1228,6 +1263,34 @@ phase4_finalize() {
             warn "nginx re-render did not confirm success -- re-save Console Settings in the admin console."
         fi
     fi
+
+    # Rebuild the global Sieve script (before.sieve) from the mailbox rules.
+    # A release that changes rule rows in SQL (v261130 gave the System rule
+    # "Move spam to Spam folder" its condition and action, #424) has no admin
+    # save to trigger a rebuild, and System rules cannot be edited.
+    # Non-fatal: a failed rebuild leaves the previous script in use.
+    if (( DRY_RUN )); then
+        echo -e "${CYAN}[dry-run]${NC} docker exec hermes_commandbox curl --silent http://localhost:8888/schedule/regen_sieve_global.cfm"
+    else
+        log "Rebuilding the global mailbox rules script..."
+        local sieve_resp
+        if ! sieve_resp=$(docker exec hermes_commandbox /usr/bin/curl --silent --max-time 120 \
+                              http://localhost:8888/schedule/regen_sieve_global.cfm 2>&1); then
+            warn "Mailbox rules rebuild failed. Output:"
+            echo "$sieve_resp" | tee -a "$LOG_FILE"
+            warn "Continuing -- toggle any global rule off and on in Mailbox Rules to rebuild it."
+        elif [[ "$sieve_resp" == *SIEVE_GLOBAL_REGEN_OK* ]]; then
+            log "  Global mailbox rules script rebuilt ✓"
+        else
+            echo "$sieve_resp" | tee -a "$LOG_FILE"
+            warn "Mailbox rules rebuild did not confirm success -- check Admin, System, Mailbox Rules."
+        fi
+    fi
+
+    # MariaDB connection limit (#425). Runs every upgrade; only acts while the
+    # limit is still the image default of 100.
+    log "Checking the MariaDB connection limit..."
+    raise_db_max_connections
 
     # NCVERSION change detection + automated upgrade (#264).
     # If .env's NCVERSION differs from what NC is currently running,

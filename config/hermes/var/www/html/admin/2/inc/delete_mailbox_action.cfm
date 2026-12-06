@@ -286,6 +286,65 @@ Removes a mailbox user from all systems:
     </cftry>
 </cfloop>
 
+<!--- 3d. MAILBOX DELEGATES (#427), both directions.
+
+     As a DELEGATE of other mailboxes: drop those rows and rewrite each
+     owner's ACL files so this address's line goes. Its Send-As rows went
+     with step 3 (login_user) and its Shared/ namespace rows with 3b.
+
+     As an OWNER: on a delete, the delegates' Send-As rows for this address
+     go, and full-access delegates are unsubscribed from Shared/<this>
+     while the maildir still exists (step 6 removes it), so their clients
+     do not keep a folder that no longer opens. On a conversion the
+     delegates become members of the new shared mailbox in step 7, so
+     their rows are only captured here. --->
+<cfquery name="getDelegatedOwners" datasource="hermes">
+    SELECT owner_username FROM mailbox_delegates
+    WHERE delegate_username = <cfqueryparam value="#LCase(recipient)#" cfsqltype="cf_sql_varchar">
+    AND full_access = 1
+</cfquery>
+<cfquery datasource="hermes">
+    DELETE FROM mailbox_delegates
+    WHERE delegate_username = <cfqueryparam value="#LCase(recipient)#" cfsqltype="cf_sql_varchar">
+</cfquery>
+<cfloop query="getDelegatedOwners">
+    <cfset ownerUser = getDelegatedOwners.owner_username>
+    <cftry>
+        <cfinclude template="sync_mailbox_delegate_acl.cfm">
+    <cfcatch type="any"></cfcatch>
+    </cftry>
+</cfloop>
+
+<cfquery name="getOwnDelegates" datasource="hermes">
+    SELECT d.delegate_username, d.full_access, d.send_as, m.id AS delegate_mailbox_id
+    FROM mailbox_delegates d
+    INNER JOIN mailboxes m ON m.username = d.delegate_username AND m.mailbox_type = 'user'
+    WHERE d.owner_username = <cfqueryparam value="#LCase(recipient)#" cfsqltype="cf_sql_varchar">
+</cfquery>
+
+<cfif NOT convertToShared>
+    <cfquery datasource="hermes">
+        DELETE FROM sender_login_maps
+        WHERE sender = <cfqueryparam value="#recipient#" cfsqltype="cf_sql_varchar">
+    </cfquery>
+    <cfquery datasource="hermes">
+        DELETE FROM mailbox_delegates
+        WHERE owner_username = <cfqueryparam value="#LCase(recipient)#" cfsqltype="cf_sql_varchar">
+    </cfquery>
+    <!--- With the rows gone the sync removes the ACL files and, per call,
+         unsubscribes one former delegate. --->
+    <cfloop query="getOwnDelegates">
+        <cfif getOwnDelegates.full_access EQ 1>
+            <cfset ownerUser = recipient>
+            <cfset delegateUnsubscribe = getOwnDelegates.delegate_username>
+            <cftry>
+                <cfinclude template="sync_mailbox_delegate_acl.cfm">
+            <cfcatch type="any"></cfcatch>
+            </cftry>
+        </cfif>
+    </cfloop>
+</cfif>
+
 <!--- 4. DELETE MAILBOX ALIASES pointing to this mailbox.
 
      Skipped on a conversion. These deliver INTO the mailbox, and a shared
@@ -445,6 +504,59 @@ Removes a mailbox user from all systems:
         </cfquery>
     </cfif>
 
+    <!--- Delegates become members (#427). Full Access maps to read, write,
+         delete and insert, the rights a delegate already had; Send As keeps
+         its existing sender_login_maps row, which step 3 left alone because
+         it is keyed on the delegate's login. The shared namespace rows for
+         this address went in step 3c and are put back for full-access
+         members. The sync below writes their ACLs and subscriptions. --->
+    <cfquery name="getNewShared" datasource="hermes">
+        SELECT id FROM shared_mailboxes
+         WHERE mailbox_id = <cfqueryparam value="#getMailbox.id#" cfsqltype="cf_sql_integer">
+         LIMIT 1
+    </cfquery>
+    <cfset session.sharedConvertedMembers = 0>
+    <cfif getNewShared.recordcount GTE 1>
+        <cfloop query="getOwnDelegates">
+            <cfset dlgFull = (getOwnDelegates.full_access EQ 1) ? 1 : 0>
+            <cfquery name="dlgPermExists" datasource="hermes">
+                SELECT id FROM shared_mailbox_permissions
+                 WHERE shared_mailbox_id = <cfqueryparam value="#getNewShared.id#" cfsqltype="cf_sql_integer">
+                   AND user_mailbox_id   = <cfqueryparam value="#getOwnDelegates.delegate_mailbox_id#" cfsqltype="cf_sql_integer">
+            </cfquery>
+            <cfif dlgPermExists.recordcount EQ 0>
+                <cfquery datasource="hermes">
+                    INSERT INTO shared_mailbox_permissions
+                      (shared_mailbox_id, user_mailbox_id, username, can_read, can_write, can_delete, can_insert, can_post, can_admin, send_as, created_at)
+                    VALUES (
+                      <cfqueryparam value="#getNewShared.id#" cfsqltype="cf_sql_integer">,
+                      <cfqueryparam value="#getOwnDelegates.delegate_mailbox_id#" cfsqltype="cf_sql_integer">,
+                      <cfqueryparam value="#getOwnDelegates.delegate_username#" cfsqltype="cf_sql_varchar">,
+                      <cfqueryparam value="#dlgFull#" cfsqltype="cf_sql_tinyint">,
+                      <cfqueryparam value="#dlgFull#" cfsqltype="cf_sql_tinyint">,
+                      <cfqueryparam value="#dlgFull#" cfsqltype="cf_sql_tinyint">,
+                      <cfqueryparam value="#dlgFull#" cfsqltype="cf_sql_tinyint">,
+                      0, 0,
+                      <cfqueryparam value="#getOwnDelegates.send_as#" cfsqltype="cf_sql_tinyint">,
+                      NOW())
+                </cfquery>
+            </cfif>
+            <cfif dlgFull EQ 1>
+                <cfquery datasource="hermes">
+                    INSERT IGNORE INTO dovecot_acl_shared (from_user, to_user, dummy)
+                    VALUES (<cfqueryparam value="#recipient#" cfsqltype="cf_sql_varchar">,
+                            <cfqueryparam value="#getOwnDelegates.delegate_username#" cfsqltype="cf_sql_varchar">,
+                            '')
+                </cfquery>
+            </cfif>
+            <cfset session.sharedConvertedMembers = session.sharedConvertedMembers + 1>
+        </cfloop>
+    </cfif>
+    <cfquery datasource="hermes">
+        DELETE FROM mailbox_delegates
+        WHERE owner_username = <cfqueryparam value="#LCase(recipient)#" cfsqltype="cf_sql_varchar">
+    </cfquery>
+
     <!--- The address has to remain a valid sender, the same entry
          shared_mailbox_actions.cfm creates. Its login_user rows were removed
          with the rest of the person's access above; members granted send-as
@@ -455,6 +567,11 @@ Removes a mailbox user from all systems:
                 <cfqueryparam value="#recipient#" cfsqltype="cf_sql_varchar">)
     </cfquery>
 
+    <!--- sharedAddress was never set here, so this sync either threw (and was
+         swallowed) or rebuilt whichever shared mailbox step 3b's loop left in
+         the variable. Harmless while a converted mailbox started with no
+         members; not once delegates carry over (#427). --->
+    <cfset sharedAddress = recipient>
     <cftry>
         <cfinclude template="sync_shared_mailbox_acl_file.cfm">
     <cfcatch type="any"></cfcatch>

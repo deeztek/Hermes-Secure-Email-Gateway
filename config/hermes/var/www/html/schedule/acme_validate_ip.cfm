@@ -30,6 +30,59 @@ You should have received a copy of the Hermes Secure Email Gateway Pro Edition L
     }
 </cfscript>
 
+<!--- The DNS names a certificate actually contains, lower case, as a list.
+     Returns readable=false when the certificate file cannot be found, read or
+     parsed, so callers can fail open rather than guess. Used both when the SAN
+     hash is unchanged and when certbot answers "not yet due for renewal". --->
+<cffunction name="readCertSanNames" returntype="struct" output="false">
+    <cfargument name="certId" required="true">
+    <cfset var result = {readable = false, names = ""}>
+    <cfset var certDetails = "">
+    <cfset var certPath = "">
+    <cfset var sanOut = "">
+    <cfset var sanTok = "">
+    <cftry>
+        <cfquery name="certDetails" datasource="hermes">
+            SELECT type, file_name FROM system_certificates
+            WHERE id = <cfqueryparam value="#arguments.certId#" cfsqltype="cf_sql_integer">
+        </cfquery>
+        <cfif certDetails.recordcount GTE 1 AND certDetails.type IS "Acme">
+            <cfset certPath = "/etc/letsencrypt/live/" & certDetails.file_name & "/fullchain.pem">
+        <cfelseif certDetails.recordcount GTE 1 AND certDetails.type IS "Imported">
+            <cfset certPath = "/opt/hermes/ssl/" & certDetails.file_name & "_hermes.bundle.pem">
+        </cfif>
+        <cfif Len(certPath) AND FileExists(certPath)>
+            <cfexecute name="/usr/local/bin/docker"
+                arguments="exec hermes_postfix_dkim openssl x509 -noout -ext subjectAltName -in #certPath#"
+                variable="sanOut" timeout="20"/>
+            <cfif Len(Trim(sanOut))>
+                <cfloop index="sanTok" list="#Trim(sanOut)#" delimiters=",#chr(10)##chr(13)#">
+                    <cfset sanTok = Trim(sanTok)>
+                    <cfif Left(sanTok, 4) IS "DNS:">
+                        <cfset result.names = ListAppend(result.names, LCase(Trim(Mid(sanTok, 5, Len(sanTok)))))>
+                    </cfif>
+                </cfloop>
+                <cfset result.readable = ListLen(result.names) GT 0>
+            </cfif>
+        </cfif>
+    <cfcatch type="any">
+        <cfset result.readable = false>
+    </cfcatch>
+    </cftry>
+    <cfreturn result>
+</cffunction>
+
+<!--- True when a name is on the list exactly, or covered by a wildcard for
+     its parent (*.example.org covers mail.example.org). --->
+<cffunction name="certCoversName" returntype="boolean" output="false">
+    <cfargument name="names" required="true">
+    <cfargument name="fqdn" required="true">
+    <cfset var thisFqdn = LCase(Trim(arguments.fqdn))>
+    <cfset var thisParent = ListRest(thisFqdn, ".")>
+    <cfreturn ListFindNoCase(arguments.names, thisFqdn) GT 0
+              OR (Len(thisParent) AND ListFindNoCase(arguments.names, "*." & thisParent) GT 0)>
+</cffunction>
+
 
 <!--- Rebuild mailbox_sans before validating it (#319). Rows are otherwise
      only created when an admin saves a mailbox domain or SAN prefix, so any
@@ -488,6 +541,53 @@ update system_certificates set acme_hash = '#newHash#' where id = '#certificate#
 
 <cfelse>
 
+<!--- "Certificate not yet due for renewal" is certbot saying the lineage
+     already holds exactly the names requested, so it issued nothing. That is
+     not a failure. Treating it as one left the rows in ERROR, never banked
+     the hash, and repeated the same request every 30 minutes for as long as
+     the certificate stayed valid (seen after converting a mailbox domain to
+     hybrid, #419). Accept it only when the certificate really covers every
+     requested name; anything else falls through to the failure path. --->
+<cfset notDueCovered = false>
+<cfif FindNoCase("not yet due for renewal", acmeOutput)>
+    <cfset certSan = readCertSanNames(certificate)>
+    <cfif certSan.readable>
+        <cfset notDueCovered = true>
+        <cfloop query="create_validated_hash">
+            <cfif NOT certCoversName(certSan.names, create_validated_hash.subdomain)>
+                <cfset notDueCovered = false>
+            </cfif>
+        </cfloop>
+    </cfif>
+</cfif>
+
+<cfif notDueCovered>
+
+<cfquery name="insertnotdue" datasource="hermes">
+update mailbox_sans
+set dns = 'YES',
+    dns_result_msg = 'SUCCESS: SAN present in the existing certificate (not yet due for renewal)',
+    dns_result_datetime = <cfqueryparam value="#datenow# #timenow#" cfsqltype="cf_sql_timestamp">
+where certificate = <cfqueryparam value="#certificate#" cfsqltype="cf_sql_integer">
+and ip = 'YES'
+</cfquery>
+
+<cfquery name="updatehashnotdue" datasource="hermes">
+update system_certificates set acme_hash = <cfqueryparam value="#newHash#" cfsqltype="cf_sql_varchar">
+where id = <cfqueryparam value="#certificate#" cfsqltype="cf_sql_integer">
+</cfquery>
+
+<cfoutput>Certificate #theCertname# already covers every requested SAN and is not yet due for renewal. Marked validated.</cfoutput><br>
+
+<!--- Same follow-up as a fresh certificate: the rows just became dns = YES,
+     which the SMTP SNI map and nginx configuration read. --->
+<cfinclude template="../admin/2/inc/generate_nginx_configuration.cfm">
+<cfinclude template="../admin/2/inc/restart_nginx.cfm">
+<cfinclude template="generate_smtp_sni.cfm">
+<cfinclude template="../admin/2/inc/generate_postfix_configuration.cfm">
+
+<cfelse>
+
 <!--- Record why it failed, on the rows the Certificates page shows.
 
      This used to interpolate the raw certbot output straight into the SQL.
@@ -512,7 +612,10 @@ and ip = 'YES' and dns = 'NO'
 
 <cfoutput>Could not obtain certificate for #theCertname#. Error reported was: #acmeOutput#</cfoutput><br>
 
-<!--- /CFIF FindNoCase("Congratulations", acmeOutput) --->
+<!--- /CFIF notDueCovered --->
+</cfif>
+
+<!--- /CFIF FindNoCase("Successfully received certificate", acmeOutput) --->
 </cfif>
 
 
@@ -561,41 +664,9 @@ update mailbox_sans set dns_result_msg = 'ERROR: SAN limit reached', dns_result_
 <cfif checkStuckDns.recordcount GT 0>
 
 <!--- Read the SAN list once for this certificate. --->
-<cfset certSanNames = "">
-<cfset certSanReadable = false>
-<cftry>
-    <!--- Fetched here rather than reused: getcertname is only defined in the
-         request branch above, which did not run on this path. --->
-    <cfquery name="sanCertDetails" datasource="hermes">
-        SELECT type, file_name FROM system_certificates
-        WHERE id = <cfqueryparam value="#certificate#" cfsqltype="cf_sql_integer">
-    </cfquery>
-    <cfset sanCertPath = "">
-    <cfif sanCertDetails.recordcount GTE 1 AND sanCertDetails.type IS "Acme">
-        <cfset sanCertPath = "/etc/letsencrypt/live/" & sanCertDetails.file_name & "/fullchain.pem">
-    <cfelseif sanCertDetails.recordcount GTE 1 AND sanCertDetails.type IS "Imported">
-        <cfset sanCertPath = "/opt/hermes/ssl/" & sanCertDetails.file_name & "_hermes.bundle.pem">
-    </cfif>
-    <cfif Len(sanCertPath) AND FileExists(sanCertPath)>
-        <cfexecute name="/usr/local/bin/docker"
-            arguments="exec hermes_postfix_dkim openssl x509 -noout -ext subjectAltName -in #sanCertPath#"
-            variable="sanOut" timeout="20"/>
-        <cfif Len(Trim(sanOut))>
-            <cfloop index="sanTok" list="#Trim(sanOut)#" delimiters=",#chr(10)##chr(13)#">
-                <cfset sanTok = Trim(sanTok)>
-                <cfif Left(sanTok, 4) IS "DNS:">
-                    <cfset certSanNames = ListAppend(certSanNames, LCase(Trim(Mid(sanTok, 5, Len(sanTok)))))>
-                </cfif>
-            </cfloop>
-            <cfif ListLen(certSanNames)>
-                <cfset certSanReadable = true>
-            </cfif>
-        </cfif>
-    </cfif>
-<cfcatch type="any">
-    <cfset certSanReadable = false>
-</cfcatch>
-</cftry>
+<cfset certSan = readCertSanNames(certificate)>
+<cfset certSanNames = certSan.names>
+<cfset certSanReadable = certSan.readable>
 
 <cfif NOT certSanReadable>
     <cfoutput>Could not read the SAN list for certificate ###certificate#; leaving #checkStuckDns.recordcount# row(s) unchanged rather than guessing.</cfoutput><br>
@@ -603,13 +674,10 @@ update mailbox_sans set dns_result_msg = 'ERROR: SAN limit reached', dns_result_
 <cfset sanVerified = "">
 <cfset sanRejected = "">
 <cfloop query="checkStuckDns">
-    <cfset thisFqdn = LCase(Trim(checkStuckDns.subdomain))>
-    <cfset thisParent = ListRest(thisFqdn, ".")>
-    <cfif ListFindNoCase(certSanNames, thisFqdn) GT 0
-          OR (Len(thisParent) AND ListFindNoCase(certSanNames, "*." & thisParent) GT 0)>
+    <cfif certCoversName(certSanNames, checkStuckDns.subdomain)>
         <cfset sanVerified = ListAppend(sanVerified, checkStuckDns.id)>
     <cfelse>
-        <cfset sanRejected = ListAppend(sanRejected, thisFqdn)>
+        <cfset sanRejected = ListAppend(sanRejected, LCase(Trim(checkStuckDns.subdomain)))>
     </cfif>
 </cfloop>
 

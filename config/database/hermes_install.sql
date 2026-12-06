@@ -1050,6 +1050,23 @@ CREATE TABLE IF NOT EXISTS `mailbox_aliases` (
   UNIQUE KEY `uq_alias_dest` (`alias_address`,`delivers_to`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- -------- mailbox_delegates                    [truncate] --------
+-- Mailbox delegates (#427): a personal mailbox's owner lets another
+-- mailbox on the same domain open every folder (full_access) and/or send
+-- as the owner's address (send_as). Granted by an administrator only.
+CREATE TABLE IF NOT EXISTS `mailbox_delegates` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `owner_username` varchar(255) NOT NULL,
+  `delegate_username` varchar(255) NOT NULL,
+  `full_access` tinyint(3) NOT NULL DEFAULT 0,
+  `send_as` tinyint(3) NOT NULL DEFAULT 0,
+  `created_at` datetime DEFAULT current_timestamp(),
+  `modified_at` datetime DEFAULT current_timestamp(),
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_mailbox_delegate` (`owner_username`,`delegate_username`),
+  KEY `idx_delegate_username` (`delegate_username`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
+
 -- -------- mailbox_domains                      [truncate] --------
 CREATE TABLE IF NOT EXISTS `mailbox_domains` (
   `id` int(11) NOT NULL AUTO_INCREMENT,
@@ -1304,6 +1321,52 @@ INSERT IGNORE INTO `message_rules` VALUES (15,'example_rawbody_rule','rawbody','
 INSERT IGNORE INTO `message_rules` VALUES (30,'american_express_fraud_activity_alert','body','American Express Fraud Activity Alert - Verification Needed [Action Required]','','/\\bWe noticed an unauthorized login from an unknown device\\b/i',20,1);
 INSERT IGNORE INTO `message_rules` VALUES (50,'junk_office_365_microsoft_com','header','','To','~ /junk\\@office365\\.microsoft\\.com/i',0,1);
 INSERT IGNORE INTO `message_rules` VALUES (55,'i_have_full_control_of_your_device','body','Any with I have Full Control of Your Device in the Body','','/\\bI have full control of your device\\b/i',20,1);
+-- Funding and investment spam rules (v261130). No id; rule_name guards re-runs.
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_PREAPPROVED_AMOUNT','body','Funding spam: pre-approved or qualified for a dollar amount','','/\\b(?:pre-?approved|pre-?qualified|qualif(?:y|ies|ied))\\s+(?:you\\s+)?for\\s+(?:a\\s+)?(?:[\\w ]{0,30}?\\s)?(?:of\\s+)?(?:up\\s+to\\s+)?\\$\\s?\\d[\\d,.]*\\s?(?:k|m|mm|million|thousand)?\\b/i',2.5,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_PREAPPROVED_AMOUNT');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_FAST_FUNDING','body','Funding spam: funds or cash promised within hours or next day','','/\\b(?:fund(?:s|ed|ing)?|capital|cash|money|wire)\\b[^.!?\\n]{0,60}?\\b(?:same[- ]day|next[- ]day|(?:with)?in\\s+(?:as\\s+little\\s+as\\s+)?(?:24|48|72|\\d{1,2}|one|two|three|a\\s+few)\\s+hours?|in\\s+as\\s+little\\s+as\\s+\\w+\\s+(?:hours?|days?))/i',2,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_FAST_FUNDING');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_RATE_TEASER','body','Funding spam: rates starting at or as low as a percentage','','/\\b(?:rates?|APR|interest|options)\\b[^.!?\\n]{0,30}?\\b(?:starting\\s+(?:at|from)|as\\s+low\\s+as)\\s+\\d{1,2}(?:\\.\\d{1,2})?\\s?%/i',1.5,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_RATE_TEASER');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_UNSECURED_FUNDING','body','Funding spam: unsecured working capital, loans or credit lines','','/\\bunsecured\\s+(?:business\\s+)?(?:working\\s+capital|funding|loans?|lines?\\s+of\\s+credit|financing)\\b/i',2,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_UNSECURED_FUNDING');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_MCA','body','Funding spam: merchant cash advance, revenue-based financing, factoring','','/\\b(?:merchant\\s+cash\\s+advances?|revenue[- ]based\\s+financing|invoice\\s+factoring)\\b/i',1.5,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_MCA');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_NO_COLLATERAL','body','Funding spam: no collateral, no credit check, bad credit OK','','/\\b(?:no\\s+collateral|no\\s+credit\\s+check|no\\s+personal\\s+guarantee|bad\\s+credit\\s+(?:ok|okay|accepted|welcome)|soft\\s+(?:credit\\s+)?pull)\\b/i',2,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_NO_COLLATERAL');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_LOAN_RANGE','body','Funding spam: loan amounts from one dollar figure to another','','/\\b(?:loan|funding|financing)\\s+amounts?\\s+(?:from|between|of)\\s+\\$\\s?[\\d,]+\\s?k?\\s+(?:up\\s+)?(?:to|and)\\s+\\$\\s?[\\d,]+/i',1.5,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_LOAN_RANGE');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_FINANCING_PROGRAMS','body','Funding spam: financing programs, financing review, owner application','','/\\b(?:(?:updated|new|several|our)\\s+financing\\s+programs|financing\\s+review|business\\s+financing\\s+department|securing\\s+funding\\s+for\\s+your\\s+business|owner\\s+application)\\b/i',1.5,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_FINANCING_PROGRAMS');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_FOLLOWUP_PRIOR','body','Funding spam: following up on our prior email','','/\\bfollowing\\s+up\\s+(?:on|from)\\s+(?:our|my)\\s+(?:prior|previous|last|earlier)\\s+(?:e-?mail|message)\\b/i',1,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_FOLLOWUP_PRIOR');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_SOFT_LOAN_TERMS','body','Funding spam: low annual interest or multi-year grace period','','/\\b(?:\\d(?:\\.\\d+)?\\s?%\\s+(?:annual|per\\s+annum|yearly)\\s+(?:interest|rate)|\\d+[- ]years?\\s+grace\\s+period|grace\\s+period\\s+of\\s+\\d+\\s+(?:years?|months?))/i',2,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_SOFT_LOAN_TERMS');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_PROJECT_FUNDING','body','Funding spam: investors interested in funding your project','','/\\b(?:investors?\\s+(?:is|are)\\s+(?:interested|looking)\\s+(?:in|to)\\s+(?:fund|financ|invest)|(?:debt|equity)\\s+financing\\s+for\\s+(?:your\\s+)?project|fund(?:ing)?\\s+viable\\s+(?:projects|businesses)|private\\s+investment\\s+firm)/i',3,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_PROJECT_FUNDING');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_CAPITAL_SEEK','body','Funding spam: capital to grow your business','','/\\b(?:businesses\\s+seeking\\s+(?:additional\\s+)?(?:capital|funding|financing)|(?:funding|financing|capital)\\s+to\\s+grow\\s+your\\s+business)\\b/i',2,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_CAPITAL_SEEK');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_CAPITAL_REFI','body','Funding spam: better terms on or consolidation of existing debt','','/\\b(?:more\\s+favorable\\s+terms\\s+on\\s+(?:your\\s+)?existing\\s+(?:financing|loans?|debt)|consolidate\\s+existing\\s+(?:obligations|debts?|loans?))\\b/i',1.5,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_CAPITAL_REFI');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_INVEST_GUARANTEE','body','Investment spam: guaranteed or risk-free returns','','/\\b(?:guaranteed\\s+(?:returns?|profits?|ROI|income)|risk[- ]free\\s+(?:investment|returns?)|risk[- ]free,?\\s+fully\\s+insured)\\b/i',3,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_INVEST_GUARANTEE');
+INSERT INTO `message_rules` (`rule_name`,`rule_type`,`rule_desc`,`header`,`regex`,`score`,`applied`)
+SELECT 'HSEG_FIN_INVEST_HIGH_YIELD','body','Investment spam: daily or monthly returns, passive income','','/\\b(?:(?:daily|weekly|monthly)\\s+returns?\\s+of\\s+\\d|\\d+\\s?%\\s+(?:daily|weekly|monthly)\\b|(?:private\\s+investment|passive\\s+income)\\s+opportunit(?:y|ies))/i',2.5,1
+WHERE NOT EXISTS (SELECT 1 FROM `message_rules` WHERE `rule_name` = 'HSEG_FIN_INVEST_HIGH_YIELD');
 
 -- -------- migrations                            [truncate] --------
 -- Ledger for one-shot post-upgrade migrations gated by `schedule/post_upgrade.cfm`.
@@ -1796,7 +1859,7 @@ INSERT INTO `parameters2` (`parameter`,`value2`,`module`,`active`,`applied`) SEL
 INSERT INTO `parameters2` (`parameter`,`value2`,`module`,`active`,`applied`) SELECT 'action_suspicious','warn','linkguard',1,1         WHERE NOT EXISTS (SELECT 1 FROM `parameters2` WHERE `module`='linkguard' AND `parameter`='action_suspicious');
 INSERT INTO `parameters2` (`parameter`,`value2`,`module`,`active`,`applied`) SELECT 'action_malicious','block','linkguard',1,1         WHERE NOT EXISTS (SELECT 1 FROM `parameters2` WHERE `module`='linkguard' AND `parameter`='action_malicious');
 INSERT INTO `parameters2` (`parameter`,`value2`,`module`,`active`,`applied`) SELECT 'restore_outbound','1','linkguard',1,1             WHERE NOT EXISTS (SELECT 1 FROM `parameters2` WHERE `module`='linkguard' AND `parameter`='restore_outbound');
-INSERT INTO `parameters2` (`parameter`,`value2`,`module`,`active`,`applied`) SELECT 'token_ttl_days','14','linkguard',1,1              WHERE NOT EXISTS (SELECT 1 FROM `parameters2` WHERE `module`='linkguard' AND `parameter`='token_ttl_days');
+INSERT INTO `parameters2` (`parameter`,`value2`,`module`,`active`,`applied`) SELECT 'token_ttl_days','90','linkguard',1,1              WHERE NOT EXISTS (SELECT 1 FROM `parameters2` WHERE `module`='linkguard' AND `parameter`='token_ttl_days');
 INSERT INTO `parameters2` (`parameter`,`value2`,`module`,`active`,`applied`) SELECT 'max_inline_url','4000','linkguard',1,1            WHERE NOT EXISTS (SELECT 1 FROM `parameters2` WHERE `module`='linkguard' AND `parameter`='max_inline_url');
 INSERT INTO `parameters2` (`parameter`,`value2`,`module`,`active`,`applied`) SELECT 'rate_limit_per_min','120','linkguard',1,1         WHERE NOT EXISTS (SELECT 1 FROM `parameters2` WHERE `module`='linkguard' AND `parameter`='rate_limit_per_min');
 INSERT INTO `parameters2` (`parameter`,`value2`,`module`,`active`,`applied`) SELECT 'follow_redirects','0','linkguard',1,1             WHERE NOT EXISTS (SELECT 1 FROM `parameters2` WHERE `module`='linkguard' AND `parameter`='follow_redirects');
@@ -2474,7 +2537,17 @@ CREATE TABLE IF NOT EXISTS `sieve_rules` (
 
 -- 1 row(s) for `sieve_rules` (system rule: move spam to Spam folder; identified by is_system=1)
 INSERT IGNORE INTO `sieve_rules` (`scope`,`username`,`rule_name`,`rule_order`,`enabled`,`is_system`,`match_type`,`condition_field`,`condition_type`,`condition_value`,`action_type`,`action_value`)
-VALUES ('global',NULL,'Move spam to Spam folder',1,1,1,'all','header','matches','X-Spam-Status: Yes,*','fileinto','Spam');
+VALUES ('global',NULL,'Move spam to Spam folder',1,1,1,'all','header','is','X-Spam-Flag: YES','fileinto','Spam');
+-- The rule's condition and action live in the child tables: the admin UI and
+-- generate_sieve_global.cfm read only those, never the columns above (#424).
+INSERT INTO `sieve_rule_conditions` (`rule_id`,`condition_field`,`condition_type`,`condition_value`,`condition_order`)
+SELECT r.`id`,'header','is','X-Spam-Flag: YES',0 FROM `sieve_rules` r
+WHERE r.`is_system`=1 AND r.`scope`='global' AND r.`rule_name`='Move spam to Spam folder'
+  AND NOT EXISTS (SELECT 1 FROM `sieve_rule_conditions` c WHERE c.`rule_id`=r.`id`);
+INSERT INTO `sieve_rule_actions` (`rule_id`,`action_type`,`action_value`,`action_order`)
+SELECT r.`id`,'fileinto','Spam',0 FROM `sieve_rules` r
+WHERE r.`is_system`=1 AND r.`scope`='global' AND r.`rule_name`='Move spam to Spam folder'
+  AND NOT EXISTS (SELECT 1 FROM `sieve_rule_actions` a WHERE a.`rule_id`=r.`id`);
 
 -- -------- spam_policies                        [seed] --------
 CREATE TABLE IF NOT EXISTS `spam_policies` (

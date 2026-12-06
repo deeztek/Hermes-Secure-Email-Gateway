@@ -78,6 +78,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <cfinclude template="./inc/edit_mailbox_access_control_action.cfm">
 <cfelseif action is "edit_mailbox_send_as">
   <cfinclude template="./inc/edit_mailbox_send_as_action.cfm">
+<cfelseif action is "save_mailbox_delegates" OR action is "rebuild_mailbox_delegates">
+  <cfinclude template="./inc/mailbox_delegate_actions.cfm">
 <cfelseif action is "delete_mailbox">
   <cfinclude template="./inc/delete_mailbox_action.cfm">
 <cfelseif action is "rotate_nc_password">
@@ -243,13 +245,53 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <div class="alert alert-success alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-check"></i> Send As Updated</h4>
-    <p class="mb-0"><cfoutput><strong>#HTMLEditFormat(sendAsTarget)#</strong> may now send as <strong>#HTMLEditFormat(sendAsCount)#</strong> address<cfif sendAsCount NEQ 1>es</cfif>.</cfoutput> Any address not selected has had its permission revoked.</p>
+    <p class="mb-0"><cfoutput><strong>#HTMLEditFormat(sendAsTarget)#</strong> may now send as <strong>#HTMLEditFormat(sendAsCount)#</strong> address<cfif sendAsCount NEQ 1>es</cfif>.</cfoutput> Any alias not selected has had its permission revoked. Send As from Shared Mailboxes and Delegates is managed on those screens.</p>
   </div>
 <cfelseif m EQ 61>
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Send As Not Updated</h4>
     <p class="mb-0">The Send As permissions could not be saved and nothing was changed. Reload the page and try again.</p>
+  </div>
+<cfelseif m EQ 63>
+  <cfset dlgTarget = StructKeyExists(session, "delegatesTarget") ? session.delegatesTarget : "">
+  <cfset dlgCount  = StructKeyExists(session, "delegatesCount") ? Val(session.delegatesCount) : 0>
+  <cfset session.delegatesTarget = "">
+  <cfset session.delegatesCount = "">
+  <cfquery name="getDlgMsgSharing" datasource="hermes">
+    SELECT value2 FROM parameters2 WHERE module = 'dovecot' AND parameter = 'sharing.enabled'
+  </cfquery>
+  <div class="alert alert-success alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-check"></i> Delegates Updated</h4>
+    <p class="mb-0"><cfoutput><strong>#HTMLEditFormat(dlgTarget)#</strong> now has <strong>#dlgCount#</strong> delegate<cfif dlgCount NEQ 1>s</cfif>.</cfoutput>
+    <cfif getDlgMsgSharing.recordcount GTE 1 AND getDlgMsgSharing.value2 EQ "yes">
+      A delegate with Full Access sees this mailbox under <strong>Shared/</strong> in their mail client after it refreshes its folder list.
+    <cfelse>
+      Mailbox Sharing is off, so Full Access takes effect when it is turned back on under Email Server, Settings. Send As works now.
+    </cfif></p>
+  </div>
+<cfelseif m EQ 64>
+  <cfset session.delegatesTarget = "">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Delegates Not Updated</h4>
+    <p class="mb-0">Full Access needs Mailbox Sharing, which is turned off. Turn it on under <a href="view_email_server_settings.cfm">Email Server &gt; Settings</a>, or grant Send As only. Nothing was changed.</p>
+  </div>
+<cfelseif m EQ 65>
+  <cfset session.delegatesTarget = "">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Delegates Not Updated</h4>
+    <p class="mb-0">The delegates could not be saved. Reload the page and try again.</p>
+  </div>
+<cfelseif m EQ 66>
+  <cfset dlgTarget = StructKeyExists(session, "delegatesTarget") ? session.delegatesTarget : "">
+  <cfset session.delegatesTarget = "">
+  <div class="alert alert-success alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-check"></i> Delegate Access Rebuilt</h4>
+    <p class="mb-0">Folder permissions and subscriptions for <cfoutput><strong>#HTMLEditFormat(dlgTarget)#</strong></cfoutput> were rewritten, including folders created since the delegates were added.</p>
   </div>
 <cfelseif m EQ 62>
   <cfset sharedAddr = StructKeyExists(session, "sharedConvertedAddr") ? session.sharedConvertedAddr : "">
@@ -260,8 +302,16 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <p class="mb-1"><cfoutput><strong>#HTMLEditFormat(sharedAddr)#</strong></cfoutput> is now a shared mailbox.
     Every message is still there and it carries on receiving mail at the same address. The user's login
     has been removed.</p>
+    <cfset convertedMembers = StructKeyExists(session, "sharedConvertedMembers") ? Val(session.sharedConvertedMembers) : 0>
+    <cfset session.sharedConvertedMembers = 0>
+    <cfif convertedMembers GT 0>
+    <p class="mb-0"><small>Its <cfoutput><strong>#convertedMembers#</strong></cfoutput> delegate<cfif convertedMembers NEQ 1>s are<cfelse> is</cfif> now
+    a member with the same access. Review members under
+    <a href="view_shared_mailboxes.cfm">Email Server &gt; Shared Mailboxes</a>.</small></p>
+    <cfelse>
     <p class="mb-0"><small><strong>Nobody can open it yet.</strong> Assign members under
     <a href="view_shared_mailboxes.cfm">Email Server &gt; Shared Mailboxes</a>.</small></p>
+    </cfif>
   </div>
 <cfelseif m EQ 100>
   <div class="alert alert-warning alert-dismissible">
@@ -404,7 +454,14 @@ This file is part of Hermes Secure Email Gateway Community Edition.
            (SELECT GROUP_CONCAT(slm.sender ORDER BY slm.sender ASC SEPARATOR ',')
               FROM sender_login_maps slm
              WHERE slm.login_user = m.username
-               AND slm.sender    <> m.username) AS send_as_list
+               AND slm.sender    <> m.username) AS send_as_list,
+           <!--- Who may work in this mailbox (#427), as
+                delegate|full_access|send_as, comma joined. Subquery for the
+                same reason as send_as_list. --->
+           (SELECT GROUP_CONCAT(CONCAT(md.delegate_username, '|', md.full_access, '|', md.send_as)
+                                ORDER BY md.delegate_username ASC SEPARATOR ',')
+              FROM mailbox_delegates md
+             WHERE md.owner_username = LOWER(m.username)) AS delegate_list
     FROM mailboxes m
     INNER JOIN domains d ON m.domain_id = d.id AND d.type IN ('mailbox', 'hybrid')
     LEFT JOIN transport dt ON dt.id = d.transport_id
@@ -537,37 +594,37 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       </cfif>
       <div class="col-auto">
         <label class="form-label small mb-0" for="fltAuth">Auth</label>
-        <select class="form-select form-select-sm mb-filter" id="fltAuth" data-col="9">
+        <select class="form-select form-select-sm mb-filter" id="fltAuth" data-col="10">
           <option value="">All</option><option value="^\s*LOCAL">Local</option><option value="^\s*REMOTE">Remote</option>
         </select>
       </div>
       <div class="col-auto">
         <label class="form-label small mb-0" for="flt2fa">2FA</label>
-        <select class="form-select form-select-sm mb-filter" id="flt2fa" data-col="10">
+        <select class="form-select form-select-sm mb-filter" id="flt2fa" data-col="11">
           <option value="">All</option><option value="Enrolled">Enrolled</option><option value="Required">Required</option><option value="^\s*None\s*$">None</option>
         </select>
       </div>
       <div class="col-auto">
         <label class="form-label small mb-0" for="fltPolicy">Policy</label>
-        <select class="form-select form-select-sm mb-filter" id="fltPolicy" data-col="11">
+        <select class="form-select form-select-sm mb-filter" id="fltPolicy" data-col="12">
           <option value="">All</option>
         </select>
       </div>
       <div class="col-auto">
         <label class="form-label small mb-0" for="fltNotify">Notifications</label>
-        <select class="form-select form-select-sm mb-filter" id="fltNotify" data-col="12">
+        <select class="form-select form-select-sm mb-filter" id="fltNotify" data-col="13">
           <option value="">All</option><option value="^\s*YES\s*$">Yes</option><option value="^\s*NO\s*$">No</option>
         </select>
       </div>
       <div class="col-auto">
         <label class="form-label small mb-0" for="fltNextcloud">Nextcloud</label>
-        <select class="form-select form-select-sm mb-filter" id="fltNextcloud" data-col="21">
+        <select class="form-select form-select-sm mb-filter" id="fltNextcloud" data-col="22">
           <option value="">All</option><option value="^\s*YES\s*$">Yes</option><option value="^\s*NO\s*$">No</option>
         </select>
       </div>
       <div class="col-auto">
         <label class="form-label small mb-0" for="fltStatus">Status</label>
-        <select class="form-select form-select-sm mb-filter" id="fltStatus" data-col="22">
+        <select class="form-select form-select-sm mb-filter" id="fltStatus" data-col="23">
           <option value="">All</option><option value="^\s*Active\s*$">Active</option><option value="^\s*Inactive\s*$">Inactive</option>
         </select>
       </div>
@@ -584,6 +641,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <th>PGP</th>
           <th>Email</th>
           <th>Send As</th>
+          <th>Delegates</th>
           <th>Display Name</th>
           <th>Domain</th>
           <th>Mail Delivery</th>
@@ -614,6 +672,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
         <cfset isTwoFactor = twoFactorMembers CONTAINS "cn=#recipientLdapUser#,ou=users,dc=hermes,dc=local">
         <tr>
           <td>
+            <div class="d-flex gap-1 align-items-start">
+            <button type="button" class="btn btn-sm btn-outline-secondary mb-toggle-details" title="Show details"><i class="fas fa-chevron-down"></i></button>
             <div class="dropdown">
               <button class="btn btn-sm btn-secondary dropdown-toggle" type="button" data-bs-toggle="dropdown">
                 Actions
@@ -623,6 +683,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                 <li><a class="dropdown-item" href="##" onclick="loadEncryptionModal(#id#, '#JSStringFormat(username)#'); return false;"><i class="fas fa-lock me-2"></i>Edit Encryption</a></li>
                 <li><a class="dropdown-item" href="##" onclick="loadAccessControlModal(#id#, '#JSStringFormat(username)#', '#JSStringFormat(ldap_username)#'); return false;"><i class="fas fa-mobile-alt me-2"></i>Reset 2FA Devices</a></li>
                 <li><a class="dropdown-item" href="##" onclick="loadSendAsModal(#id#, '#JSStringFormat(username)#'); return false;"><i class="fas fa-paper-plane me-2"></i>Send As</a></li>
+                <li><a class="dropdown-item" href="##" onclick="loadDelegatesModal(#id#); return false;"><i class="fas fa-user-friends me-2"></i>Delegates</a></li>
                 <cfif Val(recipient_id) GT 0>
                   <li><a class="dropdown-item" href="edit_internal_recipient_backend.cfm?ids=#recipient_id#&returnTo=mailboxes"><i class="fas fa-route me-2"></i>Edit Mail Delivery</a></li>
                 </cfif>
@@ -635,6 +696,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                 <li><hr class="dropdown-divider"></li>
                 <li><a class="dropdown-item text-danger" href="##" onclick="confirmDelete(#id#, '#JSStringFormat(username)#'); return false;"><i class="fas fa-trash me-2"></i>Delete</a></li>
               </ul>
+            </div>
             </div>
           </td>
           <td><a href="view_recipient_certificates.cfm?type=1&id=#theID#" class="btn btn-secondary btn-sm" role="button" title="Manage S/MIME Certificates"><i class="fas fa-user-shield"></i></a></td>
@@ -656,6 +718,21 @@ This file is part of Hermes Secure Email Gateway Community Edition.
               <div class="d-flex flex-wrap gap-1" style="max-width: 22rem;">
                 <cfloop from="1" to="#ListLen(send_as_list)#" index="saIdx">
                   <span class="badge bg-light text-dark border">#HTMLEditFormat(Trim(ListGetAt(send_as_list, saIdx)))#</span>
+                </cfloop>
+              </div>
+            </cfif>
+          </td>
+          <!--- Delegates of this mailbox as chips, each tagged FA (Full
+               Access) and/or SA (Send As). Read-only; managed in
+               Actions > Delegates. --->
+          <td>
+            <cfif Trim(delegate_list) is "">
+              <span class="text-muted">None</span>
+            <cfelse>
+              <div class="d-flex flex-wrap gap-1" style="max-width: 22rem;">
+                <cfloop list="#delegate_list#" index="dlgItem">
+                  <cfset dlgParts = ListToArray(dlgItem, "|", true)>
+                  <span class="badge bg-light text-dark border">#HTMLEditFormat(dlgParts[1])#<cfif ArrayLen(dlgParts) GTE 2 AND Val(dlgParts[2]) EQ 1> <span class="badge bg-primary" title="Full Access">FA</span></cfif><cfif ArrayLen(dlgParts) GTE 3 AND Val(dlgParts[3]) EQ 1> <span class="badge bg-secondary" title="Send As">SA</span></cfif></span>
                 </cfloop>
               </div>
             </cfif>
@@ -810,6 +887,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <th>PGP</th>
           <th>Email</th>
           <th>Send As</th>
+          <th>Delegates</th>
           <th>Display Name</th>
           <th>Domain</th>
           <th>Mail Delivery</th>
@@ -1167,6 +1245,62 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 </div>
 
 <!--- ================================================================
+     DELEGATES MODAL (#427)
+
+     Lets other mailboxes on this mailbox's domain open the whole mailbox
+     (Full Access) and/or send as its address (Send As). Rows are built by
+     loadDelegatesModal() from get_mailbox_delegates_json.cfm; unticking
+     both boxes on a row removes that delegate on save. The handler
+     re-derives who may be a delegate, so a crafted POST cannot add a
+     mailbox from another domain.
+     ================================================================ --->
+<div class="modal fade" id="delegatesModal" tabindex="-1">
+  <div class="modal-dialog modal-lg">
+    <div class="modal-content">
+      <form method="post" action="view_mailboxes.cfm" id="dlgForm">
+        <input type="hidden" name="action" id="dlgAction" value="save_mailbox_delegates">
+        <input type="hidden" name="owner_mailbox_id" id="dlgOwnerId">
+        <input type="hidden" name="row_count" id="dlgRowCount" value="0">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-user-friends me-2"></i>Delegates</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p>Mailboxes that may work in <strong id="dlgOwnerLabel"></strong>.</p>
+          <ul class="small text-muted">
+            <li><strong>Full Access</strong>: read, flag, move and delete messages in every folder. The mailbox appears under <strong>Shared/</strong> in the delegate's mail client. Needs Mailbox Sharing.</li>
+            <li><strong>Send As</strong>: send with this mailbox's address in From.</li>
+          </ul>
+
+          <div class="alert alert-warning py-2 px-3" id="dlgSharingOff" style="display:none;">
+            Mailbox Sharing is turned off under <strong>Email Server &rarr; Settings</strong>, so Full Access cannot be granted. Send As still works.
+          </div>
+
+          <table class="table table-sm align-middle">
+            <thead>
+              <tr><th>Delegate</th><th class="text-center">Full Access</th><th class="text-center">Send As</th><th></th></tr>
+            </thead>
+            <tbody id="dlgRows"></tbody>
+          </table>
+          <p class="text-muted small" id="dlgNone">No delegates yet.</p>
+
+          <div class="input-group">
+            <select class="form-select" id="dlgAddSelect"></select>
+            <button type="button" class="btn btn-outline-primary" onclick="addDelegateRow(); return false;"><i class="fas fa-plus me-1"></i>Add</button>
+          </div>
+          <small class="text-muted">Only active mailboxes on this mailbox's own domain can be delegates.</small>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary me-auto" id="dlgRebuildBtn" onclick="rebuildDelegates(); return false;" title="Rewrite folder permissions and subscriptions, e.g. after the owner created new folders"><i class="fas fa-sync-alt me-1"></i>Rebuild Access</button>
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+          <button type="submit" class="btn btn-primary">Save Delegates</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!--- ================================================================
      ACCESS CONTROL MODAL
      ================================================================ --->
 <!--- RESET 2FA DEVICES MODAL (#225 Phase 1.5).
@@ -1427,36 +1561,79 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   window.DEPT_OPTIONS_BY_DOMAIN = <cfoutput>#variables.deptOptionsByDomainJson#</cfoutput>;
 
   // Initialize DataTable
+  // Columns shown in the details panel instead of the row: S/MIME, PGP,
+  // Send As, Delegates, 2FA, Policy, Notifications, Train Bayes, Download
+  // Msgs, PDF / S/MIME / PGP Encrypt, Sign All, S/MIME Cert, PGP Keyring,
+  // Nextcloud.
+  var MB_DETAIL_COLS = [1, 2, 4, 5, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
+
   $(document).ready(function() {
     var table = $('#mailboxesTable').DataTable({
-      // 0 Actions, 1 S/MIME, 2 PGP, 3 Email, 4 Send As, 5 Display Name,
-      // 6 Domain, then the rest. Send As was inserted after Email, which
-      // shifted every index from 4 onwards; the Domain filter below moved
-      // with it. stateSave persists the sort by index, but DataTables
+      // 0 Actions, 1 S/MIME, 2 PGP, 3 Email, 4 Send As, 5 Delegates,
+      // 6 Display Name, 7 Domain, then the rest. Send As and later
+      // Delegates were inserted after Email, each shifting every index after
+      // it; the filters below moved with them. stateSave persists the sort by index, but DataTables
       // discards a saved state whose column COUNT differs and this table has
-      // gone 21 -> 22 -> 23 (Mail Delivery), so old state is dropped on its
+      // gone 21 -> 22 -> 23 (Mail Delivery) -> 24 (Delegates), so old state is dropped on its
       // own each time a column is added.
       "order": [[3, "asc"]],
       "pageLength": 25,
       "stateSave": true,
+      // Visible: Actions, Email, Display Name, Domain, Mail Delivery, Quota,
+      // Auth, Status. The rest stay in the table but hidden and are shown in
+      // the row's details panel (chevron in Actions), so the column filters
+      // and search still work on them.
+      // A saved state from before this change would restore every column as
+      // visible, so saved visibility is ignored and the defaults always win.
+      "stateLoadParams": function (settings, data) {
+        if (data && data.columns) {
+          data.columns.forEach(function (c) { delete c.visible; });
+        }
+      },
       "columnDefs": [
-        // Send As holds chips, not a sortable scalar.
-        { "orderable": false, "targets": [0, 1, 2, 4] }
+        // Send As and Delegates hold chips, not a sortable scalar.
+        { "orderable": false, "targets": [0, 1, 2, 4, 5] },
+        { "visible": false, "targets": MB_DETAIL_COLS }
       ]
     });
 
-    // Domain filter dropdown (column 6 = Domain)
-    $('#domainFilter').on('change', function() {
-      var val = $(this).val();
-      table.column(6).search(val ? '^' + $.fn.dataTable.util.escapeRegex(val) + '$' : '', true, false).draw();
+    // Row details: the hidden columns as label / value pairs, built from the
+    // cells the server rendered, so chips, badges and buttons look the same
+    // as they did as columns.
+    $('#mailboxesTable tbody').on('click', '.mb-toggle-details', function () {
+      var tr = $(this).closest('tr');
+      var row = table.row(tr);
+      var icon = $(this).find('i');
+      if (row.child.isShown()) {
+        row.child.hide();
+        tr.removeClass('shown');
+        icon.removeClass('fa-chevron-up').addClass('fa-chevron-down');
+        return;
+      }
+      var $dl = $('<dl class="row mb-0">');
+      MB_DETAIL_COLS.forEach(function (idx) {
+        var label = $(table.column(idx).header()).text();
+        var cell = table.cell(row.index(), idx).node();
+        $dl.append($('<dt class="col-sm-3 col-lg-2">').text(label));
+        $dl.append($('<dd class="col-sm-9 col-lg-4">').html(cell ? cell.innerHTML : ''));
+      });
+      row.child($('<div class="p-3 bg-light">').append($dl)).show();
+      tr.addClass('shown');
+      icon.removeClass('fa-chevron-down').addClass('fa-chevron-up');
     });
 
-    // Delivery filter (column 7 = Mail Delivery). Matches the cell's
+    // Domain filter dropdown (column 7 = Domain)
+    $('#domainFilter').on('change', function() {
+      var val = $(this).val();
+      table.column(7).search(val ? '^' + $.fn.dataTable.util.escapeRegex(val) + '$' : '', true, false).draw();
+    });
+
+    // Delivery filter (column 8 = Mail Delivery). Matches the cell's
     // data-search attribute, not its markup, for the reason given on the cell
     // itself. Start-anchored so "Local" cannot match inside a routed hostname.
     $('#deliveryFilter').on('change', function() {
       var v = $(this).val();
-      table.column(7).search(v ? '^' + $.fn.dataTable.util.escapeRegex(v) : '', true, false).draw();
+      table.column(8).search(v ? '^' + $.fn.dataTable.util.escapeRegex(v) : '', true, false).draw();
     });
 
     // stateSave restores the per-column searches but knows nothing about the
@@ -1466,7 +1643,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     // controls back in step with the state DataTables restored, and if a
     // restored term matches no option any more, drop it rather than leave the
     // list filtered by something unreachable.
-    [[6, $('#domainFilter')], [7, $('#deliveryFilter')]].forEach(function (pair) {
+    [[7, $('#domainFilter')], [8, $('#deliveryFilter')]].forEach(function (pair) {
       var colIdx = pair[0], $sel = pair[1], term = table.column(colIdx).search();
       if (!term) { return; }
       // The Delivery select is only rendered when more than one state exists,
@@ -1481,7 +1658,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
     // Column filters row (#359). Option values are the regexes themselves, so
     // a restored search is matched against them verbatim.
-    table.column(11).data().unique().sort().each(function (v) {
+    table.column(12).data().unique().sort().each(function (v) {
       var txt = $('<div>').html(v).text().trim();
       if (txt.length) {
         var esc = txt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -1680,6 +1857,68 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       if (available.length === 0) { $('#saEmptyNotice').show(); }
 
       new bootstrap.Modal(document.getElementById('sendAsModal')).show();
+    });
+  }
+
+  // Delegates modal (#427). Rows carry d_N / fa_N / sa_N; row_count tells
+  // the handler how far to look.
+  var dlgRowIdx = 0;
+  var dlgSharing = true;
+  function appendDelegateRow(user, fa, sa) {
+    dlgRowIdx++;
+    var i = dlgRowIdx;
+    var faDisabled = (!dlgSharing && !fa) ? ' disabled' : '';
+    var $tr = $('<tr>').attr('data-user', user);
+    $tr.append($('<td>').text(user).append($('<input type="hidden">').attr('name', 'd_' + i).val(user)));
+    $tr.append('<td class="text-center"><input class="form-check-input" type="checkbox" name="fa_' + i + '" value="1"' + (fa ? ' checked' : '') + faDisabled + '></td>');
+    $tr.append('<td class="text-center"><input class="form-check-input" type="checkbox" name="sa_' + i + '" value="1"' + (sa ? ' checked' : '') + '></td>');
+    $tr.append('<td class="text-end"><button type="button" class="btn btn-sm btn-outline-danger" title="Remove on save"><i class="fas fa-times"></i></button></td>');
+    $tr.find('button').on('click', function() {
+      $tr.find('input[type=checkbox]').prop('checked', false);
+      $tr.addClass('text-decoration-line-through text-muted');
+    });
+    $('#dlgRows').append($tr);
+    $('#dlgRowCount').val(dlgRowIdx);
+    $('#dlgNone').hide();
+    $('#dlgAddSelect option').filter(function() { return this.value === user; }).remove();
+  }
+  function addDelegateRow() {
+    var user = $('#dlgAddSelect').val();
+    if (!user) { return; }
+    // New rows default to both rights; untick what is not wanted.
+    appendDelegateRow(user, dlgSharing, true);
+  }
+  function rebuildDelegates() {
+    $('#dlgAction').val('rebuild_mailbox_delegates');
+    $('#dlgForm').trigger('submit');
+  }
+  function loadDelegatesModal(mailboxId) {
+    $('#dlgOwnerId').val(mailboxId);
+    $('#dlgAction').val('save_mailbox_delegates');
+    $('#dlgRows').empty();
+    $('#dlgAddSelect').empty();
+    dlgRowIdx = 0;
+    $('#dlgRowCount').val(0);
+
+    $.post('./inc/get_mailbox_delegates_json.cfm', { id: mailboxId }, function(data) {
+      if (typeof data === 'string') { data = JSON.parse(data); }
+      if (data.error) { alert('Could not load delegates: ' + data.error); return; }
+
+      dlgSharing = !!data.sharing;
+      $('#dlgOwnerLabel').text(data.username);
+      $('#dlgSharingOff').toggle(!dlgSharing);
+
+      $('#dlgAddSelect').append($('<option value="">').text('Select a mailbox...'));
+      (data.candidates || []).forEach(function(c) {
+        $('#dlgAddSelect').append($('<option>').attr('value', c.user).text(c.name ? c.user + ' (' + c.name + ')' : c.user));
+      });
+
+      var delegates = data.delegates || [];
+      delegates.forEach(function(d) { appendDelegateRow(d.user, d.fa === 1, d.sa === 1); });
+      $('#dlgNone').toggle(delegates.length === 0);
+      $('#dlgRebuildBtn').toggle(delegates.length > 0);
+
+      new bootstrap.Modal(document.getElementById('delegatesModal')).show();
     });
   }
 

@@ -38,8 +38,9 @@ Scope: only aliases on the MAILBOX'S OWN DOMAIN can be granted. Wider
 than that and a mailbox on one tenant could be given the right to send
 as another tenant's address. Revisit if anyone has a real need.
 
-Resync semantics: the submitted set replaces the stored set for this
-login_user. Anything unchecked is revoked. Sending an empty set revokes
+Resync semantics: the submitted set replaces the stored ALIAS grants for
+this login_user. Anything unchecked is revoked. Rows for shared mailboxes
+and delegations (#427) are owned by their own pages and left alone. Sending an empty set revokes
 everything, which is how an admin removes the last grant.
 --->
 
@@ -119,10 +120,17 @@ everything, which is how an admin removes the last grant.
      and saving, even with nothing selected and nothing changed, was enough to
      stop that mailbox sending. --->
 <cftry>
+    <!--- Only ALIAS rows are this modal's to replace (#427). The same
+         login_user also holds rows written elsewhere: Send-As on a shared
+         mailbox (shared_mailbox_actions.cfm) and Send-As as another
+         mailbox's delegate (mailbox_delegate_actions.cfm). Deleting every
+         non-self row revoked those whenever this modal was saved, even
+         unchanged. --->
     <cfquery datasource="hermes">
         DELETE FROM sender_login_maps
         WHERE login_user = <cfqueryparam value="#sendAsLoginUser#" cfsqltype="cf_sql_varchar">
           AND sender    <> <cfqueryparam value="#sendAsLoginUser#" cfsqltype="cf_sql_varchar">
+          AND sender IN (SELECT alias_address FROM mailbox_aliases)
     </cfquery>
 
     <!--- Re-assert the self-row. Normally already present, so this is a no-op;

@@ -83,8 +83,30 @@ user_folder_shares table. Non-fatal on failure.
     AND   folder_path    = <cfqueryparam value="#folderPath#" cfsqltype="cf_sql_varchar">
 </cfquery>
 
+<!--- Mailbox delegates (#427). An owner's full-access delegates hold
+     lrswtie on EVERY folder, and this include rewrites the whole file, so
+     they are written here too; otherwise sharing or unsharing one folder
+     from the portal would silently revoke a delegate's access to it. A
+     delegate who also has a folder share gets the delegate line only:
+     lrswtie is already a superset of every folder-share right. --->
+<cfquery name="qUserAclDelegates" datasource="hermes">
+    SELECT delegate_username
+    FROM mailbox_delegates
+    WHERE owner_username = <cfqueryparam value="#ownerUser#" cfsqltype="cf_sql_varchar">
+    AND   full_access = 1
+    ORDER BY delegate_username ASC
+</cfquery>
+
 <cfset aclFileContent = "">
+<cfset aclDelegateList = "">
+<cfloop query="qUserAclDelegates">
+    <cfset aclDelegateList = ListAppend(aclDelegateList, LCase(Trim(qUserAclDelegates.delegate_username)))>
+    <cfset aclFileContent = aclFileContent & "user=" & qUserAclDelegates.delegate_username & " lrswtie" & chr(10)>
+</cfloop>
 <cfloop query="qUserAclPerms">
+    <cfif ListFindNoCase(aclDelegateList, LCase(Trim(qUserAclPerms.shared_with_username))) GT 0>
+        <cfcontinue>
+    </cfif>
     <cfset userRights = "">
     <cfif qUserAclPerms.can_read EQ 1>
         <cfset userRights = userRights & "lrs">
@@ -109,9 +131,15 @@ user_folder_shares table. Non-fatal on failure.
 <cftry>
     <cfset aclScriptPath = "/opt/hermes/tmp/" & customtrans3 & "_sync_user_folder_acl.sh">
 
+    <!--- After writing the file, delete the owner's dovecot-acl-list and run
+         doveadm acl recalc. The vfile backend keeps that file as an index of
+         which folders carry ACLs, and IMAP LIST reads only the index; Dovecot
+         never updates it when the files are written directly as here, so a
+         stale index hid shared folders from LIST (Nextcloud Mail) while LSUB
+         still showed them. A missing index is rebuilt from the files. --->
     <cfsavecontent variable="aclScript"><cfoutput>#chr(35)#!/bin/bash
 set -e
-docker exec -i hermes_dovecot sh -c "mkdir -p '#aclMailDirPath#' && cat > '#aclFilePath#' && chown vmail:vmail '#aclFilePath#' && chmod 0660 '#aclFilePath#'" <<'HERMES_USER_ACL_EOF'
+docker exec -i hermes_dovecot sh -c "mkdir -p '#aclMailDirPath#' && cat > '#aclFilePath#' && chown vmail:vmail '#aclFilePath#' && chmod 0660 '#aclFilePath#' && rm -f '#aclMaildirRoot#/dovecot-acl-list' && { doveadm acl recalc -u '#aclOwnerLocal#@#aclOwnerDomain#' 2>/dev/null || true; }" <<'HERMES_USER_ACL_EOF'
 #aclFileContent#HERMES_USER_ACL_EOF
 </cfoutput></cfsavecontent>
 

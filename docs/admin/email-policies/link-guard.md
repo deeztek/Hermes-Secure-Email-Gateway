@@ -194,7 +194,7 @@ Settings live in the `parameters2` table under `module = 'linkguard'` (not `syst
 | `action_suspicious` | `warn` | Action for suspicious verdicts |
 | `action_malicious` | `block` | Action for malicious verdicts |
 | `restore_outbound` | `1` | Unwrap tokens on outbound replies/forwards |
-| `token_ttl_days` | `14` | How long a rewritten link stays valid |
+| `token_ttl_days` | `90` | How long a rewritten link stays valid |
 | `max_inline_url` | `4000` | Fallback-only length bound for v1 stateless tokens |
 | `rate_limit_per_min` | `120` | Per-client-IP rate limit on `/lg/` |
 | `flag_cloud_storage` | `1` | Flag abused cloud-storage/redirector hosts as suspicious (warn) |

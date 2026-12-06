@@ -292,8 +292,17 @@ This file is part of Hermes Secure Email Gateway Community Edition.
             AND shared_with_username = <cfqueryparam value="#sharedWith#" cfsqltype="cf_sql_varchar">
         </cfquery>
 
+        <!--- An administrator-granted full-access delegation (#427) also
+             relies on this row, so it stays while one exists. --->
+        <cfquery name="checkDelegation" datasource="hermes">
+            SELECT COUNT(*) AS cnt FROM mailbox_delegates
+            WHERE owner_username    = <cfqueryparam value="#session.email#" cfsqltype="cf_sql_varchar">
+            AND   delegate_username = <cfqueryparam value="#sharedWith#" cfsqltype="cf_sql_varchar">
+            AND   full_access = 1
+        </cfquery>
+
         <!--- Only remove dovecot_acl_shared if no more folders shared with this user --->
-        <cfif checkRemainingShares.cnt EQ 0>
+        <cfif checkRemainingShares.cnt EQ 0 AND checkDelegation.cnt EQ 0>
             <cfquery datasource="hermes">
                 DELETE FROM dovecot_acl_shared
                 WHERE from_user = <cfqueryparam value="#session.email#" cfsqltype="cf_sql_varchar">

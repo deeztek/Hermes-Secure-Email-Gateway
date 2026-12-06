@@ -214,8 +214,9 @@ immediately; the member does not need to reconnect their mail client.
 
 ### Rebuild ACL Files modal
 
-A maintenance action that walks **both** admin-managed shared
-mailboxes AND user-managed folder shares and regenerates every
+A maintenance action that walks admin-managed shared mailboxes,
+user-managed folder shares, and personal mailboxes with full-access
+[delegates](mailboxes.md#delegates) (#427), and regenerates every
 `dovecot-acl` file from the current state of the database.
 
 > **When to use Rebuild ACL Files.**
@@ -251,6 +252,15 @@ remove the Maildir. The DB rows are deleted regardless of that
 checkbox; only the on-disk messages are conditional. Maildir deletion
 is wrapped in a non-fatal `cftry` — failure leaves the messages on
 disk for an admin to clean up later, but the DB state is correct.
+
+## Delegates on a personal mailbox
+
+[Mailboxes > Actions > Delegates](mailboxes.md#delegates) uses the same
+engine for a mailbox somebody still logs in to: Full Access writes
+`lrswtie` for the delegate into every folder's `dovecot-acl`, adds the
+`dovecot_acl_shared` row and subscribes them, and Send As adds a
+`sender_login_maps` row. Converting that mailbox to a shared mailbox
+turns its delegates into members here with the same access.
 
 ## User-initiated folder shares — same engine, different page
 

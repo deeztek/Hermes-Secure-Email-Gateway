@@ -603,6 +603,10 @@ GEN_NULL_SQL
 #   name, a single-valued child by its parent link alone because the operator may have edited
 #   the value, and a multi-valued child by parent plus value. No single natural key expresses
 #   that, which is why it cannot live in SEED_MERGE_KEYS.
+# MIGRATION-SEED-EXEMPT: sieve_rule_conditions  first seeded in v261130 (#424), after the final
+#   migration release v260912. A migrated gateway arrives at v260912 and gets these rows from
+#   updates/v261130/sql/schema_updates.sql when it upgrades, like any other v260912 install.
+# MIGRATION-SEED-EXEMPT: sieve_rule_actions  same as sieve_rule_conditions (#424, v261130).
 #
 # That declaration is read by scripts/check_fresh_install_parity.sh, which fails the commit if
 # the baseline seeds a table this function does not carry and nobody wrote down why.

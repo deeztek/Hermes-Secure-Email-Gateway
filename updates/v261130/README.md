@@ -1,0 +1,109 @@
+# Hermes SEG v261130
+
+## Synopsis
+
+Administrators can give one mailbox full access to another and let it send
+as that mailbox. Link Guard now decides whether to restore original links by
+recipient rather than by sender, the built-in mailbox rule that moves spam to
+the Spam folder works, and a new user's first webmail sign-in no longer times
+out.
+
+## New features
+
+- **Link Guard restores links by recipient.** Outside recipients of mail sent
+  through Hermes always get the original links; local recipients keep the
+  protected ones. A message addressed to both is split so each group gets the
+  right copy. (#421)
+- **Link Guard links stay valid for 90 days by default** (was 14), so links in
+  older mail still open. Every click is still checked when it happens. This
+  default applies to new installs; existing installs keep their setting and
+  can raise **Token TTL (days)** in Admin, Link Guard (up to 180).
+- **Funding and investment spam rules.** Fifteen new Message Rules
+  (`HSEG_FIN_*`) score the typical wording of unsolicited business-loan,
+  cash-advance and investment pitches. Each adds 1 to 3 points, so a single
+  phrase does not make a message spam. They appear in Admin, Message Rules,
+  where any of them can be rescored or removed. An install that already has
+  rules with these names keeps its own.
+- **Upgrades now put changed spam rules in force.** When an upgrade changes
+  the SpamAssassin configuration, the mail filter is restarted so the change
+  applies immediately instead of at the next restart.
+
+- **Mailbox delegates.** An administrator can let one mailbox work in
+  another under Admin, Email Server, Mailboxes, Actions, **Delegates**. **Full
+  Access** shows the whole mailbox, every folder, under `Shared/` in the
+  delegate's mail app. **Send As** lets the delegate send from the owner's
+  address. Users see their delegations, read-only, on the user console's
+  Shared Folders page. Full Access needs Mailbox Sharing turned on. (#427)
+- **Mailboxes list is easier to read.** It shows the main columns only
+  (Email, Display Name, Domain, Mail Delivery, Quota, Auth, Status). The
+  rest, including Send As and the new Delegates column, open in a details
+  panel from the arrow next to **Actions**. The filters work as before.
+
+## Bug fixes
+
+- **Shared folders and shared mailboxes could be missing from Nextcloud
+  Mail.** Mail apps that list subscribed folders showed them, but Nextcloud
+  Mail, which asks for the full folder list, could show only the top level or
+  nothing. Dovecot keeps an index of which folders are shared and Hermes did
+  not refresh it after changing access. Hermes now refreshes it on every
+  change, and the upgrade refreshes it for every existing mailbox. A new
+  mailbox shared or delegated before anyone opened it also gave access to
+  its Inbox only; its standard folders are now created first so they are
+  included. If a shared mailbox or delegation still lacks some folders after
+  the upgrade, run **Rebuild Access** on Shared Mailboxes or save the
+  delegation again.
+
+- **Large mail folders logged "Cannot allocate memory" in the Dovecot log.**
+  A folder with a lot of mail, typically Trash or Deleted Items, builds an
+  index cache larger than the 256 MB an IMAP process was allowed, so the
+  cache could not be used and the folder was slower to open. IMAP processes
+  may now use up to 1 GB.
+
+- **Saving a mailbox's Send As settings revoked its Send As on shared
+  mailboxes**, even when nothing was changed. Only alias grants are now
+  replaced by that screen. To restore a lost grant, open the shared
+  mailbox's Manage Permissions and save the member again. (#427)
+- **Converting a mailbox to a shared mailbox could rebuild the wrong
+  shared mailbox's folder permissions** when the person was a member of
+  another shared mailbox. (#427)
+- **After deleting a shared mailbox, its address could not be added
+  again** on a hybrid domain with a catch-all: Add Mailbox reported that it
+  already existed. Deleting a shared mailbox now also removes the
+  catch-all exemption and any aliases that delivered to it. To free an
+  address already affected, delete its `virtual_recipients` row with
+  `system = '3'`.
+
+- **Under a burst of mail, messages were deferred with `451 4.3.0 queue file
+  write error`** because the database ran out of connections. The database
+  now allows 300 connections (was 100), and Postfix shares a few database
+  connections through its lookup service instead of opening its own in every
+  process. Senders had retried, so mail was delayed, not lost. (#425)
+- **The database health check wrote an "Access denied" line to the database
+  error log every 10 seconds** on installs where the root account logs in
+  through the socket. It now finds the login method that works and keeps
+  using it. (#425)
+- **Some older installs listed an unreachable DMARC filter** next to the
+  working one, which logged a warning on every connection. It is removed.
+  DMARC checking itself was not affected. (#425)
+- **The System mailbox rule "Move spam to Spam folder" did nothing.** It had
+  no condition or action, so spam stayed in the Inbox. The upgrade gives it
+  both and rebuilds the mailbox rules script. (#424)
+- **A new user's first webmail sign-in could fail with 504 Gateway Timeout**
+  while Nextcloud set up the account. The webmail path now allows 360 seconds,
+  and the "Connecting to Webmail..." page tells users the first sign-in can
+  take a minute or two. (#422)
+- **ACME: "not yet due for renewal" was recorded as an error** for a mailbox
+  domain's extra names, and the request repeated every 30 minutes. (#419)
+
+## Upgrading
+
+Back up first, then run the standard upgrade:
+
+```bash
+sudo ./scripts/system_update_docker.sh v261130
+```
+
+- After the upgrade, mail that the spam filter tags as spam
+  (`X-Spam-Flag: YES`) is delivered to each mailbox's **Spam** folder
+  instead of the Inbox. To keep it in the Inbox, disable the rule in Admin,
+  System, Mailbox Rules.

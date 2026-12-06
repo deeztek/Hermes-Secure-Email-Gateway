@@ -152,7 +152,7 @@ Sets session.linkguardApplySuccess (boolean) and session.linkguardApplyError.
 <!--- milter settings (key=value) --->
 <cfset settingsTxt = "">
 <cfset settingsTxt &= "base_url = " & (lgEnabled ? getC("redirect_base_url", "") : "") & Chr(10)>
-<cfset settingsTxt &= "token_ttl_days = " & getC("token_ttl_days", "14") & Chr(10)>
+<cfset settingsTxt &= "token_ttl_days = " & getC("token_ttl_days", "90") & Chr(10)>
 <cfset settingsTxt &= "max_inline_url = " & getC("max_inline_url", "1200") & Chr(10)>
 <cfset settingsTxt &= "restore_outbound = " & getC("restore_outbound", "1") & Chr(10)>
 <cffile action="write" file="#lgDir#/settings" output="#settingsTxt#" charset="utf-8" addnewline="no">
@@ -172,7 +172,7 @@ Sets session.linkguardApplySuccess (boolean) and session.linkguardApplyError.
     "action_clean": getC("action_clean","redirect"),
     "action_suspicious": getC("action_suspicious","warn"),
     "action_malicious": getC("action_malicious","block"),
-    "token_ttl_days": Val(getC("token_ttl_days","14")),
+    "token_ttl_days": Val(getC("token_ttl_days","90")),
     "max_inline_url": Val(getC("max_inline_url","1200")),
     "rate_limit_per_min": Val(getC("rate_limit_per_min","120")),
     "follow_redirects": (getC("follow_redirects","0") EQ "1"),

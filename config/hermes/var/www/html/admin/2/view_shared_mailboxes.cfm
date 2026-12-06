@@ -117,9 +117,10 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <div class="alert alert-success alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-check"></i> Success!</h4>
-    <cfoutput>Rebuilt Dovecot ACL files for #StructKeyExists(session, "acl_synced_count") ? session.acl_synced_count : 0# shared mailbox(es) and #StructKeyExists(session, "user_folder_synced_count") ? session.user_folder_synced_count : 0# user folder share(s).</cfoutput>
+    <cfoutput>Rebuilt Dovecot ACL files for #StructKeyExists(session, "acl_synced_count") ? session.acl_synced_count : 0# shared mailbox(es), #StructKeyExists(session, "user_folder_synced_count") ? session.user_folder_synced_count : 0# user folder share(s) and #StructKeyExists(session, "delegate_synced_count") ? session.delegate_synced_count : 0# mailbox(es) with delegates.</cfoutput>
     <cfset session.acl_synced_count = 0>
     <cfset session.user_folder_synced_count = 0>
+    <cfset session.delegate_synced_count = 0>
   </div>
 <cfelseif m EQ 6>
   <div class="alert alert-success alert-dismissible">

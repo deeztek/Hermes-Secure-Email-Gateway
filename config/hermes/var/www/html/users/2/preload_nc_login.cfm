@@ -40,6 +40,12 @@ Flow:
             animation: spin 0.8s linear infinite;
             margin: 0 auto 16px;
         }
+        .note {
+            max-width: 360px;
+            margin: 8px auto 0;
+            font-size: 0.875rem;
+            color: #666;
+        }
         @keyframes spin {
             to { transform: rotate(360deg); }
         }
@@ -49,6 +55,7 @@ Flow:
     <div class="loading">
         <div class="spinner"></div>
         <p>Connecting to Webmail...</p>
+        <p class="note">Your first sign-in can take a minute or two while your account is set up. Please keep this page open.</p>
     </div>
     <script>
         fetch('/nc/login', { credentials: 'include' })

@@ -3080,6 +3080,21 @@ create_databases() {
     fi
     log "MariaDB root authentication verified (unix_socket plugin via docker exec)"
 
+    # ---- Connection limit (#425) ----
+    # The image's /config/custom.cnf sets max_connections = 100 and is read
+    # after hermes.cnf, so raise it there (only while it is the default) and on
+    # the running server. 100 ran out under a burst of mail and Postfix deferred
+    # mail with "451 queue file write error". Rewritten in place, not sed -i,
+    # so the file keeps its owner and mode for the non-root mariadbd.
+    if docker exec hermes_db_server grep -qE '^[[:space:]]*max_connections[[:space:]]*=[[:space:]]*100[[:space:]]*$' /config/custom.cnf 2>/dev/null; then
+        docker exec hermes_db_server sh -c \
+            'new=$(sed -E "s/^([[:space:]]*max_connections[[:space:]]*=[[:space:]]*)100([[:space:]]*)$/\\1300\\2/" /config/custom.cnf) && printf "%s\\n" "$new" > /config/custom.cnf' \
+            2>> "$LOG_FILE" && log "MariaDB max_connections set to 300 in custom.cnf"
+    fi
+    if [[ "$(docker exec hermes_db_server mysql -u root -N -s -e 'SELECT @@GLOBAL.max_connections' 2>/dev/null)" == "100" ]]; then
+        docker exec hermes_db_server mysql -u root -e "SET GLOBAL max_connections = 300;" 2>> "$LOG_FILE"
+    fi
+
     # NB: LinuxServer's mariadb init has already created root@'%' with
     # the password from MYSQL_ROOT_PASSWORD (verified via mysql.user
     # plugin column). No need for us to ALTER it.
@@ -4195,6 +4210,20 @@ render_ofelia_config() {
     else
         warn "Ofelia schedule render did not confirm success (see $LOG_FILE)."
         warn "Re-run with:  ./scripts/install_hermes_docker.sh --render-ofelia"
+    fi
+
+    # Build the global mailbox rules script (before.sieve) from the seeded
+    # rules, so the System rule "Move spam to Spam folder" is live from the
+    # first delivery (#424). Without this, Dovecot runs the entrypoint's empty
+    # placeholder until an admin saves a rule. Same app-ready wait as above.
+    out=$(docker exec hermes_commandbox curl -s \
+              http://localhost:8888/schedule/regen_sieve_global.cfm 2>>"$LOG_FILE")
+    echo "$out" >> "$LOG_FILE"
+    if [[ "$out" == *SIEVE_GLOBAL_REGEN_OK* ]]; then
+        log "  Global mailbox rules script built"
+    else
+        warn "Mailbox rules script build did not confirm success (see $LOG_FILE)."
+        warn "Toggle any global rule off and on in Admin, System, Mailbox Rules to rebuild it."
     fi
 }
 

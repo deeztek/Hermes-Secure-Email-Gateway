@@ -90,6 +90,21 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     ORDER BY owner_username ASC, folder_path ASC
 </cfquery>
 
+<!--- MAILBOX DELEGATES (#427), read-only. An administrator grants these on
+     Email Server > Mailboxes > Delegates; the user only sees them. --->
+<cfquery name="getMyDelegates" datasource="hermes">
+    SELECT delegate_username, full_access, send_as
+    FROM mailbox_delegates
+    WHERE owner_username = <cfqueryparam value="#session.email#" cfsqltype="cf_sql_varchar">
+    ORDER BY delegate_username ASC
+</cfquery>
+<cfquery name="getDelegatedToMe" datasource="hermes">
+    SELECT owner_username, full_access, send_as
+    FROM mailbox_delegates
+    WHERE delegate_username = <cfqueryparam value="#session.email#" cfsqltype="cf_sql_varchar">
+    ORDER BY owner_username ASC
+</cfquery>
+
 <body class="layout-fixed sidebar-expand-lg bg-body-tertiary">
 <div class="app-wrapper">
 
@@ -125,6 +140,55 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <cfinclude template="./inc/restricted_access_panel.cfm">
         <cfelse>
 
+        <!--- MAILBOX DELEGATES (read-only). Shown whenever there is something
+             to show: a Send As delegation works with sharing turned off. --->
+        <cfif getMyDelegates.recordcount GTE 1 OR getDelegatedToMe.recordcount GTE 1>
+        <div class="card card-outline card-info mb-4">
+            <div class="card-header">
+                <h3 class="card-title"><i class="fas fa-user-friends me-2"></i>Mailbox Delegates</h3>
+            </div>
+            <div class="card-body">
+                <p class="text-muted">Set by your administrator. <strong>Full Access</strong> means every folder of the mailbox, shown under <strong>Shared/</strong> in the mail client. <strong>Send As</strong> means sending with that mailbox's address in From. To change these, contact your administrator.</p>
+
+                <cfif getMyDelegates.recordcount GTE 1>
+                <h5>Who can access my mailbox</h5>
+                <table class="table table-striped">
+                    <thead><tr><th>Mailbox</th><th>Access</th></tr></thead>
+                    <tbody>
+                        <cfoutput query="getMyDelegates">
+                        <tr>
+                            <td>#encodeForHTML(delegate_username)#</td>
+                            <td>
+                                <cfif full_access EQ 1><span class="badge bg-primary me-1">Full Access</span></cfif>
+                                <cfif send_as EQ 1><span class="badge bg-secondary me-1">Send As</span></cfif>
+                            </td>
+                        </tr>
+                        </cfoutput>
+                    </tbody>
+                </table>
+                </cfif>
+
+                <cfif getDelegatedToMe.recordcount GTE 1>
+                <h5>Mailboxes I can access</h5>
+                <table class="table table-striped mb-0">
+                    <thead><tr><th>Mailbox</th><th>Access</th></tr></thead>
+                    <tbody>
+                        <cfoutput query="getDelegatedToMe">
+                        <tr>
+                            <td>#encodeForHTML(owner_username)#</td>
+                            <td>
+                                <cfif full_access EQ 1><span class="badge bg-primary me-1">Full Access</span></cfif>
+                                <cfif send_as EQ 1><span class="badge bg-secondary me-1">Send As</span></cfif>
+                            </td>
+                        </tr>
+                        </cfoutput>
+                    </tbody>
+                </table>
+                </cfif>
+            </div>
+        </div>
+        </cfif>
+
         <cfif NOT sharingEnabled>
         <!--- FEATURE UNAVAILABLE --->
         <div class="card card-outline card-secondary">
@@ -159,7 +223,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
                 <div class="alert alert-info">
                     <p class="mb-1"><i class="icon fas fa-info-circle"></i> <strong>If your recipient uses Nextcloud Mail (webmail):</strong></p>
-                    <p class="mb-0">NC Mail caches its folder list once when the account is first set up and won&rsquo;t automatically pick up folders that are shared later. If your recipient can&rsquo;t see a folder you&rsquo;ve shared with them, have them go to <strong>Webmail &rarr; Settings &rarr; Mail accounts</strong>, remove their account, and add it back &mdash; the fresh setup re-enumerates the full folder tree, including shared folders. <strong>Thunderbird and other IMAP clients</strong> don&rsquo;t have this limitation; they see shared folders as soon as they refresh their folder list (for Thunderbird: right-click the account &rarr; <em>Subscribe</em> &rarr; <em>Refresh</em>).</p>
+                    <p class="mb-0">Nextcloud Mail updates its folder list on its own, so a newly shared folder can take a while to appear. Your recipient can click the <strong>refresh</strong> button at the top of the folder list, or ask your administrator to run <strong>Sync Nextcloud Mail</strong> on their mailbox to show it right away. Removing and re-adding the account is not needed. <strong>Thunderbird and other IMAP clients</strong> show shared folders when they refresh their folder list (for Thunderbird: right-click the account &rarr; <em>Subscribe</em> &rarr; <em>Refresh</em>).</p>
                 </div>
 
                 <!--- SHARE A FOLDER FORM --->

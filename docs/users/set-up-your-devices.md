@@ -109,6 +109,11 @@ This catches nearly everybody out: the permission is granted, nothing appears to
 change, and it looks like it did not work. It did. The app simply does not know
 about it yet, because there is no way for the server to tell it.
 
+If you were given **Send As** for another person's mailbox as their
+delegate, the steps are the same: add their address as an alias. See
+[Working in someone else's mailbox](mailbox-delegates.md) for where your
+sent copy goes and how to reply from their address.
+
 **In webmail (Nextcloud Mail)**
 
 1. Open **Mail**, then the **settings gear** beside your account, or go to

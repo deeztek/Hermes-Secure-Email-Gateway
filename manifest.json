@@ -1,11 +1,11 @@
 {
-  "version": "261102",
-  "generated": "2026-11-07T10:59:29Z",
+  "version": "261130",
+  "generated": "2026-12-02T12:13:45Z",
   "algorithm": "SHA-256",
   "templates": {
     "schedule/retention_policy_functions.cfm": "18527175ddad3b44df375e6731eb90b63342a8bd7c8990b8f3cd43160f15a1e2",
     "schedule/get_retention_status.cfm": "23e803627582603b8852f43bcc8ac52f629dc92a073f8ac8d3d9720c22dcaf2f",
-    "schedule/acme_validate_ip.cfm": "140a53d42888f59bdee73ebde5dfc03b712bd8ac1d955e52f016107a596b0c5e",
+    "schedule/acme_validate_ip.cfm": "715681cda86d0688e3abddf922e3c9f54f0ae6525852d417de85c935938eaf94",
     "schedule/message_cleanup.cfm": "870f10798a108bf2fae5b6ba6f4ff32a3ccfbad8576b41f68c53438d43525939",
     "schedule/generate_smtp_sni.cfm": "07cb8658dbc06250764386333696bc7c7df63279c0eb85b5abce3a58f966252d",
     "admin/2/inc/license_check.cfm": "07585ba63546e088a1c9b96ba09ad07910f2f5320abc0d13563ca2be7afcdc49",
@@ -30,8 +30,8 @@
     "admin/2/org_signature_delete.cfm": "10b7b6b507f7e62abc404a9fefccf5a3d08803fb0b191dd3af86e4d9c2a58798",
     "admin/2/inc/org_signature_write_files.cfm": "04f70f944b2aedc372870012a2841f05e6f5a57d9a0fd13ddaad8d50df44b8f2",
     "admin/2/inc/signature_regen_map.cfm": "71202ddcbcaca3b1bdf1cfe7f0216eb72639e90851580642336631c687acf739",
-    "admin/2/view_linkguard.cfm": "64bf0f7a2a879b28c0e74474c00e0165faa52ef94c1225ce739c7bed44e65527",
-    "admin/2/inc/linkguard_write_and_reload.cfm": "3f1a2115ac258798b5d315cd1c2e9f552d6e6ac0e0461648e0d14b44f7f6f43a"
+    "admin/2/view_linkguard.cfm": "5809678278e7451a014491297af9f7ccfbbf2847451979bccdafc1b305cbb1a7",
+    "admin/2/inc/linkguard_write_and_reload.cfm": "47df36c109dff21c6a25abf7bb4780d16a2aed60ac57d33e008ec35dde9ff82f"
   },
-  "fingerprint": "c56e8b55115134386383e2e51ea496ff9c714fa3549c5276a8712ddaedd3ad5b"
+  "fingerprint": "77490250c8f8f8e3b4f0862f10fc97c454c220093c69d8150986e9aae59f622c"
 }

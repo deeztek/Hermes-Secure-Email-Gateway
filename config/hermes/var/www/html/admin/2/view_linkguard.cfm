@@ -727,7 +727,7 @@ $(function(){ $('#lgRules').DataTable({dom:'lfrtip', order:[[1,'asc']], columnDe
       <label class="form-check-label" for="restore_outbound">Restore original links on <strong>outbound</strong> mail (external recipients get clean URLs)</label>
     </div>
     <div class="row">
-      <div class="col-md-3 mb-3"><label class="form-label">Token TTL (days)</label><input type="number" class="form-control" name="token_ttl_days" value="#gv('token_ttl_days','14')#"></div>
+      <div class="col-md-3 mb-3"><label class="form-label">Token TTL (days)</label><input type="number" class="form-control" name="token_ttl_days" value="#gv('token_ttl_days','90')#"></div>
       <div class="col-md-3 mb-3"><label class="form-label">Max link length <small class="text-muted">(fallback)</small></label><input type="number" class="form-control" name="max_inline_url" value="#gv('max_inline_url','1200')#"><small class="text-muted d-block">Only used if the compact link-reference store is unavailable (e.g. an off-box engine); normal links have no length limit.</small></div>
       <div class="col-md-3 mb-3"><label class="form-label">Rate limit /min</label><input type="number" class="form-control" name="rate_limit_per_min" value="#gv('rate_limit_per_min','120')#"></div>
       <div class="col-md-3 mb-3"><label class="form-label">Feed refresh (min)</label><input type="number" class="form-control" name="feed_refresh_minutes" value="#gv('feed_refresh_minutes','60')#"></div>

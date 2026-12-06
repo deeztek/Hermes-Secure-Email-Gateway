@@ -184,6 +184,25 @@ cleanup_reinject unix  n       -       -       -       0       cleanup
             -o syslog_name=postfix/10027
             -o smtpd_milters=inet:localhost:8891
 
+# Body milter split copy. When a trusted client sends to local AND outside
+# recipients, hermes_body_milter re-injects the copy for the outside
+# recipients here (Link Guard links restored) and removes them from the
+# original message. Normal content filter (Amavis, CipherMail), but no body
+# milter (no second signature or disclaimer, no loop), no address mappings
+# (no second sender BCC copy) and no header/body checks (already done on the
+# original). Only the body milter container may connect.
+10028 inet  n       -       n       -       10      smtpd
+            -o receive_override_options=no_unknown_recipient_checks,no_header_body_checks,no_address_mappings
+            -o smtpd_helo_restrictions=
+            -o smtpd_client_restrictions=
+            -o smtpd_sender_restrictions=
+            -o smtpd_recipient_restrictions=permit_mynetworks,reject
+            -o smtpd_tls_security_level=
+            -o mynetworks=127.0.0.0/8,172.16.32.119/32
+            -o syslog_name=postfix/bodymilter-split
+            -o cleanup_service_name=cleanup_reinject
+            -o smtpd_milters=inet:localhost:8891
+
 sa-wrapper unix  -     n      n     -     -     pipe 
            user=amavis argv=/etc/sal-wrapper-0.2.1/sal-wrapper.pl --${mailbox}
 #

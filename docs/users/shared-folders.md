@@ -26,7 +26,7 @@ The page is split into two cards.
 **My Shared Folders** (top card). This is everything you have shared with other people. It shows:
 
 - A short reminder of how shared folders work and where they appear in the recipient's mail app (under a `Shared/` namespace).
-- A note about Nextcloud Mail caching (covered below).
+- A note about Nextcloud Mail picking up new shares (covered below).
 - A **Share a Folder** form with three fields: *Folder Path*, *Share With*, and *Permissions*.
 - A table of your existing shares with one row per share:
 
@@ -75,14 +75,12 @@ If you change your mind, you can share it again right away. Permissions and any 
 
 If somebody shares one of their folders with you, it shows up in the **Shared With Me** card on this page right away. Seeing it in your **mail app** takes one more step, and the step depends on which mail app you use.
 
-**Nextcloud Mail (the built-in webmail).** Nextcloud Mail caches its folder list once when the account is first set up, and it does **not** automatically pick up folders that are shared with you later. If a folder appears in your Shared With Me list but you don't see it in Nextcloud Mail, do this:
+**Nextcloud Mail (the built-in webmail).** Nextcloud Mail updates its folder list on its own, which can take a while. If a folder appears in your Shared With Me list but you don't see it in Nextcloud Mail yet:
 
-1. Open the webmail.
-2. Go to **Settings &rarr; Mail accounts**.
-3. Find your account and remove it.
-4. Add it back using the same credentials.
+1. Click the **refresh** button at the top of the folder list. This also refreshes the list of folders.
+2. If it still doesn't appear, please ask your administrator to run **Sync Nextcloud Mail** on your mailbox, which updates it right away.
 
-That fresh setup re-reads your full folder tree from the server, and the shared folder will show up under a `Shared/` heading along with the rest. You only have to do this when a *new* share is added; existing shares survive.
+You do not need to remove and re-add your account.
 
 **Thunderbird.** Thunderbird sees shared folders the moment it refreshes its folder list. To refresh:
 
@@ -96,7 +94,24 @@ The shared folder appears under a `Shared/` heading.
 
 **Apple Mail (iOS or macOS).** Pull-to-refresh in the Mailboxes screen, or go to the account's mailbox list and tap **Edit** to confirm the new folder is ticked.
 
-If the folder still doesn't show up after the refresh step for your app, double-check the **Shared With Me** card on this page — if the share isn't there, it was never created (or was already revoked). If the share *is* there but your mail app isn't showing it, repeat the refresh step; for Nextcloud Mail specifically, do the remove-and-re-add.
+If the folder still doesn't show up after the refresh step for your app, double-check the **Shared With Me** card on this page. If the share isn't there, it was never created (or was already revoked). If the share *is* there but your mail app isn't showing it, repeat the refresh step; for Nextcloud Mail, ask your administrator to run **Sync Nextcloud Mail** on your mailbox.
+
+## Mailbox delegates
+
+Your administrator can give another person access to your **whole**
+mailbox, or let them send email as you, for example an assistant who
+handles your mail. You cannot set this up yourself. When it is in
+place, a **Mailbox Delegates** card on this page shows it:
+
+- **Who can access my mailbox** lists the people your administrator gave
+  access to your mailbox.
+- **Mailboxes I can access** lists the mailboxes you were given access to,
+  with **Full Access**, **Send As** or both.
+
+To find that mailbox in your mail app and to send as it, see
+[Working in someone else's mailbox](mailbox-delegates.md).
+
+To change or remove a delegation, contact your administrator.
 
 ## What this page does NOT do
 
@@ -111,7 +126,7 @@ A few things this page is not for:
 ## Common scenarios
 
 **Sharing a team inbox with a colleague.**
-You have an `INBOX/Sales` folder you use for incoming sales inquiries. Pick `INBOX/Sales` in the Folder Path dropdown, pick your colleague in the Share With dropdown, tick **Read**, **Write**, and **Delete**, and click Share Folder. Tell them to refresh their mail app (or, for Nextcloud Mail, remove and re-add their account) and they'll see the folder under `Shared/` and can file, reply, and clean up alongside you.
+You have an `INBOX/Sales` folder you use for incoming sales inquiries. Pick `INBOX/Sales` in the Folder Path dropdown, pick your colleague in the Share With dropdown, tick **Read**, **Write**, and **Delete**, and click Share Folder. Tell them to refresh their mail app and they'll see the folder under `Shared/` and can file, reply, and clean up alongside you.
 
 **Sharing a project folder with multiple people.**
 Share the folder once with each person. Each person gets their own row in the My Shared Folders table, and each row can have different permissions if you want — for example, the project lead might get Read + Write + Delete, while a junior team member only gets Read.
@@ -120,7 +135,7 @@ Share the folder once with each person. Each person gets their own row in the My
 Go to the My Shared Folders table, find every row that lists the departing person in the Shared With column, and click **Revoke** on each one. They lose access immediately on their next mail-app refresh.
 
 **"I shared a folder but they say they can't see it."**
-The most common cause is that they're using Nextcloud Mail and their folder list is cached. Walk them through removing and re-adding their account in **Webmail &rarr; Settings &rarr; Mail accounts**. If they're on Thunderbird or Outlook, walk them through the Subscribe step described above. If none of that works, check the My Shared Folders table on your end to confirm the share row is actually there with the right address spelled correctly.
+The most common cause is that their mail app has not refreshed its folder list yet. In Nextcloud Mail, have them click the refresh button at the top of the folder list, or ask your administrator to run **Sync Nextcloud Mail** on their mailbox. If they're on Thunderbird or Outlook, walk them through the Subscribe step described above. If none of that works, check the My Shared Folders table on your end to confirm the share row is actually there with the right address spelled correctly.
 
 **Cleaning up old shares.**
 Skim the My Shared Folders table every now and then. Anyone who no longer needs access to a folder you shared a while back should be revoked, both to keep the list manageable and as a basic hygiene measure.
@@ -146,7 +161,7 @@ No. Sent and Drafts are separate folders. Sharing one does not affect the other.
 No. Only the folder's owner can share it. If a third person also needs access, you have to share with them yourself.
 
 **The recipient said they can't see the folder in Nextcloud Mail. Why?**
-Nextcloud Mail caches its folder list when the account is first set up and does not refresh it when new folders are shared later. They have to go to **Webmail &rarr; Settings &rarr; Mail accounts**, remove their account, and add it back. After the fresh setup the shared folder appears under `Shared/`. This is a known limitation of Nextcloud Mail, not something you've done wrong.
+Nextcloud Mail updates its folder list on its own schedule, so a new share can take a while to appear. They can click the refresh button at the top of the folder list, or your administrator can run **Sync Nextcloud Mail** on their mailbox to update it right away. Removing and re-adding the account is not needed.
 
 **Where do shared folders appear in the recipient's mail app?**
 Under a heading called `Shared/`, with one entry per share. The entry is named after the original folder path and the owner's address, so the recipient can tell who shared what.

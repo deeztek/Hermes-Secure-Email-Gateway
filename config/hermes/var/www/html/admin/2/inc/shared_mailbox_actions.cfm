@@ -481,6 +481,25 @@ Dispatches to the appropriate action based on form.action:
             WHERE id = <cfqueryparam value="#sharedMailboxId#" cfsqltype="cf_sql_integer">
         </cfquery>
 
+        <!--- 7a. THE CATCH-ALL EXEMPTION and ALIASES, as Delete Mailbox does.
+             On a hybrid domain with a catch-all, Add Mailbox or a relay
+             conversion writes a virtual_recipients row (system = '3') or a
+             mailbox_aliases row pointing the address at itself, and a
+             conversion to shared keeps it. Left behind, it blocked re-adding
+             the address (Add Mailbox and Add Shared Mailbox treat any such
+             row as a duplicate). system = '3' is only written by those
+             paths, so an entry made by hand is never touched. The alias
+             delete also takes the self-pointing row. --->
+        <cfquery datasource="hermes">
+            DELETE FROM virtual_recipients
+             WHERE LOWER(virtual_address) = <cfqueryparam value="#LCase(sharedAddress)#" cfsqltype="cf_sql_varchar">
+               AND system = '3'
+        </cfquery>
+        <cfquery datasource="hermes">
+            DELETE FROM mailbox_aliases
+            WHERE delivers_to = <cfqueryparam value="#sharedAddress#" cfsqltype="cf_sql_varchar">
+        </cfquery>
+
         <!--- 8. DELETE MAILDIR FILES from Dovecot container --->
         <cfparam name="form.delete_maildir" default="0">
         <cfif form.delete_maildir EQ "1">
@@ -1018,7 +1037,28 @@ Dispatches to the appropriate action based on form.action:
         </cftry>
     </cfloop>
 
+    <!--- Pass 3: personal mailboxes with full-access delegates (#427).
+         Each owner's sync rewrites every folder's file, re-merges the
+         portal folder shares, and re-subscribes the delegates. --->
+    <cfquery name="getAllDelegateOwners" datasource="hermes">
+        SELECT DISTINCT owner_username
+        FROM mailbox_delegates
+        WHERE full_access = 1
+        ORDER BY owner_username
+    </cfquery>
+
+    <cfset delegateSyncedCount = 0>
+    <cfloop query="getAllDelegateOwners">
+        <cfset ownerUser = getAllDelegateOwners.owner_username>
+        <cftry>
+            <cfinclude template="sync_mailbox_delegate_acl.cfm">
+            <cfset delegateSyncedCount = delegateSyncedCount + 1>
+        <cfcatch type="any"></cfcatch>
+        </cftry>
+    </cfloop>
+
     <cfset session.m = 5>
+    <cfset session.delegate_synced_count = delegateSyncedCount>
     <cfset session.acl_synced_count = aclSyncedCount>
     <cfset session.user_folder_synced_count = userFolderSyncedCount>
     <cflocation url="view_shared_mailboxes.cfm" addtoken="no">

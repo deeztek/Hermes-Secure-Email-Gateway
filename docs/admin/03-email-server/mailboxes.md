@@ -185,9 +185,13 @@ RemoteAuth mailboxes (`auth_type='remote'`):
 
 ## The Mailboxes table
 
-Single DataTable with 21 columns and an optional Domain filter
-dropdown above (populated only when ≥1 domain has mailboxes). Per-row
-columns:
+Single DataTable with 24 columns and an optional Domain filter
+dropdown above (populated only when at least one domain has mailboxes). Eight
+columns show in the row: Actions, Email, Display Name, Domain, Mail
+Delivery, Quota, Auth and Status. The others are hidden and shown in a
+details panel that opens from the chevron next to **Actions**. Hidden
+columns still count for search and for the filter row, so filtering on
+2FA, Policy or Nextcloud works as before. Per-row columns:
 
 | Column | Source | Notes |
 |---|---|---|
@@ -197,6 +201,7 @@ columns:
 | Email | `mailboxes.username` | Full address |
 | Display Name | `mailboxes.name` | |
 | Send As | correlated subquery on `sender_login_maps` | One chip per granted address. Self-rows are excluded, since every mailbox has one and it is not an alternate identity. See [Send As modal](#send-as-modal) |
+| Delegates | correlated subquery on `mailbox_delegates` | One chip per delegate of this mailbox, tagged **FA** (Full Access) and/or **SA** (Send As). Managed in Actions, **Delegates** (#427) |
 | Domain | join on `domains.domain` | |
 | Quota | `quota2.bytes` and `mailboxes.quota` | Usage, limit and percentage, for example `2.3 GB of 5 GB (47%)`. Red at 90% or more. Sorts by percentage |
 | Auth | `recipients.auth_type` | `LOCAL` badge or `REMOTE` badge (tooltip shows `remoteauth_domain`) |
@@ -295,6 +300,15 @@ The save handler deletes the existing grant set before writing the new
 one, and that delete is scoped `sender <> login_user` so it can never
 reach the self-row. A re-assert follows, normally a no-op.
 
+The delete is also scoped to **alias** addresses
+(`sender IN (SELECT alias_address FROM mailbox_aliases)`). The same
+`login_user` holds rows written elsewhere: Send-As on a
+[shared mailbox](shared-mailboxes.md) and Send-As as another mailbox's
+[delegate](#delegates). Until v261130 the delete took those too, so
+saving this modal, even unchanged, silently revoked them (#427). The
+modal still only shows aliases; the column on the table shows every
+address the mailbox may send as, whichever screen granted it.
+
 Before that scoping existed, saving this modal took the self-row with
 it, and the picker only ever offers aliases so nothing put it back.
 Opening the modal and saving with nothing selected and nothing changed
@@ -326,6 +340,130 @@ the message is refused at submission with
 
 Documented for end users in
 [Set up your devices](../../users/set-up-your-devices.md).
+
+## Delegates
+
+Lets other mailboxes work in this one, the way an assistant works in a
+manager's mailbox. Reached from **Actions > Delegates** on the **owner's**
+row. Granting is admin-only; users see the result read-only on the user
+portal's **Shared Folders** page ("Who can access my mailbox" and
+"Mailboxes I can access").
+
+A delegate must be an active mailbox on the owner's own domain. Each
+delegate has two independent rights:
+
+| Right | What it does | Stored as |
+|---|---|---|
+| **Full Access** | Read, flag, move, delete and add messages (`lrswtie`) in INBOX and every folder. The mailbox appears as `Shared/<owner>` in the delegate's client, already subscribed. Needs **Mailbox Sharing** on under [Settings](settings.md). | `mailbox_delegates.full_access` + `dovecot-acl` files + `dovecot_acl_shared` row |
+| **Send As** | Send with the owner's address in `From`. Works with sharing off. | `mailbox_delegates.send_as` + `sender_login_maps (sender = owner, login_user = delegate)` |
+
+Unticking both boxes on a row (or the row's remove button) removes the
+delegate on save. Creating folders is not part of Full Access; the
+owner does that.
+
+### Setting up a delegation
+
+1. **Email Server > Mailboxes**, find the **owner's** mailbox (the one to
+   be accessed), then **Actions > Delegates**.
+2. Pick the delegate in the dropdown and click **Add**.
+3. Tick **Full Access**, **Send As**, or both, then **Save**.
+4. Nextcloud Mail users: on the **delegate's** row, run **Actions > Sync
+   Nextcloud Mail** so the mailbox appears right away instead of after
+   Nextcloud's next background refresh. Other mail apps pick it up on
+   their next folder refresh.
+5. Send the delegate the user guide
+   [Working in someone else's mailbox](../../users/mailbox-delegates.md).
+   Send As needs one step on their side: adding the owner's address as an
+   alias in their mail app. Until they do, the app has no way to offer it.
+
+Things users ask about:
+
+- **Sent copies.** Mail the delegate sends as the owner is saved in the
+  **delegate's** Sent folder. Nextcloud Mail cannot change that per alias;
+  Thunderbird can (identity > **Copies & Folders**). The user guide covers
+  both.
+- **Sharing off.** With **Mailbox Sharing** off, a new Full Access grant is
+  refused and an existing one stays stored but has no effect until sharing
+  is turned back on. Send As works either way.
+- **Folders missing.** Run **Rebuild Access** in the Delegates modal, then
+  **Sync Nextcloud Mail** on the delegate. To check from the Docker host:
+
+  ```bash
+  sudo HERMES_TEST_HOST=1 bash tests/v261130/mailbox-delegates.sh
+  ```
+
+  Every line for the delegation should be `PASS`. A failing **IMAP LIST**
+  line means the folders exist and have permissions but Dovecot's index
+  of shared folders is stale; **Rebuild Access** rewrites it.
+- **"Sender address rejected: not owned by user".** The delegate added the
+  alias but has no Send As for it. Tick **Send As** for them and save.
+
+This is the answer to "share the whole mailbox and let them send as
+it" for a person who still uses their own mailbox. A
+[shared mailbox](shared-mailboxes.md) does the same for an address
+nobody logs in to. An alias cannot stand in for either: an alias with
+the same address as a mailbox is refused, and Send-As for a mailbox
+address is granted here, not in the Send As modal.
+
+### How the ACL files are kept consistent
+
+Dovecot's vfile driver reads one `dovecot-acl` per folder and does not
+inherit, so `inc/sync_mailbox_delegate_acl.cfm` writes the delegate
+lines into the maildir root and every `.Folder` beside it, then
+subscribes each full-access delegate to `Shared/<owner>` and each
+folder.
+
+The same files are written by the owner's own folder shares from the
+user portal (`sync_user_folder_acl_file.cfm`, one copy under `admin/2/inc`
+and one under `users/2/inc`). Each writer rewrites the whole file, so
+each one merges the other's entries:
+
+- the portal include adds the owner's full-access delegates to the
+  folder file it writes (a delegate who also has a folder share gets
+  only the delegate line, `lrswtie` being a superset);
+- the delegate include re-runs the portal include for every folder the
+  owner shares, after writing its own files.
+
+With no full-access delegates left, the delegate include removes the
+files instead of leaving them empty, and the portal-shared folders get
+theirs back. The owner keeps full rights either way: an owner with no
+entry in a `dovecot-acl` file still has the default owner rights.
+
+`dovecot_acl_shared (from_user = owner, to_user = delegate)` puts the
+mailbox in the delegate's `Shared/` namespace. It is shared with the
+portal's folder shares, so removing a delegation deletes it only when
+no folder share remains, and revoking a folder share deletes it only
+when no full-access delegation remains.
+
+### Nextcloud Mail picks it up late
+
+Thunderbird and most IMAP clients show `Shared/<owner>` on their next
+folder refresh, because they follow the subscription list. Nextcloud Mail
+refreshes its folder list from a background job (15 minutes to 6 hours).
+To make it appear now, run **Actions > Sync Nextcloud Mail** on the
+**delegate's** row.
+
+### Folders created later
+
+A folder the owner creates after the grant has no ACL file until the
+next sync, the same limitation as shared mailboxes. **Rebuild Access**
+in the modal rewrites everything for that owner; **Rebuild ACL Files**
+on [Shared Mailboxes](shared-mailboxes.md) does it for every owner with
+delegates. Any save in the modal that changes Full Access also
+rebuilds.
+
+### When either mailbox is deleted
+
+- **Delegate deleted:** its rows go, and each owner's files are
+  rewritten without it. Its Send-As rows go with its other
+  `sender_login_maps` rows.
+- **Owner deleted:** the delegates' Send-As rows for the owner's address
+  go, and full-access delegates are unsubscribed from `Shared/<owner>`
+  before the maildir is removed.
+- **Owner converted to a shared mailbox:** delegates become members of
+  the new shared mailbox. Full Access maps to Read, Write, Delete and
+  Insert; Send As carries over as-is. See
+  [Convert to a shared mailbox](#convert-to-a-shared-mailbox).
 
 ## Edit Mail Delivery
 
@@ -499,9 +637,10 @@ certificate and keyring teardown still runs, because a shared mailbox has
 no person behind it.
 
 **Nobody has access until members are assigned** under
-[Shared Mailboxes](shared-mailboxes.md). The dialog says so and the
-success message repeats it. That is deliberate: one decision at a time,
-and the members page already exists.
+[Shared Mailboxes](shared-mailboxes.md), unless the mailbox had
+[delegates](#delegates). Those become members automatically with the
+access they already had, and the success message says how many instead
+of saying nobody has access yet.
 
 ## Local-auth vs RemoteAuth — the credential split
 
@@ -561,8 +700,11 @@ Mail profile.
 | `config/hermes/var/www/html/admin/2/inc/rotate_nc_password_action.cfm` | `hermes_commandbox` | On-demand NC internal password rotation |
 | `config/hermes/var/www/html/admin/2/inc/admin_resend_mobile_setup_action.cfm` | `hermes_commandbox` | Mobile setup profile generation + email |
 | `config/hermes/var/www/html/admin/2/inc/send_mailbox_welcome_email.cfm` / `send_mailbox_welcome_email_remoteauth.cfm` | `hermes_commandbox` | Welcome email (local: reset link; remote: org-password instructions) |
+| `config/hermes/var/www/html/admin/2/inc/mailbox_delegate_actions.cfm` | `hermes_commandbox` | Delegates save + Rebuild Access handler (#427) |
+| `config/hermes/var/www/html/admin/2/inc/get_mailbox_delegates_json.cfm` | `hermes_commandbox` | AJAX hydrator for the Delegates modal |
+| `config/hermes/var/www/html/admin/2/inc/sync_mailbox_delegate_acl.cfm` | `hermes_commandbox` | Writes delegate `dovecot-acl` lines to every folder, (un)subscribes delegates |
 | `config/hermes/var/www/html/admin/2/inc/signature_regen_map.cfm` | `hermes_commandbox` | Body milter `signature_by_sender` map + `sender_data.json` rebuild |
-| `mailboxes`, `recipients`, `user_settings`, `maddr`, `sender_login_maps`, `app_passwords`, `recipient_certificates`, `recipient_keystores`, `cert_generation_queue`, `mailbox_aliases`, `shared_mailbox_permissions`, `wblist`, `password_reset_requests` | `hermes_db_server` | The mailbox row group |
+| `mailboxes`, `recipients`, `user_settings`, `maddr`, `sender_login_maps`, `app_passwords`, `recipient_certificates`, `recipient_keystores`, `cert_generation_queue`, `mailbox_aliases`, `mailbox_delegates`, `shared_mailbox_permissions`, `wblist`, `password_reset_requests` | `hermes_db_server` | The mailbox row group |
 | `cn=<user>,ou=users,dc=hermes,dc=local` | `hermes_ldap` | Per-mailbox LDAP entry (with `userPassword` Argon2id hash for local-auth or `seeAlso` for remote) |
 | `cn=mailboxes`, `cn=one_factor` / `cn=two_factor`, `cn=nextcloud` in `ou=groups` | `hermes_ldap` | Group memberships set at create-time |
 | `/mnt/vmail/<domain>/<user>/` | `hermes_dovecot` (mounted) | Mailbox directory tree — auto-created on first LMTP delivery / IMAP login; NOT removed on delete |

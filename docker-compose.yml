@@ -137,7 +137,15 @@ services:
       # MYSQL_PWD rather than -p so the password never reaches the
       # process list. The secret is already mounted here for
       # FILE__MYSQL_ROOT_PASSWORD, so nothing new is introduced.
-      test: ["CMD-SHELL", "MYSQL_PWD=\"$$(cat /run/secrets/MYSQL_ROOT_PASSWORD)\" mysqladmin ping -u root --silent"]
+      #
+      # #425: root logs in by socket on some hosts and by password on
+      # others, and the failing method logs "Access denied" on every check
+      # (about 8,600 lines a day). Try the socket first, then the password,
+      # and remember which worked in /tmp so later checks use only that one:
+      # at most one denied line per container start. If neither works, fall
+      # back to the old ping so this check is never stricter than before
+      # (five services wait for it to report healthy).
+      test: ["CMD-SHELL", "f=/tmp/.hermes_hc_auth; m=$$(cat $$f 2>/dev/null); if [ \"$$m\" != pw ] && mariadb -u root -e 'SELECT 1' >/dev/null 2>&1; then echo sock > $$f; elif MYSQL_PWD=\"$$(cat /run/secrets/MYSQL_ROOT_PASSWORD)\" mariadb -u root -e 'SELECT 1' >/dev/null 2>&1; then echo pw > $$f; else mariadb-admin ping --silent; fi"]
       interval: 10s
       timeout: 5s
       retries: 5

@@ -153,6 +153,19 @@ every existing install without requiring anyone to notice.
      The join timeout is generous because generate_postfix_configuration.cfm
      shells out to docker for postconf and a postfix reload. A thread that
      overruns it is reported rather than silently dropped. --->
+<!--- Snapshot local.cf so the mail filter can be restarted below when the
+     re-render changed it. Amavis loads SpamAssassin rules only at start, and
+     the orchestrator starts the containers (Phase 2) before this hook runs
+     (Phase 5), so a release that ships new Message Rules would otherwise
+     leave them written to local.cf but not in force until the next restart. --->
+<cfset saLocalCf = "/etc/spamassassin/local.cf">
+<cfset saLocalCfBefore = "">
+<cftry>
+    <cfif FileExists(saLocalCf)>
+        <cffile charset="utf-8" action="read" file="#saLocalCf#" variable="saLocalCfBefore">
+    </cfif>
+<cfcatch type="any"></cfcatch>
+</cftry>
 <cfloop array="#[
         {'name' = 'spamassassin-local-cf',  'tpl' = '../admin/2/inc/update_spamassassin_config_files.cfm'},
         {'name' = 'dovecot-conf',           'tpl' = '../admin/2/inc/generate_dovecot_configuration.cfm'},
@@ -206,6 +219,27 @@ every existing install without requiring anyone to notice.
 </cfcatch>
 </cftry>
 
+<!--- Restart the mail filter when the local.cf re-render above changed the
+     file (see the snapshot before the repair loop). Unchanged means nothing
+     to load, and a lint failure restores the previous file, so neither
+     restarts. Placed after the quarantine block because that block execs
+     into hermes_mail_filter. --->
+<cftry>
+    <cfset saLocalCfAfter = "">
+    <cfif FileExists(saLocalCf)>
+        <cffile charset="utf-8" action="read" file="#saLocalCf#" variable="saLocalCfAfter">
+    </cfif>
+    <cfif arrayFind(repairsRun, "spamassassin-local-cf") AND saLocalCfAfter NEQ "" AND Compare(saLocalCfAfter, saLocalCfBefore) NEQ 0>
+        <cfexecute name="/usr/local/bin/docker"
+            arguments="container restart hermes_mail_filter"
+            variable="mfRestartOut" timeout="240" />
+        <cfset arrayAppend(repairsRun, "mail-filter-restart (local.cf changed)")>
+    </cfif>
+<cfcatch type="any">
+    <cfset arrayAppend(repairErrors, "mail-filter-restart: " & cfcatch.message)>
+</cfcatch>
+</cftry>
+
 <!--- Postfix hash: lookup tables. A hash: map with no compiled .db is a lookup
      ERROR, not a miss, and smtpd_sender_restrictions uses check_sender_access
      against one of them, so Postfix answers
@@ -250,6 +284,36 @@ every existing install without requiring anyone to notice.
     <cfset arrayAppend(repairsRun, "postfix-lookup-table-db")>
 <cfcatch type="any">
     <cfset arrayAppend(repairErrors, "postfix-lookup-table-db: " & cfcatch.message)>
+</cfcatch>
+</cftry>
+
+<!--- Dovecot shared-folder index (v261130). The vfile ACL backend keeps
+     dovecot-acl-list in each mailbox root as an index of which folders carry
+     ACLs, and IMAP LIST reads only that index. Hermes writes the dovecot-acl
+     files directly, which Dovecot never notices, so on installs older than
+     v261130 the index can be stale and hide shared folders, shared mailboxes
+     and delegated mailboxes from LIST (Nextcloud Mail) while LSUB still shows
+     them. The ACL writers now refresh it on every change; this corrects the
+     shares that already exist. For every mailbox that has an index: delete it
+     and run doveadm acl recalc, which rebuilds it from the ACL files.
+     Only mailbox roots (/srv/mail/<domain>/<local>) are touched; the files
+     are derived data, so this is safe to repeat. --->
+<cftry>
+    <cfset aclListScript = "/opt/hermes/tmp/pu_" & Replace(CreateUUID(), "-", "", "ALL") & "_acl_list.sh">
+    <cfset aclListBody = "##!/bin/bash" & chr(10)
+        & "docker exec hermes_dovecot sh -c '" & chr(10)
+        & "find /srv/mail -mindepth 3 -maxdepth 3 -name dovecot-acl-list | while IFS= read -r f; do" & chr(10)
+        & "  d=$(dirname ""$f""); u=$(basename ""$d"")@$(basename ""$(dirname ""$d"")"")" & chr(10)
+        & "  rm -f ""$f""; doveadm acl recalc -u ""$u"" >/dev/null 2>&1 || true; echo ""$u""" & chr(10)
+        & "done' 2>/dev/null | wc -l" & chr(10)
+        & "exit 0" & chr(10)>
+    <cffile action="write" file="#aclListScript#" output="#aclListBody#" addnewline="no">
+    <cfexecute name="/bin/bash" arguments="#aclListScript#"
+        variable="aclListOut" timeout="600" />
+    <cffile action="delete" file="#aclListScript#">
+    <cfset arrayAppend(repairsRun, "dovecot-acl-list-refresh (" & Val(Trim(aclListOut)) & " mailboxes)")>
+<cfcatch type="any">
+    <cfset arrayAppend(repairErrors, "dovecot-acl-list-refresh: " & cfcatch.message)>
 </cfcatch>
 </cftry>
 

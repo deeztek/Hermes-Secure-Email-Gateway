@@ -102,6 +102,7 @@ import json
 import logging
 import os
 import re
+import smtplib
 import sqlite3
 import sys
 import threading
@@ -125,6 +126,15 @@ from bs4 import BeautifulSoup
 
 CONFIG_ROOT = '/etc/hermes/body_milter'
 LISTEN_SOCKET = 'inet:8893'
+
+# Where the copy for outside recipients goes when a message has to be split
+# (see plan_delivery()). A dedicated Postfix listener in hermes_postfix_dkim
+# (master.cf, 10028) that runs the normal content filter (Amavis, CipherMail)
+# but neither this milter (no second signature, no loop) nor address mappings
+# (no second sender BCC copy).
+REINJECT_HOST = os.environ.get('BODY_MILTER_REINJECT_HOST', 'hermes_postfix_dkim')
+REINJECT_PORT = int(os.environ.get('BODY_MILTER_REINJECT_PORT', '10028'))
+REINJECT_TIMEOUT = 30
 
 # Source-of-truth for "is this domain local?". Postfix already maintains
 # this file as the relay_domains lookup; we read it directly to determine
@@ -402,8 +412,16 @@ class SenderDataMap:
 class MessageContext:
     def __init__(self, sender: str, recipients: List[str],
                  raw_headers: bytes, body_bytes: bytes,
-                 trusted_sender: bool = False):
+                 trusted_sender: bool = False,
+                 restore_mode: Optional[str] = None):
         self.sender = sender.lower()
+        # Link Guard restore override, set by plan_delivery(): None = the
+        # normal direction rules, 'force' = every recipient of this copy is
+        # outside, so unwrap /lg/ links whatever the sender or direction,
+        # 'off' = this copy is for local recipients, keep the links wrapped.
+        self.restore_mode = restore_mode
+        # Names of the modifiers that changed this copy (run_modifiers()).
+        self.applied: List[str] = []
         # True when Postfix trusts the client to relay: submission (Postfix
         # sets daemon_name=ORIGINATING on 587/465), a SASL login, or a client
         # in mynetworks (Nextcloud Mail, Relay Networks). Only then do
@@ -654,15 +672,16 @@ class Modifier:
         own conditions (e.g. sender-map lookup, recipient checks)."""
         # A Sieve-redirected message (#411) was fully processed on its first
         # pass. Running again would add a second signature, disclaimer or
-        # external banner, and Link Guard restore would strip the rewritten
-        # links from the forwarded copy. Pass it through unchanged.
+        # external banner. Pass it through unchanged. (Link Guard restore is
+        # decided by recipient instead, see LinkGuardRestoreModifier and
+        # plan_delivery(): a redirect to an outside address is unwrapped.)
         if getattr(ctx, 'sieve_redirected', False):
             return False
         if self.direction == 'both' or ctx.direction == self.direction:
             return True
         # Mail from a local sender to at least one local recipient is
         # 'internal'. Before #407 the outbound modifiers (signature,
-        # disclaimer, Link Guard restore) skipped it, so a user's signature
+        # disclaimer) skipped it, so a user's signature
         # was missing for colleagues on a relay domain, and for EVERY
         # recipient of a message that also went to a colleague. They now run
         # on internal mail from a trusted (submitted or authenticated) sender.
@@ -1844,7 +1863,7 @@ class LinkGuardModifier(Modifier):
         base = self.settings.get('base_url')
         if not key or not base:
             return
-        ttl = self.settings.get_int('token_ttl_days', 14)
+        ttl = self.settings.get_int('token_ttl_days', 90)
         maxlen = self.settings.get_int('max_inline_url', 1200)
 
         msg = ctx.email_message()
@@ -1957,7 +1976,15 @@ class LinkGuardRestoreModifier(Modifier):
         return self.settings.get('restore_outbound', '1').strip() not in ('0', 'false', 'no', 'off')
 
     def applies_to(self, ctx: 'MessageContext') -> bool:
-        if not super().applies_to(ctx):
+        mode = getattr(ctx, 'restore_mode', None)
+        if mode == 'off':
+            return False
+        # 'force': this copy goes only to outside recipients from a trusted
+        # client. Direction is sender-based, so an outside sender forwarded
+        # out through Hermes (a downstream server without SRS) is 'unknown',
+        # and a Sieve redirect is passed through; both used to leave wrapped
+        # links in mail to outside recipients.
+        if mode != 'force' and not super().applies_to(ctx):
             return False
         return self._enabled() and bool(self._keys())
 
@@ -2078,6 +2105,138 @@ MODIFIERS: List[Modifier] = [
 
 
 # ---------------------------------------------------------------------------
+# Delivery planning: one copy, or a split by recipient location
+# ---------------------------------------------------------------------------
+#
+# A message has ONE body for all its recipients. When a trusted client sends
+# to local AND outside recipients, the two groups need different bodies:
+# local recipients keep Link Guard's wrapped links (and get any inbound
+# banner), outside recipients must never receive /lg/ links. So the milter
+# builds both versions, sends the outside version back into Postfix as a new
+# message (REINJECT_HOST:REINJECT_PORT) and removes those recipients from the
+# original transaction, which carries on with the local version.
+#
+# Failure never loses mail and never leaks links: if the re-injection fails,
+# the outside version goes to every recipient (local copies then lose the
+# wrapped links, which is how mixed mail was handled before).
+
+def run_modifiers(ctx: 'MessageContext') -> None:
+    """Run every applicable modifier on ctx, recording which changed it."""
+    for mod in MODIFIERS:
+        try:
+            if not mod.applies_to(ctx):
+                continue
+            skip = mod.standard_skip_check(ctx)
+            if skip:
+                log.info('%s skipped: %s (sender=%s, direction=%s)',
+                         mod.name, skip, ctx.sender, ctx.direction)
+                continue
+            before = ctx.modified
+            ctx.modified = False
+            mod.modify(ctx)
+            if ctx.modified:
+                ctx.applied.append(mod.name)
+            ctx.modified = before or ctx.modified
+        except Exception:
+            log.error('%s raised exception:\n%s',
+                      mod.name, traceback.format_exc())
+
+
+def _bare(addr: str) -> str:
+    return addr.strip().lstrip('<').rstrip('>')
+
+
+def _is_local(addr: str) -> bool:
+    """A recipient without a domain is delivered by this server: local."""
+    if '@' not in addr:
+        return True
+    return local_domains.contains(addr.rsplit('@', 1)[1].lower())
+
+
+class DeliveryPlan:
+    """ctx: the version for the original transaction. When outside is set,
+    those recipients (as given in RCPT TO) get ctx_out by re-injection and
+    are removed from the original transaction."""
+    def __init__(self, ctx, outside=None, ctx_out=None):
+        self.ctx = ctx
+        self.outside = outside or []
+        self.ctx_out = ctx_out
+
+
+def plan_delivery(sender: str, recipients: List[str], raw_headers: bytes,
+                  body_bytes: bytes, trusted: bool) -> DeliveryPlan:
+    def build(rcpts, mode):
+        ctx = MessageContext(sender, [_bare(r) for r in rcpts], raw_headers,
+                             body_bytes, trusted_sender=trusted,
+                             restore_mode=mode)
+        run_modifiers(ctx)
+        return ctx
+
+    outside = [r for r in recipients if not _is_local(_bare(r))]
+    local = [r for r in recipients if _is_local(_bare(r))]
+    # Restore depends on WHO receives the copy, never on the sender: local
+    # recipients keep the wrapped links (a colleague's copy stays protected),
+    # outside recipients never get them.
+    if not outside:
+        return DeliveryPlan(build(recipients, 'off'))
+    # Outside recipients are only reachable through a trusted client (Postfix
+    # refuses to relay for anyone else); keep the normal rules otherwise.
+    if not trusted:
+        return DeliveryPlan(build(recipients, None))
+    if not local:
+        return DeliveryPlan(build(recipients, 'force'))
+    ctx_local = build(local, 'off')
+    ctx_out = build(outside, 'force')
+    # Same modifiers changed both versions (no wrapped links to restore, no
+    # banner or Link Guard rewrite for the local side): one copy is enough.
+    if ctx_local.applied == ctx_out.applied:
+        return DeliveryPlan(ctx_local)
+    return DeliveryPlan(ctx_local, outside, ctx_out)
+
+
+def reinject(sender: str, recipients: List[str], data: bytes) -> bool:
+    """Submit the outside copy as a new message. True only when Postfix
+    accepted it for EVERY recipient; anything else is a failure (RSET, so no
+    partial delivery) and the caller falls back to a single copy."""
+    if not all(a.isascii() for a in [sender] + recipients):
+        log.warning('split: non-ASCII address, not re-injecting (sender=%s)', sender)
+        return False
+    try:
+        with smtplib.SMTP(REINJECT_HOST, REINJECT_PORT,
+                          timeout=REINJECT_TIMEOUT) as s:
+            code, resp = s.ehlo('hermes-body-milter')
+            if code != 250:
+                log.warning('split: EHLO refused: %s %r', code, resp)
+                return False
+            opts = []
+            if s.has_extn('8bitmime'):
+                opts.append('BODY=8BITMIME')
+            if s.has_extn('size'):
+                opts.append('SIZE=%d' % len(data))
+            code, resp = s.mail(sender, opts)
+            if code != 250:
+                log.warning('split: MAIL FROM refused: %s %r', code, resp)
+                s.rset()
+                return False
+            for r in recipients:
+                code, resp = s.rcpt(r)
+                if code not in (250, 251):
+                    log.warning('split: RCPT %s refused: %s %r', r, code, resp)
+                    s.rset()
+                    return False
+            code, resp = s.data(data)
+            if code != 250:
+                log.warning('split: DATA refused: %s %r', code, resp)
+                return False
+            log.info('split: outside copy queued: %s', resp.decode('ascii', 'replace'))
+            return True
+    except Exception as e:
+        log.warning('split: re-injection to %s:%d failed: %s',
+                    REINJECT_HOST, REINJECT_PORT, e)
+        return False
+
+
+# ---------------------------------------------------------------------------
 # Milter callback class
 # ---------------------------------------------------------------------------
 
@@ -2092,6 +2251,9 @@ class HermesBodyMilter(Milter.Base):
         # (new) when #230 wrapping changes Content-Type or adds
         # MIME-Version.
         self._header_names: set = set()
+        # (name, value) pairs as received, to rebuild the header block of a
+        # re-injected copy.
+        self._headers: List[Tuple[str, str]] = []
         # Postfix macros (#407): {daemon_name} is sent at connect
         # (milter_connect_macros), {auth_authen} with MAIL FROM
         # (milter_mail_macros). Both are Postfix defaults.
@@ -2128,11 +2290,13 @@ class HermesBodyMilter(Milter.Base):
         self._raw_headers = bytearray()
         self._body_chunks = []
         self._header_names = set()
+        self._headers = []
         return Milter.CONTINUE
 
     @Milter.noreply
     def envrcpt(self, to, *unused):
-        self._recipients.append(self._strip_brackets(to))
+        # Kept exactly as given: delrcpt() must name the address the same way.
+        self._recipients.append(to.strip())
         return Milter.CONTINUE
 
     @Milter.noreply
@@ -2141,6 +2305,7 @@ class HermesBodyMilter(Milter.Base):
             line = f'{name}: {val}\r\n'.encode('utf-8', 'replace')
             self._raw_headers.extend(line)
             self._header_names.add(name.lower())
+            self._headers.append((name, val))
         except Exception:
             pass
         return Milter.CONTINUE
@@ -2156,98 +2321,131 @@ class HermesBodyMilter(Milter.Base):
 
     def eom(self):
         try:
-            ctx = MessageContext(
-                sender=self._sender or '',
-                recipients=self._recipients,
-                raw_headers=bytes(self._raw_headers),
-                body_bytes=b''.join(self._body_chunks),
-                trusted_sender=(self._daemon_name == 'ORIGINATING'
-                                or bool(self._auth_authen)
-                                or trusted_networks.contains(self._client_ip)),
-            )
+            trusted = (self._daemon_name == 'ORIGINATING'
+                       or bool(self._auth_authen)
+                       or trusted_networks.contains(self._client_ip))
+            plan = plan_delivery(self._sender or '', self._recipients,
+                                 bytes(self._raw_headers),
+                                 b''.join(self._body_chunks), trusted)
+            ctx = plan.ctx
 
             if ctx.sieve_redirected:
-                log.info('sieve redirect, passed through unchanged (sender=%s, direction=%s)',
+                log.info('sieve redirect: other modifiers skipped, links restored for '
+                         'outside recipients only (sender=%s, direction=%s)',
                          ctx.sender, ctx.direction)
 
-            for mod in MODIFIERS:
-                try:
-                    if not mod.applies_to(ctx):
-                        continue
-                    skip = mod.standard_skip_check(ctx)
-                    if skip:
-                        log.info('%s skipped: %s (sender=%s, direction=%s)',
-                                 mod.name, skip, ctx.sender, ctx.direction)
-                        continue
-                    mod.modify(ctx)
-                except Exception:
-                    log.error('%s raised exception:\n%s',
-                              mod.name, traceback.format_exc())
-                    continue
+            if plan.outside:
+                out_bare = [_bare(r) for r in plan.outside]
+                if reinject(_bare(self._sender or ''), out_bare,
+                            self._compose(plan.ctx_out)):
+                    for r in plan.outside:
+                        try:
+                            self.delrcpt(r)
+                        except Exception:
+                            log.error('split: delrcpt %s failed:\n%s',
+                                      r, traceback.format_exc())
+                    log.info('split: %d outside recipient(s) got the copy with '
+                             'links restored (%s); %d local recipient(s) keep the '
+                             'protected copy (%s) (sender=%s)',
+                             len(plan.outside), ','.join(plan.ctx_out.applied) or 'none',
+                             len(self._recipients) - len(plan.outside),
+                             ','.join(ctx.applied) or 'none', ctx.sender)
+                else:
+                    # Never leak: the outside version goes to everyone.
+                    log.warning('split failed, sending the copy with links '
+                                'restored to all recipients (sender=%s)', ctx.sender)
+                    ctx = plan.ctx_out
 
             if ctx.modified:
-                try:
-                    new_body = ctx.serialize_body()
-                    self.replacebody(new_body)
-
-                    # #230: if serialize_body() wrapped the message in
-                    # multipart/related to attach inline images, the
-                    # top-level Content-Type changed (e.g. from
-                    # multipart/alternative to multipart/related with
-                    # a fresh boundary). Update the milter-side header
-                    # via chgheader so the message postfix queues
-                    # matches our new body. Also ensure MIME-Version is
-                    # present, and clear top-level Content-Transfer-
-                    # Encoding (multipart can't have one at the root).
-                    if ctx._was_wrapped or ctx._top_ct_changed:
-                        wrapped = ctx.email_message()
-                        new_ct = wrapped.get('Content-Type')
-                        if new_ct:
-                            if 'content-type' in self._header_names:
-                                self.chgheader('Content-Type', 1, new_ct)
-                            else:
-                                self.addheader('Content-Type', new_ct)
-                        if 'mime-version' not in self._header_names:
-                            self.addheader('MIME-Version', '1.0')
-                        if 'content-transfer-encoding' in self._header_names:
-                            try:
-                                self.chgheader('Content-Transfer-Encoding', 1, '')
-                            except Exception:
-                                pass
-                        if ctx._was_wrapped:
-                            log.info('wrapped as multipart/related (images=%d)',
-                                     len(ctx.image_attachments))
-                    else:
-                        # Single-part path: _force_base64_encoding on a
-                        # text/* leaf that IS the whole message modifies
-                        # top-level CTE in the Python Message object;
-                        # replacebody() doesn't carry that change.
-                        # Without this, the queue file ends up with
-                        # `CTE: quoted-printable` from the sender + a
-                        # base64-encoded body, and MUAs render the body
-                        # as raw base64 text (medstar.net/Mailgun 2026-05-12,
-                        # DoorDash, etc.). Sync via chgheader so the
-                        # queued message's CTE matches the newly-encoded
-                        # body bytes. Multipart messages whose top-level
-                        # CTE wasn't touched simply re-set the original
-                        # value here, which is a safe no-op.
-                        wrapped = ctx.email_message()
-                        new_cte = wrapped.get('Content-Transfer-Encoding')
-                        if new_cte:
-                            try:
-                                if 'content-transfer-encoding' in self._header_names:
-                                    self.chgheader('Content-Transfer-Encoding', 1, new_cte)
-                                else:
-                                    self.addheader('Content-Transfer-Encoding', new_cte)
-                            except Exception:
-                                log.warning('CTE header sync failed:\n%s',
-                                            traceback.format_exc())
-                except Exception:
-                    log.error('replacebody failed:\n%s', traceback.format_exc())
+                self._apply(ctx)
         except Exception:
             log.error('eom dispatcher crashed:\n%s', traceback.format_exc())
 
         return Milter.CONTINUE
+
+    def _header_ops(self, ctx: 'MessageContext') -> List[Tuple[str, str, str]]:
+        """Top-level header changes that must accompany ctx's new body, as
+        ('chg' | 'add', name, value); 'chg' with an empty value deletes.
+        Call after ctx.serialize_body().
+
+        #230: a multipart/related wrap (or a modifier changing the top-level
+        Content-Type) needs the new Content-Type, a MIME-Version, and no
+        top-level Content-Transfer-Encoding (multipart can't have one).
+        Single-part path: _force_base64_encoding on a text/* leaf that IS the
+        whole message changes the top-level CTE in the Message object, which
+        replacebody() doesn't carry. Without the sync the queue file ends up
+        with `CTE: quoted-printable` from the sender + a base64-encoded body,
+        and MUAs render the body as raw base64 text (medstar.net/Mailgun
+        2026-05-12, DoorDash, etc.). Multipart messages whose top-level CTE
+        wasn't touched simply re-set the original value: a safe no-op."""
+        ops = []
+        msg = ctx.email_message()
+        names = self._header_names
+        if ctx._was_wrapped or ctx._top_ct_changed:
+            new_ct = msg.get('Content-Type')
+            if new_ct:
+                ops.append(('chg' if 'content-type' in names else 'add',
+                            'Content-Type', str(new_ct)))
+            if 'mime-version' not in names:
+                ops.append(('add', 'MIME-Version', '1.0'))
+            if 'content-transfer-encoding' in names:
+                ops.append(('chg', 'Content-Transfer-Encoding', ''))
+        else:
+            new_cte = msg.get('Content-Transfer-Encoding')
+            if new_cte:
+                ops.append(('chg' if 'content-transfer-encoding' in names else 'add',
+                            'Content-Transfer-Encoding', str(new_cte)))
+        return ops
+
+    def _apply(self, ctx: 'MessageContext') -> None:
+        """Replace the body of the message Postfix is receiving with ctx's."""
+        try:
+            self.replacebody(ctx.serialize_body())
+        except Exception:
+            log.error('replacebody failed:\n%s', traceback.format_exc())
+            return
+        for op, name, value in self._header_ops(ctx):
+            try:
+                if op == 'chg':
+                    self.chgheader(name, 1, value)
+                else:
+                    self.addheader(name, value)
+            except Exception:
+                log.warning('header sync (%s %s) failed:\n%s',
+                            op, name, traceback.format_exc())
+        if ctx._was_wrapped:
+            log.info('wrapped as multipart/related (images=%d)',
+                     len(ctx.image_attachments))
+
+    def _compose(self, ctx: 'MessageContext') -> bytes:
+        """The complete message (headers as received + ctx's body) for
+        re-injection."""
+        headers = [[n, v] for n, v in self._headers]
+        if ctx.modified:
+            body = ctx.serialize_body()
+            for op, name, value in self._header_ops(ctx):
+                idx = next((i for i, h in enumerate(headers)
+                            if h[0].lower() == name.lower()), None)
+                if op == 'chg' and idx is not None:
+                    if value:
+                        headers[idx][1] = value
+                    else:
+                        del headers[idx]
+                elif op == 'add' or idx is None:
+                    if value:
+                        headers.append([name, value])
+        else:
+            body = ctx.body_bytes
+        out = bytearray()
+        for n, v in headers:
+            v = v.replace('\r\n', '\n').replace('\n', '\r\n')
+            try:
+                out += f'{n}: {v}\r\n'.encode('utf-8', 'surrogateescape')
+            except UnicodeEncodeError:
+                out += f'{n}: {v}\r\n'.encode('utf-8', 'replace')
+        out += b'\r\n'
+        out += body
+        return bytes(out)
 
     def abort(self):
         return Milter.CONTINUE
@@ -2270,7 +2468,8 @@ def main():
     log.info('active modifiers: %s', [m.name for m in MODIFIERS])
 
     Milter.factory = HermesBodyMilter
-    Milter.set_flags(Milter.CHGBODY | Milter.CHGHDRS | Milter.ADDHDRS)
+    Milter.set_flags(Milter.CHGBODY | Milter.CHGHDRS | Milter.ADDHDRS
+                     | Milter.DELRCPT)
     Milter.runmilter('hermes_body_milter', LISTEN_SOCKET, timeout=60)
     log.info('hermes-body-milter exiting')
 

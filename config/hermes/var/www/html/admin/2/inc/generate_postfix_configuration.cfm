@@ -232,6 +232,18 @@ timeout="10" />
 
     </cfloop>
 
+<!--- Route every MySQL table through proxymap (#425). The parameter rows store
+     plain "mysql:/etc/postfix/..." values; rewriting them here makes all
+     Postfix processes share proxymap's few database connections instead of
+     each smtpd/cleanup opening its own, which ran MariaDB out of connections
+     under load. Postfix's default proxy_read_maps already allows every table
+     setting Hermes uses. Comment lines are left alone; already-proxied values
+     do not match (preceded by ":"), so this is idempotent. --->
+<cffile action = "append"
+    file = "/opt/hermes/tmp/#customtrans3#_postconf.sh"
+    output = "sed -i -E '/^[[:space:]]*##/!s@(^|[ ,=])mysql:/etc/postfix/@\1proxy:mysql:/etc/postfix/@g' /etc/postfix/main.cf"
+    addNewLine = "yes">
+
 <!--- Append postfix reload command --->
 <cffile action = "append"
     file = "/opt/hermes/tmp/#customtrans3#_postconf.sh"
