@@ -114,6 +114,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   "15": {type:"success", msg:"System User 2FA devices were deleted successfully"},
   "16": {type:"warning", msg:"This user has not yet been synchronized to LDAP. To complete the synchronization, you must set <strong>Set User Password</strong> to YES and enter a new password. The user's existing password cannot be migrated to LDAP."},
   "17": {type:"danger",  msg:"You must select a RemoteAuth Domain when Authentication Type is set to Remote"},
+  "22": {type:"danger",  msg:"The selected RemoteAuth Domain is not a configured, enabled RemoteAuth mapping"},
   "18": {type:"success", msg:"Remote Auth System User was saved successfully"},
   "20": {type:"success", msg:"System User was created successfully"},
   "99": {type:"danger",  msg:"The Password you are attempting to use has previously appeared in a data breach. Please use another password. Password was checked by <a href='https://haveibeenpwned.com/Passwords' target='_blank'>haveibeenpwned.com</a>"},

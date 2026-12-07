@@ -88,6 +88,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <cfset entryText = Replace(entryText, Chr(13), Chr(10), "ALL")>
   <cfset lines = ListToArray(entryText, Chr(10))>
 
+  <cfinclude template="./inc/unsafe_text_chars.cfm">
   <cfloop array="#lines#" index="line">
     <cfset line = trim(line)>
     <cfif line is ""><cfcontinue></cfif>
@@ -99,6 +100,21 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfelse>
       <cfset entryPattern = line>
       <cfset entryDescription = line>
+    </cfif>
+
+    <!--- The pattern is written into Amavis' Perl config as qr'PATTERN'i.
+         A single quote or a trailing backslash would end that string, and
+         (?{ / (??{ run Perl code. The description is free text shown in the
+         console. --->
+    <cfif Len(entryPattern) GT 200 OR REFind("['\x00-\x1F\x7F]", entryPattern) GT 0 OR Right(entryPattern, 1) is "\" OR Find("(?{", entryPattern) OR Find("(??{", entryPattern)>
+      <cfset entries_skipped = entries_skipped + 1>
+      <cfset entry_errors = entry_errors & "Pattern not allowed (more than 200 characters, a single quote, a trailing backslash or a Perl code block): " & encodeForHTML(entryPattern) & "<br>">
+      <cfcontinue>
+    </cfif>
+    <cfif firstSpace GT 0 AND (REFind(unsafeTextRegex, entryDescription) GT 0 OR Len(entryDescription) GT 255)>
+      <cfset entries_skipped = entries_skipped + 1>
+      <cfset entry_errors = entry_errors & "Description too long or contains one of " & encodeForHTML(unsafeTextShown) & ": " & encodeForHTML(entryPattern) & "<br>">
+      <cfcontinue>
     </cfif>
 
     <!--- Check for duplicates --->

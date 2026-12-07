@@ -84,7 +84,7 @@ Below the active list, if you've revoked any app passwords in the past, there's 
 ## Creating an app password
 
 1. Click the blue **Create App Password** button near the top of the page. A small dialog opens.
-2. In the **Label** field, type a short name for what you're setting up — something like *iPhone*, *Thunderbird*, *Laptop*, or *Outlook on home PC*. The label is for your eyes only; it just helps you remember which row is which when you eventually need to revoke one. (Up to 100 characters.)
+2. In the **Label** field, type a short name for what you're setting up, something like *iPhone*, *Thunderbird*, *Laptop*, or *Outlook on home PC*. The label is for your eyes only; it just helps you remember which row is which when you eventually need to revoke one. (Up to 100 characters: letters, numbers, spaces and `. _ ( ) @ + -`.)
 3. Click **Create**.
 4. The page reloads with a yellow callout at the top headed **Your new app password**. Inside the callout is the password itself — a 30-character random string in a monospace box — and a **Copy** button that puts it on your clipboard. Below the password box there's also a QR code.
 5. **Copy the password right now**, or scan the QR code with your phone, and paste the result into the app or device you're setting up. If you're sitting at your laptop minting a password for your phone, the QR code is the easiest path — open your phone's camera or QR scanner, point it at the code, and your phone will offer to copy the text so you can paste it into the Mail app's password field.

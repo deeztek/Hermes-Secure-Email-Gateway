@@ -189,7 +189,7 @@ Settings live in the `parameters2` table under `module = 'linkguard'` (not `syst
 | Setting | Default | Meaning |
 |---|---|---|
 | `enabled` | `0` | Master on/off for Link Guard |
-| `redirect_base_url` | (console host) | Public base URL for `/lg/` links |
+| `redirect_base_url` | (console host) | Public base URL for `/lg/` links. Must be an `https://` address: a host name, an optional port and a path, for example `https://mail.domain.tld` |
 | `action_clean` | `redirect` | Action for clean verdicts |
 | `action_suspicious` | `warn` | Action for suspicious verdicts |
 | `action_malicious` | `block` | Action for malicious verdicts |
@@ -214,8 +214,10 @@ Settings live in the `parameters2` table under `module = 'linkguard'` (not `syst
 
 Two additional console-managed lists drive the verdict pipeline:
 
-- **Protected recipient domains** (`linkguard_domains`) — which recipient domains have their inbound links rewritten. A `_default` catch-all entry protects all domains.
+- **Protected recipient domains** (`linkguard_domains`): which recipient domains have their inbound links rewritten. A `_default` catch-all entry protects all domains. Only domains hosted on this gateway can be added.
 - **URL allow / block rules** (`linkguard_url_rules`) — operator allow/block patterns that take precedence over feeds and heuristics (layers 1–2 above).
+
+Notes on URL rules and abused hosts can be up to 255 characters and cannot contain `<` `>` `"` `` ` `` `$` `\` or line breaks. **Check a URL** and **Decode a link** need a full `http://` or `https://` URL of up to 2048 characters, without spaces.
 - **Abused / redirector hosts** (`linkguard_abused_hosts`) — the seeded, operator-managed warn list for the abused-host heuristic (layer 6); see [Redirect detection](#redirect-detection).
 
 ## Reputation feeds and optional API lookups

@@ -220,6 +220,20 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     Please select a valid SAN certificate.
   </div>
 </cfif>
+<cfif m is "21">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    The Catch-All Mailbox must be blank or a single e-mail address.
+  </div>
+</cfif>
+<cfif m is "22">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    Organization Information was not saved. Organization Name and Address cannot contain <code>&lt; &gt; &quot; ` $ \</code>; Phone can contain only digits, spaces and + ( ) . - / x; Website must start with http:// or https://.
+  </div>
+</cfif>
 <cfif m is "15">
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>

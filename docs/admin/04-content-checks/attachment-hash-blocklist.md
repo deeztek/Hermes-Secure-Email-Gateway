@@ -27,7 +27,7 @@ No third-party service is involved: hashes are kept on Hermes.
 3. In **SHA-256**, paste the 64-character hash.
 4. In **File Size (bytes)**, enter the file's size if you know it. Leave it
    blank to match any size. Lookups are faster with a size.
-5. In **Description**, enter a note for your own reference. This is optional.
+5. In **Description**, enter a note for your own reference. This is optional, up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks.
 6. Click **Add Hash**.
 
 To get the hash and size of a file on Linux, where `suspect.pdf` is the file:

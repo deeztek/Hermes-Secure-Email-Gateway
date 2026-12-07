@@ -17,6 +17,14 @@ Expects: form.entry_type (ip/helo/domain/ptr), form.host (newline-delimited), fo
   <cflocation url="view_spf_settings.cfm" addtoken="no">
 </cfif>
 
+<!--- Note: free text shown in the console --->
+<cfinclude template="./unsafe_text_chars.cfm">
+<cfparam name="form.note" default="">
+<cfif REFind(unsafeTextRegex, form.note) GT 0 OR Len(trim(form.note)) GT 255>
+  <cfset session.m = 21>
+  <cflocation url="view_spf_settings.cfm" addtoken="no">
+</cfif>
+
 <!--- Process entries --->
 <cfinclude template="./spf_add_hosts.cfm">
 

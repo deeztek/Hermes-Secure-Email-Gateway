@@ -146,6 +146,21 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   </div>
 </cfif>
 
+<cfif m is 31>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    <p>The sender must be a valid email address, @domain, .domain or domain. The entry was not changed.</p>
+  </div>
+</cfif>
+<cfif m is 32>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    <p>Invalid block/allow type specified. The entry was not changed.</p>
+  </div>
+</cfif>
+
 <!--- WARNING CALLOUT --->
 <div class="callout callout-warning mb-4">
   <h5><i class="fas fa-exclamation-triangle"></i> Use Extreme Caution</h5>

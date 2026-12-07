@@ -16,13 +16,14 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     You should have received a copy of the GNU Affero General Public License
     along with Hermes Secure Email Gateway Community Edition.  If not, see <https://www.gnu.org/licenses/agpl.html>.
 --->
+<!--- Both addresses are checked with IsValid("email") in edit_system_settings.cfm. --->
 
 <cfquery name="updateadminemail" datasource="hermes">
-    update system_settings set value='#form.admin_email#' where parameter='admin_email'
+    update system_settings set value=<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.admin_email#"> where parameter='admin_email'
     </cfquery>
     
     <cfquery name="updatepostmaster" datasource="hermes">
-    update system_settings set value='#form.postmaster#' where parameter='postmaster'
+    update system_settings set value=<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.postmaster#"> where parameter='postmaster'
     </cfquery>
     
     <cfquery name="updatewizard" datasource="hermes">
@@ -35,14 +36,14 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     </cfquery>
     
     <cfquery name="deleteoldpostmastervirtual" datasource="hermes">
-    delete from virtual_recipients where virtual_address='#form.postmaster#' and maps='#form.admin_email#'
+    delete from virtual_recipients where virtual_address=<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.postmaster#"> and maps=<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.admin_email#">
     </cfquery>
     
     <cfquery name="insertpostmaster" datasource="hermes">
     insert into virtual_recipients
     (virtual_address, maps, system)
     values
-    ('#form.postmaster#', '#form.admin_email#', '1')
+    (<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.postmaster#">, <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.admin_email#">, '1')
     </cfquery>
     
     
@@ -50,25 +51,25 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     
     
     <cfquery name="deleteoldrootvirtual" datasource="hermes">
-    delete from virtual_recipients where virtual_address='root@#domainpart#' and maps='#form.admin_email#'
+    delete from virtual_recipients where virtual_address=<cfqueryparam cfsqltype="cf_sql_varchar" value="root@#domainpart#"> and maps=<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.admin_email#">
     </cfquery>
     
     <cfquery name="insertroot" datasource="hermes">
     insert into virtual_recipients
     (virtual_address, maps, system)
     values
-    ('root@#domainpart#', '#form.admin_email#', '1')
+    (<cfqueryparam cfsqltype="cf_sql_varchar" value="root@#domainpart#">, <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.admin_email#">, '1')
     </cfquery>
     
     
     <cfquery name="deleteoldabusevirtual" datasource="hermes">
-    delete from virtual_recipients where virtual_address='abuse@#domainpart#' and maps='#form.admin_email#'
+    delete from virtual_recipients where virtual_address=<cfqueryparam cfsqltype="cf_sql_varchar" value="abuse@#domainpart#"> and maps=<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.admin_email#">
     </cfquery>
     
     <cfquery name="insertabuse" datasource="hermes">
     insert into virtual_recipients
     (virtual_address, maps, system)
     values
-    ('abuse@#domainpart#', '#form.admin_email#', '1')
+    (<cfqueryparam cfsqltype="cf_sql_varchar" value="abuse@#domainpart#">, <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.admin_email#">, '1')
     </cfquery>
     

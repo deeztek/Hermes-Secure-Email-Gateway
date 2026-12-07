@@ -130,7 +130,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <cfset selector       = trim(form.selector ?: "")>
   <cfset arckey_size    = trim(form.arckey ?: "")>
 
-  <cfif signing_domain IS "" OR NOT IsValid("email", "bob@" & signing_domain)>
+  <cfif signing_domain IS "" OR Len(signing_domain) GT 253 OR REFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", signing_domain) EQ 0>
     <cfset session.m = 36>
     <cflocation url="view_arc_settings.cfm" addtoken="no">
   </cfif>
@@ -173,7 +173,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <cfset import_selector    = trim(form.import_selector ?: "")>
   <cfset import_private_key = trim(form.import_private_key ?: "")>
 
-  <cfif signing_domain IS "" OR NOT IsValid("email", "bob@" & signing_domain)>
+  <cfif signing_domain IS "" OR Len(signing_domain) GT 253 OR REFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", signing_domain) EQ 0>
     <cfset session.m = 36>
     <cflocation url="view_arc_settings.cfm" addtoken="no">
   </cfif>
@@ -181,7 +181,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfset session.m = 37>
     <cflocation url="view_arc_settings.cfm" addtoken="no">
   </cfif>
-  <cfif import_private_key IS "" OR NOT FindNoCase("-----BEGIN", import_private_key)>
+  <!--- One PEM RSA private key block, nothing else, at most 16 KB --->
+  <cfif import_private_key IS "" OR Len(import_private_key) GT 16384 OR REFind("^-----BEGIN (RSA )?PRIVATE KEY-----[A-Za-z0-9+/=\s]+-----END (RSA )?PRIVATE KEY-----$", import_private_key) EQ 0>
     <cfset session.m = 39>
     <cflocation url="view_arc_settings.cfm" addtoken="no">
   </cfif>
@@ -312,6 +313,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     ARC key disabled. OpenARC reloaded.
   </div>
 </cfif>
+<cfif m IS "40">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Invalid Settings</h4>
+    The AuthservID must be empty or a host name (letters, digits, dots and hyphens), and ARC Signing and Mode must be one of the listed options. Nothing was saved.
+  </div>
+</cfif>
 <cfif m IS "36">
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -337,7 +345,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Invalid Private Key</h4>
-    The imported private key is empty or does not look like a PEM-encoded RSA key (no <code>-----BEGIN</code> header found). Paste the full key block including the BEGIN/END lines.
+    The imported private key is empty, larger than 16 KB, or is not a single PEM-encoded RSA private key. Paste the full key block including the BEGIN/END lines and nothing else.
   </div>
 </cfif>
 
@@ -543,7 +551,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <div class="mb-3">
             <label class="form-label"><strong>AuthservID</strong></label>
             <cfoutput>
-              <input type="text" class="form-control" name="arc_authserv_id" value="#arc_authserv_id#" placeholder="Defaults to host name">
+              <input type="text" class="form-control" name="arc_authserv_id" value="#EncodeForHTMLAttribute(arc_authserv_id)#" placeholder="Defaults to host name">
               <small class="form-text text-muted">Identifies this gateway in ARC-Authentication-Results headers. Leave blank to use <code>#get_host_name.value#</code>.</small>
             </cfoutput>
           </div>

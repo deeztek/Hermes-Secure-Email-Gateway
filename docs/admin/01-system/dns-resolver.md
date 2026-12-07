@@ -148,6 +148,12 @@ canonical use cases:
 | LDAP RemoteAuth against an internal AD DC (`dc01.corp.example.com`) that is not publicly resolvable | `dc01.corp.example.com` → `10.0.0.10` (A record). See [LDAP RemoteAuth § DNS resolution prerequisite](ldap-remoteauth.md#dns-resolution-prerequisite). |
 | Split-horizon: the Console Address resolves externally but you want internal containers to skip the public lookup | `console.example.com` → `192.168.1.10` (A record) |
 
+Each entry is checked on save. The hostname must be a host name. The
+value must fit the record type: an IPv4 address for A, an IPv6 address for
+AAAA, a host name for CNAME and PTR, a priority followed by a host name for
+MX (for example `10 mail.domain.tld`), and for TXT plain text without quotes,
+backslashes or line breaks. The description is up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks.
+
 The generator groups records by their second-level zone and emits a
 single `local-zone: "<zone>." transparent` declaration before the
 `local-data` lines — `transparent` means Unbound resolves the configured

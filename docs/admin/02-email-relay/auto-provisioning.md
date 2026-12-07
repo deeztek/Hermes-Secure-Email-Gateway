@@ -47,6 +47,14 @@ more if it wants single sign-on.
 The two cloud types read over HTTPS. They have no server address, base DN or bind
 account, and the console hides those fields when you pick one.
 
+Connection fields are checked on save. The server address is a host name or IP
+address; the object class and mail attribute are single LDAP names; an extra
+filter must be one or more complete filter terms in parentheses, for example
+`(department=Sales)`; the Google subject is an e-mail address; the Microsoft 365
+tenant ID is a GUID or a domain and the client ID is a GUID. Uploaded CA,
+client certificate and key files must be PEM, up to 1 MB, and the client
+certificate and key are uploaded together; one without the other is refused.
+
 **Microsoft 365 has no LDAP option.** Entra ID exposes no LDAP endpoint at all,
 and Entra Domain Services is a separate product requiring an Azure virtual
 network and a password change for every cloud-only user. Graph is the only route.

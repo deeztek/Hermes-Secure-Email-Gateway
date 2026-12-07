@@ -164,6 +164,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <h4><i class="icon fa fa-ban"></i> Error</h4>
     Display name cannot be blank.
   </div>
+<cfelseif m EQ 16>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    Display name cannot contain these characters: <code>&lt; &gt; &quot; ` $ \</code> or line breaks. Apostrophes, ampersands and accented letters are fine.
+  </div>
 <cfelseif m EQ 20>
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>

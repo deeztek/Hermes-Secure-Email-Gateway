@@ -29,50 +29,66 @@ Expects these variables to be set before including:
   - ext_is_edit: true/false - whether this is an edit or insert
 --->
 
+<!--- Every value below goes into a generated shell script. The caller
+     validates them for the user; they are checked again here, and the
+     address and password are single-quoted in the script (Replace, so a
+     backslash or dollar sign in the password is never a back-reference). --->
+<cfparam name="ext_pdf_password" default="">
+<cfparam name="ext_pdf_password_age" default="60">
+<cfparam name="ext_pdf_password_length" default="20">
+<cfif REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]{2,}$", ext_email) EQ 0
+    OR REFind("[\x00-\x1F\x7F]", ext_pdf_password) GT 0
+    OR NOT IsValid("integer", ext_pdf_password_age)
+    OR NOT ListFind("16,20", ext_pdf_password_length)>
+  <cfthrow message="Create external recipient: invalid parameters">
+</cfif>
+<cfset ext_emailQ = "'" & ext_email & "'">
+<cfset ext_pdf_passwordQ = "'" & Replace(ext_pdf_password, "'", "'\''", "ALL") & "'">
+
 <cfinclude template="generate_customtrans.cfm">
 
 <!--- Step 1: Create recipient in Ciphermail --->
-<cfset scriptContent = "">
-<cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --add-user " & ext_email & chr(10)>
-<cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.locality --value external --email " & ext_email & chr(10)>
+<cfset scriptContent = "##!/bin/bash" & chr(10)>
+<cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --add-user " & ext_emailQ & chr(10)>
+<cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.locality --value external --email " & ext_emailQ & chr(10)>
 
 <!--- Step 2: Set encryption mode properties --->
 <cfswitch expression="#ext_encryption_mode#">
   <cfcase value="pdf_mandatory">
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value mandatory --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value true --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value false --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value false --email " & ext_email & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value mandatory --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value true --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value false --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value false --email " & ext_emailQ & chr(10)>
   </cfcase>
   <cfcase value="pdf_by_subject">
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value allow --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value true --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value false --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value false --email " & ext_email & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value allow --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value true --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value false --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value false --email " & ext_emailQ & chr(10)>
   </cfcase>
   <cfcase value="smime_mandatory">
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value mandatory --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value false --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value true --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value false --email " & ext_email & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value mandatory --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value false --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value true --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value false --email " & ext_emailQ & chr(10)>
   </cfcase>
   <cfcase value="smime_by_subject">
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value allow --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value false --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value true --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value false --email " & ext_email & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value allow --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value false --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value true --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value false --email " & ext_emailQ & chr(10)>
   </cfcase>
   <cfcase value="pgp_mandatory">
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value mandatory --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value false --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value false --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value true --email " & ext_email & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value mandatory --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value false --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value false --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value true --email " & ext_emailQ & chr(10)>
   </cfcase>
   <cfcase value="pgp_by_subject">
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value allow --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value false --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value false --email " & ext_email & chr(10)>
-    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value true --email " & ext_email & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.encryptMode --value allow --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pdf.encryptionAllowed --value false --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.sMIMEEnabled --value false --email " & ext_emailQ & chr(10)>
+    <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.pgp.enabled --value true --email " & ext_emailQ & chr(10)>
   </cfcase>
 </cfswitch>
 
@@ -80,23 +96,23 @@ Expects these variables to be set before including:
 <cfif Left(ext_encryption_mode, 3) is "pdf" AND isDefined("ext_pdf_mode")>
   <cfswitch expression="#ext_pdf_mode#">
     <cfcase value="static">
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.otpEnabled --value false --email " & ext_email & chr(10)>
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordsSendToOriginator --value false --email " & ext_email & chr(10)>
-      <cfset scriptContent = scriptContent & 'docker exec hermes_ciphermail /usr/bin/java -cp ''/usr/share/djigzo/lib/*'' mitm.application.djigzo.tools.CLITool --set-property user.passwordValidityInterval --value "-60000" --email ' & ext_email & chr(10)>
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.password --value " & ext_pdf_password & " --encrypt --email " & ext_email & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.otpEnabled --value false --email " & ext_emailQ & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordsSendToOriginator --value false --email " & ext_emailQ & chr(10)>
+      <cfset scriptContent = scriptContent & 'docker exec hermes_ciphermail /usr/bin/java -cp ''/usr/share/djigzo/lib/*'' mitm.application.djigzo.tools.CLITool --set-property user.passwordValidityInterval --value "-60000" --email ' & ext_emailQ & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.password --value " & ext_pdf_passwordQ & " --encrypt --email " & ext_emailQ & chr(10)>
     </cfcase>
     <cfcase value="random">
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.password --value '' --encrypt --email " & ext_email & chr(10)>
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordsSendToOriginator --value false --email " & ext_email & chr(10)>
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.otpEnabled --value true --email " & ext_email & chr(10)>
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.autoCreateClientSecret --value true --email " & ext_email & chr(10)>
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordLength --value 16 --email " & ext_email & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.password --value '' --encrypt --email " & ext_emailQ & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordsSendToOriginator --value false --email " & ext_emailQ & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.otpEnabled --value true --email " & ext_emailQ & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.autoCreateClientSecret --value true --email " & ext_emailQ & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordLength --value 16 --email " & ext_emailQ & chr(10)>
     </cfcase>
     <cfcase value="backtosender">
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.password --value '' --encrypt --email " & ext_email & chr(10)>
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordsSendToOriginator --value true --email " & ext_email & chr(10)>
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordValidityInterval --value " & ext_pdf_password_age & " --email " & ext_email & chr(10)>
-      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordLength --value " & ext_pdf_password_length & " --email " & ext_email & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.password --value '' --encrypt --email " & ext_emailQ & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordsSendToOriginator --value true --email " & ext_emailQ & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordValidityInterval --value " & ext_pdf_password_age & " --email " & ext_emailQ & chr(10)>
+      <cfset scriptContent = scriptContent & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --set-property user.passwordLength --value " & ext_pdf_password_length & " --email " & ext_emailQ & chr(10)>
     </cfcase>
   </cfswitch>
 </cfif>

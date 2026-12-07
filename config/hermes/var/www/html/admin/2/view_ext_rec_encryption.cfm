@@ -71,6 +71,19 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <cfset action = form.action>
 </cfif>
 
+<!--- The e-mail address in a reset or delete must be a recipient listed on
+     this page (a Ciphermail user) and a plain address: it goes into a
+     generated shell script. --->
+<cffunction name="isListedExtRecipient" returntype="boolean" output="false">
+  <cfargument name="addr" type="string" required="true">
+  <cfset var q = "">
+  <cfif REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]{2,}$", arguments.addr) EQ 0><cfreturn false></cfif>
+  <cfquery name="q" datasource="djigzo">
+    SELECT cm_email FROM cm_users WHERE cm_email = <cfqueryparam value="#arguments.addr#" cfsqltype="cf_sql_varchar">
+  </cfquery>
+  <cfreturn q.recordcount GT 0>
+</cffunction>
+
 <!--- ACTION: RESET PDF PASSWORD --->
 <cfif action is "reset_pdf_password">
   <cfparam name="form.pdf_email" default="">
@@ -83,9 +96,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <!--- Validate --->
   <cfif pdf_email is "" OR pdf_pass1 is "">
     <cfset session.m_extenc = 30>
+  <cfelseif NOT isListedExtRecipient(pdf_email)>
+    <cfset session.m_extenc = 36>
   <cfelseif Len(pdf_pass1) LT 12>
     <cfset session.m_extenc = 31>
-  <cfelseif pdf_pass1 NEQ pdf_pass2>
+  <cfelseif REFind("[\x00-\x1F\x7F]", pdf_pass1) GT 0>
+    <cfset session.m_extenc = 37>
+  <cfelseif Compare(pdf_pass1, pdf_pass2) NEQ 0>
     <cfset session.m_extenc = 33>
   <cfelse>
     <cftry>
@@ -111,9 +128,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <!--- Validate (Ciphermail does not enforce complexity for admin-set portal passwords) --->
   <cfif portal_email is "" OR portal_pass1 is "">
     <cfset session.m_extenc = 40>
+  <cfelseif NOT isListedExtRecipient(portal_email)>
+    <cfset session.m_extenc = 36>
   <cfelseif Len(portal_pass1) LT 12>
     <cfset session.m_extenc = 41>
-  <cfelseif portal_pass1 NEQ portal_pass2>
+  <cfelseif REFind("[\x00-\x1F\x7F]", portal_pass1) GT 0>
+    <cfset session.m_extenc = 37>
+  <cfelseif Compare(portal_pass1, portal_pass2) NEQ 0>
     <cfset session.m_extenc = 43>
   <cfelse>
     <cftry>
@@ -131,6 +152,10 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <cfif action is "delete_recipient">
   <cfif StructKeyExists(form, "delete_email") AND form.delete_email is not "">
     <cfset delete_email = trim(form.delete_email)>
+    <cfif NOT isListedExtRecipient(delete_email)>
+      <cfset session.m_extenc = 36>
+      <cflocation url="view_ext_rec_encryption.cfm" addtoken="no">
+    </cfif>
     <cftry>
       <cfinclude template="./inc/delete_ext_recipient.cfm">
       <cfset session.m_extenc = 3>
@@ -239,6 +264,14 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <cfif m is 31>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Error</h4><p>Password must be at least 12 characters.</p></div>
+</cfif>
+<cfif m is 36>
+  <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4><p>The e-mail address is not one of the external recipients listed on this page.</p></div>
+</cfif>
+<cfif m is 37>
+  <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4><p>The password cannot contain line breaks, tabs or other control characters.</p></div>
 </cfif>
 <cfif m is 33>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>

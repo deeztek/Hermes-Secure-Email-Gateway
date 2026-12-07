@@ -132,6 +132,12 @@ id = "hermes-private-key"
 description = "Private key in file"
 regex = '''-----BEGIN (RSA |EC |OPENSSH )?PRIVATE KEY-----'''
 keywords = ["BEGIN", "PRIVATE", "KEY"]
+# A real key's header stands alone on its line. Error messages that tell the
+# admin which header a PEM file must start with name it inside a sentence
+# that says "PEM"; those lines are not keys.
+[rules.allowlist]
+regexTarget = "line"
+regexes = ['''\bPEM\b''']
 
 [[rules]]
 id = "hermes-ip-internal"

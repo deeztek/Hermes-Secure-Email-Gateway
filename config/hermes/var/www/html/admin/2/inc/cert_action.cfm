@@ -17,12 +17,24 @@ Routes to generate CSR, delete certificate, request ACME, or import certificate.
   </cfloop>
   <cfparam name="form.commonname" default="">
 
-  <!--- Validate country code (2 chars) --->
-  <cfif Len(form.country) NEQ 2>
-    <cfset session.m = "The Country Code must be exactly 2 characters">
+  <!--- Validate country code (2 letters) --->
+  <cfif NOT REFind("^[A-Za-z]{2}$", form.country)>
+    <cfset session.m = "The Country Code must be exactly 2 letters">
     <cfset session.alerttype = "error">
     <cflocation url="view_system_certificates.cfm" addtoken="no">
   </cfif>
+
+  <!--- State, locality, organization and department are written as
+       "KEY = value" lines into an openssl config file: no line breaks, and
+       no # (starts a comment there). --->
+  <cfinclude template="./unsafe_text_chars.cfm">
+  <cfloop list="state,locality,organization,department" index="f">
+    <cfif Len(form[f]) GT 64 OR REFind(unsafeTextRegex, form[f]) GT 0 OR Find(Chr(35), form[f])>
+      <cfset session.m = "State, Locality, Organization and Department can be at most 64 characters and cannot contain angle brackets, double quotes, backticks, dollar signs, backslashes, the hash sign or line breaks">
+      <cfset session.alerttype = "error">
+      <cflocation url="view_system_certificates.cfm" addtoken="no">
+    </cfif>
+  </cfloop>
 
   <!--- Validate encryption --->
   <cfif NOT ListFindNoCase("2048,4096", form.encryption)>
@@ -133,7 +145,7 @@ Routes to generate CSR, delete certificate, request ACME, or import certificate.
       <cfcontinue>
     </cfif>
     <cfif REFind("[^a-z0-9\.\-\*]", oneSan) GT 0>
-      <cfset session.m = "Invalid Additional SAN entry '" & oneSan & "'. Only letters, numbers, dashes, periods, and asterisks allowed.">
+      <cfset session.m = "Invalid Additional SAN entry '" & EncodeForHTML(oneSan) & "'. Only letters, numbers, dashes, periods, and asterisks allowed.">
       <cfset session.alerttype = "error">
       <cflocation url="view_system_certificates.cfm" addtoken="no">
     </cfif>
@@ -143,7 +155,7 @@ Routes to generate CSR, delete certificate, request ACME, or import certificate.
     <cfelseif REFind("\.", oneSan) EQ 0>
       <!--- Bare prefix on server cert: no mailbox domain to attach to,
            reject and route the admin to the right field. --->
-      <cfset session.m = "Invalid Additional SAN entry '" & oneSan & "'. Server certs require fully-qualified domain names (e.g. admin.widgets.tld), not bare prefixes.">
+      <cfset session.m = "Invalid Additional SAN entry '" & EncodeForHTML(oneSan) & "'. Server certs require fully-qualified domain names (e.g. admin.widgets.tld), not bare prefixes.">
       <cfset session.alerttype = "error">
       <cflocation url="view_system_certificates.cfm" addtoken="no">
     </cfif>
@@ -304,6 +316,47 @@ Routes to generate CSR, delete certificate, request ACME, or import certificate.
 
   <cfif NOT StructKeyExists(form, "chain") OR trim(form.chain) is "">
     <cfset session.m = "The Root and Intermediate CA Certificates field cannot be blank">
+    <cfset session.alerttype = "error">
+    <cflocation url="view_system_certificates.cfm" addtoken="no">
+  </cfif>
+
+  <!--- PEM: each field must hold at least one PEM block and no control
+       characters other than line breaks and tabs. Text around the blocks is
+       allowed: openssl pkcs12 output starts with "Bag Attributes" lines and
+       openssl ecparam keys carry an EC PARAMETERS block. The key is also
+       parsed by openssl, because it is installed for nginx without any other
+       check. --->
+  <cfset pemCertRe = "-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=[:space:]]+-----END CERTIFICATE-----">
+  <cfset pemBadRe = "[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]">
+  <cfif Len(form.certificate) GT 65536 OR NOT REFind(pemCertRe, form.certificate) OR REFind(pemBadRe, form.certificate)>
+    <cfset session.m = "The Certificate field must contain a PEM certificate (-----BEGIN CERTIFICATE----- ... -----END CERTIFICATE-----)">
+    <cfset session.alerttype = "error">
+    <cflocation url="view_system_certificates.cfm" addtoken="no">
+  </cfif>
+  <cfif Len(form.chain) GT 65536 OR NOT REFind(pemCertRe, form.chain) OR REFind(pemBadRe, form.chain)>
+    <cfset session.m = "The Root and Intermediate CA Certificates field must contain PEM certificates only">
+    <cfset session.alerttype = "error">
+    <cflocation url="view_system_certificates.cfm" addtoken="no">
+  </cfif>
+  <cfset keyOk = false>
+  <cfif Len(form.key) LTE 65536 AND REFind("-----BEGIN (RSA |EC )?PRIVATE KEY-----", form.key) AND NOT REFind(pemBadRe, form.key)>
+    <cfset keyCheckFile = "/opt/hermes/tmp/" & LCase(BinaryEncode(BinaryDecode(GenerateSecretKey("AES", 128), "base64"), "hex")) & "_keycheck.pem">
+    <cftry>
+      <cfset FileWrite(keyCheckFile, "", "utf-8")>
+      <cfset FileSetAccessMode(keyCheckFile, "600")>
+      <cfset FileWrite(keyCheckFile, Trim(form.key) & Chr(10), "utf-8")> <!--- cmdline-ok: key written to a mode 600 temp file, only its name reaches openssl --->
+      <!--- stderr goes to /dev/null through the shell: Lucee 6.2 can throw on it --->
+      <cfset keyCheckCmd = 'openssl pkey -in "$1" -noout >/dev/null 2>&1 && echo HERMES_KEY_OK'>
+      <cfexecute name="/bin/sh"
+        arguments="#['-c', keyCheckCmd, 'keycheck', keyCheckFile]#"
+        variable="keyCheckOut" timeout="30" />
+      <cfset keyOk = Find("HERMES_KEY_OK", keyCheckOut) GT 0>
+    <cfcatch type="any"><cfset keyOk = false></cfcatch>
+    </cftry>
+    <cftry><cfif FileExists(keyCheckFile)><cfset FileDelete(keyCheckFile)></cfif><cfcatch type="any"></cfcatch></cftry>
+  </cfif>
+  <cfif NOT keyOk>
+    <cfset session.m = "The Unencrypted Key field must contain an unencrypted PEM private key that openssl can read">
     <cfset session.alerttype = "error">
     <cflocation url="view_system_certificates.cfm" addtoken="no">
   </cfif>

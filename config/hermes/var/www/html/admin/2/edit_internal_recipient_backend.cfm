@@ -730,6 +730,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
         <cfloop list="builtin_quota_gb,builtin_nextcloud,builtin_reports,builtin_train_bayes,builtin_download_msg" index="bfld">
             <cfif StructKeyExists(form, bfld)><cfset variables[bfld] = Trim(form[bfld])></cfif>
         </cfloop>
+        <!--- Select fields: anything but the offered values falls back to the
+             default rather than being stored as typed. --->
+        <cfset builtin_reports      = (builtin_reports EQ "NO") ? "NO" : "YES">
+        <cfset builtin_train_bayes  = (builtin_train_bayes EQ "1") ? 1 : 0>
+        <cfset builtin_download_msg = (builtin_download_msg EQ "1") ? 1 : 0>
+        <cfset builtin_nextcloud    = (builtin_nextcloud EQ "1") ? 1 : 0>
 
         <cfif NOT IsNumeric(builtin_quota_gb) OR builtin_quota_gb LTE 0>
             <cfset m = "error_builtin_quota">

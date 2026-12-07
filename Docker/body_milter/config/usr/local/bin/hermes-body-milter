@@ -226,6 +226,9 @@ local_domains = LocalDomains(LOCAL_DOMAINS_FILE)
 # login, so it is as trusted as a logged-in sender. Entries that are not an
 # IP address or CIDR (hostnames, maps) are ignored. A missing file trusts no
 # network: then only logged-in and submission senders are trusted.
+# "!entry" excludes, and the first matching entry decides, as in Postfix. The
+# console puts "!<Docker gateway>" first: connections Docker's userland proxy
+# forwards arrive from the gateway, which is inside the trusted subnet.
 # ---------------------------------------------------------------------------
 
 TRUSTED_NETWORKS_FILE = os.path.join(CONFIG_ROOT, 'trusted_networks')
@@ -255,8 +258,9 @@ class TrustedNetworks:
                             entry = line.strip().replace('[', '').replace(']', '')
                             if not entry or entry.startswith('#'):
                                 continue
+                            negate = entry.startswith('!')
                             try:
-                                nets.append(ipaddress.ip_network(entry, strict=False))
+                                nets.append((ipaddress.ip_network(entry.lstrip('!').strip(), strict=False), negate))
                             except ValueError:
                                 continue
                 except IOError as e:
@@ -279,7 +283,10 @@ class TrustedNetworks:
             return False
         if getattr(ip, 'ipv4_mapped', None):
             ip = ip.ipv4_mapped
-        return any(ip.version == n.version and ip in n for n in self._nets)
+        for net, negate in self._nets:
+            if ip.version == net.version and ip in net:
+                return not negate
+        return False
 
 
 trusted_networks = TrustedNetworks(TRUSTED_NETWORKS_FILE)

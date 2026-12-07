@@ -32,6 +32,20 @@ only the in-stack container.
         <cflocation url="view_linkguard.cfm" addtoken="false">
     </cfif>
 
+    <!--- characters refused in free-text notes --->
+    <cfinclude template="./inc/unsafe_text_chars.cfm">
+    <cfset lgNoteError = function(n) {
+        if (Len(n) GT 255) return "The note can be at most 255 characters.";
+        if (REFind(unsafeTextRegex, n) GT 0) return "The note cannot contain these characters: " & unsafeTextShown & " or line breaks.";
+        return "";
+    }>
+    <!--- URL typed into Check a URL / Decode a link --->
+    <cfset lgUrlError = function(u) {
+        if (Len(u) GT 2048) return "The URL can be at most 2048 characters.";
+        if (NOT REFind("^https?://[^[:space:]<>""`\\\x00-\x1F\x7F]+$", u)) return "Enter a full http:// or https:// URL without spaces.";
+        return "";
+    }>
+
     <!--- shared URL-rule validator (used by add_rule + edit_rule) --->
     <cfset lgRuleError = function(ruleType, rp) {
         if (NOT ListFindNoCase("allow,block", ruleType)) return "Choose allow or block.";
@@ -58,6 +72,17 @@ only the in-stack container.
     <cfswitch expression="#form.lg_action#">
 
         <cfcase value="save_settings">
+            <cfset lgBase = Trim(form.redirect_base_url)>
+            <cfset lgSetErr = "">
+            <cfif Len(lgBase) AND NOT REFind("^https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?$", lgBase)>
+                <cfset lgSetErr = "Redirect Base URL must be an https:// address made of a host name, an optional port and a path (letters, digits, . _ ~ / -).">
+            <cfelseif NOT ListFind("warn,allow,block", form.action_suspicious) OR NOT ListFind("block,block_override,warn", form.action_malicious)>
+                <cfset lgSetErr = "Choose the suspicious and malicious actions from the lists.">
+            </cfif>
+            <cfif Len(lgSetErr)>
+                <cfset session.m = 1><cfset session.alerttype = "danger"><cfset session.alertmsg = lgSetErr>
+                <cflocation url="view_linkguard.cfm" addtoken="false">
+            </cfif>
             <cfset up = {
                 "enabled": (StructKeyExists(form,'enabled') ? '1' : '0'),
                 "redirect_base_url": Trim(form.redirect_base_url),
@@ -258,6 +283,24 @@ only the in-stack container.
 
         <!--- Protected recipient domains: rewrite the set from the checklist. --->
         <cfcase value="save_domains">
+            <!--- Only hosted domains (relay or mailbox) can be protected: the
+                 list is written into the engine's tab-separated scope map. --->
+            <cfquery name="lgHostedQ" datasource="hermes">
+                SELECT LOWER(domain) AS domain FROM domains WHERE domain IS NOT NULL AND domain <> ''
+                UNION
+                SELECT LOWER(domain) AS domain FROM mailbox_domains WHERE domain IS NOT NULL AND domain <> ''
+            </cfquery>
+            <cfset lgHostedSet = {}>
+            <cfloop query="lgHostedQ"><cfset lgHostedSet[Trim(lgHostedQ.domain)] = true></cfloop>
+            <cfif NOT StructKeyExists(form,'protect_all') AND StructKeyExists(form,'domains')>
+                <cfloop list="#form.domains#" index="d">
+                    <cfset dd = LCase(Trim(d))>
+                    <cfif Len(dd) AND NOT StructKeyExists(lgHostedSet, dd)>
+                        <cfset session.m = 1><cfset session.alerttype = "danger"><cfset session.alertmsg = "Only domains hosted on this gateway can be protected.">
+                        <cflocation url="view_linkguard.cfm" addtoken="false">
+                    </cfif>
+                </cfloop>
+            </cfif>
             <cfquery datasource="hermes">DELETE FROM linkguard_domains</cfquery>
             <cfif StructKeyExists(form,'protect_all')>
                 <cfquery datasource="hermes">
@@ -283,6 +326,7 @@ only the in-stack container.
             <cfset rp = LCase(Trim(form.pattern))>
             <cfset ruleType = (StructKeyExists(form,'rule_type') ? form.rule_type : "")>
             <cfset errMsg = lgRuleError(ruleType, rp)>
+            <cfif NOT Len(errMsg)><cfset errMsg = lgNoteError(Trim(form.note))></cfif>
             <cfif Len(errMsg)>
                 <cfset session.m = 1><cfset session.alerttype = "danger"><cfset session.alertmsg = errMsg>
             <cfelse>
@@ -302,6 +346,7 @@ only the in-stack container.
             <cfset rp = LCase(Trim(form.pattern))>
             <cfset ruleType = (StructKeyExists(form,'rule_type') ? form.rule_type : "")>
             <cfset errMsg = lgRuleError(ruleType, rp)>
+            <cfif NOT Len(errMsg)><cfset errMsg = lgNoteError(Trim(form.note))></cfif>
             <cfif Len(errMsg)>
                 <cfset session.m = 1><cfset session.alerttype = "danger"><cfset session.alertmsg = errMsg>
             <cfelse>
@@ -343,6 +388,7 @@ only the in-stack container.
         <cfcase value="add_abused_host">
             <cfset ah = LCase(Trim(form.host))>
             <cfset errMsg = lgHostError(ah)>
+            <cfif NOT Len(errMsg)><cfset errMsg = lgNoteError(Trim(form.note))></cfif>
             <cfif Len(errMsg)>
                 <cfset session.m = 1><cfset session.alerttype = "danger"><cfset session.alertmsg = errMsg>
             <cfelse>
@@ -386,7 +432,10 @@ only the in-stack container.
             <cfset session.lgCheckUrl = Trim(form.check_url)>
             <cfset StructDelete(session, "lgCheck")>
             <cfset StructDelete(session, "lgCheckErr")>
-            <cfif Len(Trim(form.check_url))>
+            <cfif Len(Trim(form.check_url)) AND Len(lgUrlError(Trim(form.check_url)))>
+                <cfset session.lgCheckErr = lgUrlError(Trim(form.check_url))>
+                <cfset session.lgCheckUrl = Left(Trim(form.check_url), 2048)>
+            <cfelseif Len(Trim(form.check_url))>
                 <cftry>
                     <cfif FileExists("/opt/hermes/keys/linkguard_api_key")>
                         <cfset lgApiC = Trim(FileRead("/opt/hermes/keys/linkguard_api_key"))>
@@ -416,7 +465,10 @@ only the in-stack container.
             <cfset session.lgDecodeIn = Trim(form.decode_link)>
             <cfset StructDelete(session, "lgDecode")>
             <cfset StructDelete(session, "lgDecodeErr")>
-            <cfif Len(Trim(form.decode_link))>
+            <cfif Len(Trim(form.decode_link)) AND Len(lgUrlError(Trim(form.decode_link)))>
+                <cfset session.lgDecodeErr = lgUrlError(Trim(form.decode_link))>
+                <cfset session.lgDecodeIn = Left(Trim(form.decode_link), 2048)>
+            <cfelseif Len(Trim(form.decode_link))>
                 <cftry>
                     <cfif FileExists("/opt/hermes/keys/linkguard_api_key")>
                         <cfset lgApiD = Trim(FileRead("/opt/hermes/keys/linkguard_api_key"))>
@@ -706,7 +758,7 @@ $(function(){ $('#lgRules').DataTable({dom:'lfrtip', order:[[1,'asc']], columnDe
     </div>
     <div class="mb-3">
       <label class="form-label">Redirect base URL <small class="text-muted">-- this gateway's public /lg/ endpoint (defaults to the console host)</small></label>
-      <input type="text" class="form-control" name="redirect_base_url" placeholder="#defaultBaseUrl#" value="#gv('redirect_base_url', defaultBaseUrl)#">
+      <input type="text" class="form-control" name="redirect_base_url" placeholder="#defaultBaseUrl#" value="#EncodeForHTMLAttribute(gv('redirect_base_url', defaultBaseUrl))#">
     </div>
     <div class="row">
       <div class="col-md-6 mb-3">
@@ -885,7 +937,7 @@ $(function(){ $('#lgRules').DataTable({dom:'lfrtip', order:[[1,'asc']], columnDe
           <td><cfif rulesQ.rule_type EQ 'allow'><span class="badge bg-success">allow</span><cfelse><span class="badge bg-danger">block</span></cfif></td>
           <td>#HTMLEditFormat(rulesQ.pattern)#</td>
           <td>#HTMLEditFormat(rulesQ.note)#</td>
-          <td class="text-end"><button type="button" class="btn btn-sm btn-primary" onclick="lgOpenRule(#rulesQ.id#,'#rulesQ.rule_type#','#JSStringFormat(rulesQ.pattern)#','#JSStringFormat(rulesQ.note)#')"><i class="fas fa-edit"></i></button></td>
+          <td class="text-end"><button type="button" class="btn btn-sm btn-primary" onclick="lgOpenRule(#rulesQ.id#,'#EncodeForJavaScript(rulesQ.rule_type)#','#EncodeForJavaScript(rulesQ.pattern)#','#EncodeForJavaScript(rulesQ.note)#')"><i class="fas fa-edit"></i></button></td>
         </tr>
         </cfloop>
       </tbody>

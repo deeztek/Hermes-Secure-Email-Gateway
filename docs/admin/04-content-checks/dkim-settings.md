@@ -156,6 +156,9 @@ Two row-per-entry lists that together drive three OpenDKIM directives:
 | Whitelisted Domain | `ExemptDomains` | `/opt/hermes/dkim/ExemptDomains` | `dkim_bypass` (`entry`, `note`) |
 | Trusted Host | `InternalHosts` + `ExternalIgnoreList` | `/opt/hermes/dkim/TrustedHosts` | `dkim_trusted_hosts` (`host`, `note`) |
 
+Entries must be host names or domains. The note is up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks. A DKIM private
+key imported on a domain must be a single PEM RSA private key of up to 16 KB.
+
 **Whitelisted Domain** exempts the listed sender domain from inbound
 DKIM verification entirely — OpenDKIM logs the bypass and does not
 fetch the selector record. Use for known-broken signers whose mail

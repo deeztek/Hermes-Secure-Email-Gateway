@@ -796,7 +796,11 @@ $(document).ready(function() {
       <cfset m="recipient_id is blank">
       <cfinclude template="./inc/error.cfm">
       <cfabort>
-      <cfelseif #form.recipient_id# is not "">
+      <cfelseif REFind("^[0-9]+(,[0-9]+)*$", form.recipient_id) EQ 0>
+      <cfset m="recipient_id must be a comma-separated list of numbers">
+      <cfinclude template="./inc/error.cfm">
+      <cfabort>
+      <cfelse>
       <cfset theCustId = #form.recipient_id#>
       </cfif>
       </cfif>
@@ -804,7 +808,7 @@ $(document).ready(function() {
       
    
         <cfoutput>
-       TheCustID: #theCustId#<br>
+       TheCustID: #EncodeForHTML(theCustId)#<br>
       </cfoutput>
   
       

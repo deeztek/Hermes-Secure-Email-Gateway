@@ -28,6 +28,17 @@ All LDAP includes are reused as-is.
       <cfset session.m = 17>
       <cflocation url="view_system_users.cfm" addtoken="no">
     </cfif>
+    <!--- The domain must be a configured, enabled RemoteAuth mapping: it is
+         written into the user's LDIF. --->
+    <cfquery name="checkRemoteauthDomain" datasource="hermes">
+      SELECT id FROM remoteauth_mappings
+      WHERE domain_name = <cfqueryparam value="#form.remoteauth_domain#" cfsqltype="cf_sql_varchar">
+      AND enabled = 1
+    </cfquery>
+    <cfif checkRemoteauthDomain.recordcount LT 1>
+      <cfset session.m = 22>
+      <cflocation url="view_system_users.cfm" addtoken="no">
+    </cfif>
     <!--- Remote auth: force no password --->
     <cfset form.setpassword = "NO">
     <cfset form.password = "">
@@ -244,6 +255,17 @@ All LDAP includes are reused as-is.
   <cfif form.auth_type EQ "remote">
     <cfif form.remoteauth_domain EQ "">
       <cfset session.m = 17>
+      <cflocation url="view_system_users.cfm" addtoken="no">
+    </cfif>
+    <!--- The domain must be a configured, enabled RemoteAuth mapping: it is
+         written into the user's LDIF. --->
+    <cfquery name="checkRemoteauthDomain" datasource="hermes">
+      SELECT id FROM remoteauth_mappings
+      WHERE domain_name = <cfqueryparam value="#form.remoteauth_domain#" cfsqltype="cf_sql_varchar">
+      AND enabled = 1
+    </cfquery>
+    <cfif checkRemoteauthDomain.recordcount LT 1>
+      <cfset session.m = 22>
       <cflocation url="view_system_users.cfm" addtoken="no">
     </cfif>
   <cfelse>

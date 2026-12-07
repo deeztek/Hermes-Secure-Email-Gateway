@@ -108,6 +108,13 @@ re-validation).
 <cfset quotaMb = Round(form.default_quota_gb * 1024)>
 
 <cfparam name="form.catchall_mailbox"  default="">
+<!--- Catch-all: blank, or one e-mail address. --->
+<cfif Len(Trim(form.catchall_mailbox))
+      AND (NOT IsValid("email", Trim(form.catchall_mailbox))
+           OR REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$", Trim(form.catchall_mailbox)) EQ 0)>
+  <cfset session.m = 21>
+  <cflocation url="view_mailbox_domains.cfm" addtoken="no">
+</cfif>
 <cfparam name="form.nextcloud_enabled" default="0">
 <cfparam name="form.enforce_mfa"       default="0">
 <cfset ncEnabled  = (form.nextcloud_enabled IS "1") ? 1 : 0>
@@ -131,6 +138,18 @@ re-validation).
   <cfset orgPhone   = Left(Trim(form.org_phone),     64)>
   <cfset orgAddress = Trim(form.org_address)>
   <cfset orgWebsite = Left(Trim(form.org_website),  255)>
+  <!--- These go into the organizational signature in outgoing mail (HTML
+       and plain text). The address may span several lines; the website must
+       be an http(s) link. --->
+  <cfinclude template="unsafe_text_chars.cfm">
+  <cfif REFind(unsafeTextRegex, orgName) GT 0
+        OR REFind("^[0-9+().xX /-]{0,64}$", orgPhone) EQ 0
+        OR REFind("[<>""`$\\\x00-\x09\x0B-\x1F\x7F]", Replace(orgAddress, Chr(13), "", "ALL")) GT 0
+        OR Len(orgAddress) GT 1024
+        OR (Len(orgWebsite) AND REFind("^https?://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[^\s<>""'`]*)?$", orgWebsite) EQ 0)>
+    <cfset session.m = 22>
+    <cflocation url="view_mailbox_domains.cfm" addtoken="no">
+  </cfif>
 </cfif>
 
 <!--- Update mailbox metadata on domains row.

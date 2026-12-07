@@ -185,13 +185,33 @@ select policy_id, default_policy from spam_policies where default_policy='1'
     </cfloop>
 </cfif>
 
+<!--- First and last names go into the LDAP entry and the seeAlso DN. Typed
+     or pasted rows with characters from unsafe_text_chars.cfm are refused;
+     names returned by a directory import are stripped instead (the directory
+     is the source of truth, the row should still be added). --->
+<cfinclude template="unsafe_text_chars.cfm">
+<cfparam name="invalidname" default="0">
+<cfparam name="invalidnamerecipient" default="">
+<cfset _namesFromDirectory = isDefined("dirSourceDnByEmail") AND IsStruct(dirSourceDnByEmail)>
+
 <cfloop array="#recipientRows#" index="_row">
 
     <cfset recipient = _row.email>
-    <cfset remoteFirstName = _row.firstName>
-    <cfset remoteLastName  = _row.lastName>
+    <cfset remoteFirstName = Trim(_row.firstName)>
+    <cfset remoteLastName  = Trim(_row.lastName)>
+    <cfset _badName = (REFind(unsafeTextRegex, remoteFirstName) GT 0 OR REFind(unsafeTextRegex, remoteLastName) GT 0)>
+    <cfif _badName AND _namesFromDirectory>
+        <cfset remoteFirstName = REReplace(remoteFirstName, unsafeTextRegex, "", "ALL")>
+        <cfset remoteLastName  = REReplace(remoteLastName, unsafeTextRegex, "", "ALL")>
+        <cfset _badName = false>
+    </cfif>
 
-        <cfif #recipient# is not "">
+        <cfif _badName>
+        <cfset step=0>
+        <cfset errormessage=2>
+        <cfset invalidname=invalidname+1>
+        <cfset invalidnamerecipient="#invalidnamerecipient# #EncodeForHTML(recipient)#<br>">
+        <cfelseif #recipient# is not "">
         <cfset step=1>
         <cfelseif #recipient# is "">
         <cfset step=0>
@@ -209,7 +229,7 @@ select policy_id, default_policy from spam_policies where default_policy='1'
         <cfset step=0>
         <cfset errormessage=2>
         <cfset invalidemail=#invalidemail#+1>
-        <cfset invalidemailrecipient="#invalidemailrecipient# #recipient#<br>">
+        <cfset invalidemailrecipient="#invalidemailrecipient# #EncodeForHTML(recipient)#<br>">
 
          <!--- /CFIF IsValid("email", recipient) --->
         </cfif>
@@ -230,7 +250,7 @@ select policy_id, default_policy from spam_policies where default_policy='1'
         <cfset step=0>
         <cfset errormessage=2>
         <cfset invaliddomain=#invaliddomain#+1>
-        <cfset invaliddomainrecipient="#invaliddomainrecipient# #recipient#<br>">
+        <cfset invaliddomainrecipient="#invaliddomainrecipient# #EncodeForHTML(recipient)#<br>">
         
          <!--- /CFIF #checkdomain.recordcount# --->
         </cfif>
@@ -251,7 +271,7 @@ select policy_id, default_policy from spam_policies where default_policy='1'
         <cfset step=0>
         <cfset errormessage=2>
         <cfset alreadyexists=#alreadyexists#+1>
-        <cfset alreadyexistsrecipient="#alreadyexistsrecipient# #recipient#<br>">
+        <cfset alreadyexistsrecipient="#alreadyexistsrecipient# #EncodeForHTML(recipient)#<br>">
 
          <!--- /CFIF #checkentry.recordcount# --->
         </cfif>
@@ -320,7 +340,7 @@ select policy_id, default_policy from spam_policies where default_policy='1'
 
 
     <cfset success=#success#+1>
-    <cfset successrecipient="#successrecipient# #recipient#<br>">
+    <cfset successrecipient="#successrecipient# #EncodeForHTML(recipient)#<br>">
 
       <!--- /CFIF #step# is "4" --->
     </cfif>

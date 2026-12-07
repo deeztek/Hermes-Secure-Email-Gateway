@@ -18,8 +18,21 @@ Expects: form.edit_id (integer), form.edit_entry (entry value), form.edit_note (
   <cflocation url="view_spf_settings.cfm" addtoken="no">
 </cfif>
 
+<cfif NOT StructKeyExists(form, "edit_type") OR NOT ListFind("ip,helo,domain,ptr", form.edit_type)>
+  <cfset session.m = 20>
+  <cflocation url="view_spf_settings.cfm" addtoken="no">
+</cfif>
+
+<!--- Note: free text shown in the console --->
+<cfinclude template="./unsafe_text_chars.cfm">
+<cfparam name="form.edit_note" default="">
+<cfif REFind(unsafeTextRegex, form.edit_note) GT 0 OR Len(trim(form.edit_note)) GT 255>
+  <cfset session.m = 21>
+  <cflocation url="view_spf_settings.cfm" addtoken="no">
+</cfif>
+
 <!--- Validate entry format based on type --->
-<cfset entryVal = trim(form.edit_entry)>
+<cfset entryVal = LCase(trim(form.edit_entry))>
 <cfset entryType = form.edit_type>
 
 <cfif entryType is "ip">
@@ -29,8 +42,8 @@ Expects: form.edit_id (integer), form.edit_entry (entry value), form.edit_note (
   </cfif>
 <cfelse>
   <!--- helo/domain/ptr: validate as domain --->
-  <cfset tempemail = "bob@" & entryVal>
-  <cfif NOT IsValid("email", tempemail)>
+  <!--- Host names only: the entry is written into policyd-spf.conf --->
+  <cfif Len(entryVal) GT 253 OR REFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", entryVal) EQ 0>
     <cfset session.m = 17>
     <cflocation url="view_spf_settings.cfm" addtoken="no">
   </cfif>

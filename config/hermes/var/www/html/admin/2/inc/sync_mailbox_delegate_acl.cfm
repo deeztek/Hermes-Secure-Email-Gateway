@@ -44,12 +44,16 @@ Optional input:
         subscriptions under Shared/<owner> are removed, except folders the
         owner still shares with them from the portal.
 
-Non-fatal on failure: the DB rows are the source of truth, and the
-Delegates modal's Rebuild button re-runs this.
+Output:
+  - dlgSyncOk : true only when the dovecot-acl files were written and
+        checked. A caller that removed access must tell the admin when it
+        is false: the DB no longer lists the delegate, but the files on disk
+        may still give them access until Rebuild Access succeeds.
 --->
 
 <cfparam name="ownerUser" type="string">
 <cfparam name="delegateUnsubscribe" default="">
+<cfset dlgSyncOk = false>
 
 <cfset dlgOwner      = LCase(Trim(ownerUser))>
 <cfset dlgDomain     = ListLast(dlgOwner, "@")>
@@ -107,6 +111,12 @@ Delegates modal's Rebuild button re-runs this.
     </cfquery>
     <cfloop query="qDlgKeep">
         <cfset dlgKeepPath = Trim(qDlgKeep.folder_path)>
+        <!--- Each path becomes a line of a quoted heredoc in the script
+             below, so a line break would end it early. The portal cannot
+             store one; skip any row that has one anyway. --->
+        <cfif REFind("[\r\n]", dlgKeepPath) GT 0>
+            <cfcontinue>
+        </cfif>
         <cfif REFindNoCase("^INBOX/", dlgKeepPath) GT 0>
             <cfset dlgKeepPath = Mid(dlgKeepPath, 7, Len(dlgKeepPath))>
         </cfif>
@@ -148,6 +158,11 @@ Delegates modal's Rebuild button re-runs this.
          would cover INBOX alone and the folders would appear later without
          an ACL. Creating one that exists only fails, which is ignored.
 
+         After pass 1, check what was written: every folder carries the root
+         file, or (no full-access delegates) no file is left anywhere. Exit 3
+         otherwise; set -e then stops the script before HERMES_DLG_ACL_OK, so
+         the caller does not report a revocation that did not happen.
+
          Pass 3, on this side: drop a removed delegate's subscriptions under
          Shared/<owner>, apart from folders still shared with them from the
          portal. Both masks are given so Shared/<owner>x is never matched. --->
@@ -159,7 +174,7 @@ docker exec -i hermes_dovecot sh -c "
   fi
   [ -d '#dlgMaildir#' ] || exit 0
   doveadm mailbox list -u '#dlgOwner#' 2>/dev/null | while IFS= read -r m ; do doveadm mailbox create -u '#dlgOwner#' \"\$m\" 2>/dev/null ; done
-  cat > '#dlgAclFile#'
+  cat > '#dlgAclFile#' || exit 3
   if [ -s '#dlgAclFile#' ]; then
     chown vmail:vmail '#dlgAclFile#'
     chmod 0660 '#dlgAclFile#'
@@ -176,6 +191,18 @@ docker exec -i hermes_dovecot sh -c "
       rm -f \"\$d/dovecot-acl\"
     done
   fi
+  if [ -s '#dlgAclFile#' ]; then
+    for d in '#dlgMaildir#'/.[A-Za-z]*/ ; do
+      [ -d \"\$d\" ] || continue
+      cmp -s '#dlgAclFile#' \"\$d/dovecot-acl\" || exit 3
+    done
+  else
+    [ ! -e '#dlgAclFile#' ] || exit 3
+    for d in '#dlgMaildir#'/.[A-Za-z]*/ ; do
+      [ -d \"\$d\" ] || continue
+      [ ! -e \"\$d/dovecot-acl\" ] || exit 3
+    done
+  fi
   rm -f '#dlgMaildir#/dovecot-acl-list'
   doveadm acl recalc -u '#dlgOwner#' 2>/dev/null || true
 
@@ -189,6 +216,7 @@ docker exec -i hermes_dovecot sh -c "
   done
 " <<'HERMES_DELEGATE_ACL_EOF'
 #dlgAclContent#HERMES_DELEGATE_ACL_EOF
+echo HERMES_DLG_ACL_OK
 <cfif dlgUnsub NEQ "">
 keep=$(cat <<'HERMES_DELEGATE_KEEP_EOF'
 #dlgKeepContent#HERMES_DELEGATE_KEEP_EOF
@@ -211,8 +239,13 @@ exit 0
 
     <cftry><cffile action="delete" file="#dlgScriptPath#"><cfcatch type="any"></cfcatch></cftry>
 
+    <!--- set -e stops the script before the marker if the container step
+         exits non-zero (write or check failed, container down). --->
+    <cfset dlgSyncOk = (Find("HERMES_DLG_ACL_OK", dlgSyncResult) GT 0)>
+
 <cfcatch type="any">
-    <!--- Non-fatal: DB state remains correct; Rebuild retries. --->
+    <!--- The DB rows stay correct; dlgSyncOk stays false so the caller can
+         warn, and Rebuild Access retries. --->
 </cfcatch>
 </cftry>
 

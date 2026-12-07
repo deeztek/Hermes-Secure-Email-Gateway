@@ -34,6 +34,13 @@ Expects: form.domain, form.domain_note
 
 <!--- Insert domain --->
 <cfparam name="form.domain_note" default="">
+<!--- Free text shown in the console --->
+<cfinclude template="./unsafe_text_chars.cfm">
+<cfif REFind(unsafeTextRegex, form.domain_note) GT 0 OR Len(Trim(form.domain_note)) GT 255>
+    <cfset session.m = 40>
+    <cflocation url="view_smtp_tls_settings.cfm" addtoken="no">
+</cfif>
+
 <cfquery datasource="hermes">
   INSERT INTO tls_policies (domain, method, description, applied, action)
   VALUES (

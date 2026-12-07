@@ -47,6 +47,14 @@ Requires the following variables to be set before including:
        {email}     = full email address (e.g. jsmith@example.com)
        {firstname} = First Name field
        {lastname}  = Last Name field --->
+<!--- Names come from forms and from the database (including rows saved
+     before unsafe_text_chars.cfm existed); strip what this file cannot hold.
+     Done before the seeAlso DN is built, because the names go into it. --->
+<cfinclude template="unsafe_text_chars.cfm">
+<cfif IsDefined("ldapFirstName")><cfset ldapFirstName = REReplace(ldapFirstName, unsafeTextRegex, "", "ALL")></cfif>
+<cfif IsDefined("ldapLastName")><cfset ldapLastName = REReplace(ldapLastName, unsafeTextRegex, "", "ALL")></cfif>
+<cfif IsDefined("ldapDisplayName")><cfset ldapDisplayName = REReplace(ldapDisplayName, unsafeTextRegex, "", "ALL")></cfif>
+
 <cfset ldapSeeAlso = getRemoteMapping.remote_dn_pattern>
 <!--- ListFirst on `@` handles both shapes:
        mailbox/relay users: ldapUsername = "jsmith@company.com" -> "jsmith"
@@ -56,10 +64,15 @@ Requires the following variables to be set before including:
 <cfset ldapSeeAlso = ReplaceNoCase(ldapSeeAlso, "{lastname}", ldapLastName, "ALL")>
 <cfset ldapSeeAlso = ReplaceNoCase(ldapSeeAlso, "{email}", ldapEmail, "ALL")>
 
+<!--- One LDIF line each: no line breaks or other control characters. --->
+<cfset ldapSeeAlso = REReplace(ldapSeeAlso, "[\x00-\x1F\x7F]", "", "ALL")>
+<cfset ldapRemoteauthDomain = REReplace(ldapRemoteauthDomain, "[\x00-\x1F\x7F]", "", "ALL")>
+
 <cftry>
 
 <!--- READ THE LDAP MODIFYUSER REMOTEAUTH TEMPLATE --->
 <cffile action="read" file="/opt/hermes/templates/ldap_modifyuser_remoteauth.ldif" variable="ldapModifyTemplate">
+
 
 <!--- REPLACE PLACEHOLDERS WITH ACTUAL VALUES --->
 <cfset ldapModifyLdif = ldapModifyTemplate>
@@ -67,8 +80,8 @@ Requires the following variables to be set before including:
 <cfset ldapModifyLdif = REReplace(ldapModifyLdif, "THE_FIRSTNAME", ldapFirstName, "ALL")>
 <cfset ldapModifyLdif = REReplace(ldapModifyLdif, "THE_LASTNAME", ldapLastName, "ALL")>
 <cfset ldapModifyLdif = REReplace(ldapModifyLdif, "THE_EMAIL", ldapEmail, "ALL")>
-<cfset ldapModifyLdif = REReplace(ldapModifyLdif, "THE_SEEALSO", ldapSeeAlso, "ALL")>
-<cfset ldapModifyLdif = REReplace(ldapModifyLdif, "THE_DOMAIN", ldapRemoteauthDomain, "ALL")>
+<cfset ldapModifyLdif = Replace(ldapModifyLdif, "THE_SEEALSO", ldapSeeAlso, "ALL")>
+<cfset ldapModifyLdif = Replace(ldapModifyLdif, "THE_DOMAIN", ldapRemoteauthDomain, "ALL")>
 
 <!--- WRITE THE POPULATED LDIF TO THE CUSTOM DIRECTORY (MOUNTED IN LDAP CONTAINER) --->
 <cffile action="write"

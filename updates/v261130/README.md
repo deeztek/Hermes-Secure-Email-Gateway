@@ -7,7 +7,19 @@ as that mailbox, and Mail Import can now bring calendars and contacts along
 with the mail. Link Guard now decides whether to restore original links by
 recipient rather than by sender, the built-in mailbox rule that moves spam to
 the Spam folder works, and a new user's first webmail sign-in no longer times
-out.
+out. It also includes security hardening found in the release review.
+
+## Security fixes
+
+Found in the review of this release. None is known to have been exploited.
+
+- **Medium and lower:** hardening of the mail relay trust settings, the user
+  console, the admin console and the data Hermes keeps on disk. Form fields
+  across the admin console and the user console now check what is entered
+  before it is saved; a value with characters the field cannot use is refused
+  with a message saying what is allowed.
+
+Upgrading is recommended.
 
 ## New features
 
@@ -119,6 +131,26 @@ out.
   take a minute or two. (#422)
 - **ACME: "not yet due for renewal" was recorded as an error** for a mailbox
   domain's extra names, and the request repeated every 30 minutes. (#419)
+- **Saving a signature in the user console reported "the on-disk file
+  regeneration failed".** The signature was saved, but the step that puts
+  it into outgoing mail could not be found, so a new or changed signature
+  could stay unused until something else rebuilt the signature list, such
+  as an administrator saving a signature or adding a mailbox. Fixed.
+- **Add Mailbox did not say that S/MIME and PGP keys were being
+  generated.** The success message now says they are queued for background
+  generation, as Edit Mailbox already did.
+- **A console host name containing a digit was refused**, for example
+  `mail2.domain.tld`: any name with a digit and a dot was checked as an IP
+  address. Host names and IP addresses are now told apart correctly.
+- **Importing an S/MIME certificate for an external recipient did nothing.**
+  The selected .pfx or .p12 file was never uploaded. It now is (up to 1 MB).
+- **Importing a PGP key for an external recipient failed** because the
+  uploaded file was looked for under a wrong path. Fixed.
+- **Creating or importing an internal CA whose name differed from an
+  existing CA's only in spaces** (for example "My CA" and "MyCA") wrote into
+  the existing CA's folder, overwriting it; a failed import then deleted it.
+  Such a name is now refused with a message, and the existing CA is left
+  alone.
 
 ## Upgrading
 
@@ -128,7 +160,13 @@ Back up first, then run the standard upgrade:
 sudo ./scripts/system_update_docker.sh v261130
 ```
 
-- After the upgrade, mail that the spam filter tags as spam
+What changes after the upgrade:
+
+- A script or monitoring check on the Docker host that sends mail through
+  Hermes' published port 25 or 587 without logging in is now refused as
+  relaying. Have it log in, or send from inside a Hermes container. Mail
+  from Hermes' own containers and from your Relay Networks is not affected.
+- Mail that the spam filter tags as spam
   (`X-Spam-Flag: YES`) is delivered to each mailbox's **Spam** folder
   instead of the Inbox. To keep it in the Inbox, disable the rule in Admin,
   System, Mailbox Rules.

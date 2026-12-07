@@ -166,8 +166,9 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       <cfset isValidHost = true>
     <!--- Check if it's a valid FQDN using email trick --->
     <cfelse>
-      <cfset temp_email = "bob@#trim(form.relayhost)#">
-      <cfif IsValid("email", temp_email)>
+      <!--- Host name: letters, digits, dots and hyphens only. It is written
+           into main.cf and sasl_passwd. --->
+      <cfif Len(trim(form.relayhost)) LTE 253 AND REFind("^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+$", trim(form.relayhost)) GT 0>
         <cfset isValidHost = true>
       </cfif>
     </cfif>
@@ -193,10 +194,32 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       <cflocation url="view_relay_host.cfm" addtoken="no">
     </cfif>
 
+    <cfset form.relayhost = trim(form.relayhost)>
+
+    <!--- TLS mode: one of the three options in the form --->
+    <cfparam name="form.relayhost_tls_mode" default="">
+    <cfif form.relayhost_tls_mode NEQ "" AND NOT ListFind("may,encrypt", form.relayhost_tls_mode)>
+      <cfset session.m = 7>
+      <cflocation url="view_relay_host.cfm" addtoken="no">
+    </cfif>
+
     <!--- If authentication required, validate username and password --->
     <cfif StructKeyExists(form, "relay_authenticate") AND form.relay_authenticate is "1">
       <cfif trim(form.relayhost_username) is "">
         <cfset session.m = 5>
+        <cflocation url="view_relay_host.cfm" addtoken="no">
+      </cfif>
+
+      <!--- sasl_passwd line is "[host]:port user:password": no spaces,
+           colons or control characters in the username, no line breaks or
+           control characters in the password. --->
+      <cfinclude template="./inc/unsafe_text_chars.cfm">
+      <cfif REFind("[\s:]", form.relayhost_username) GT 0 OR REFind(unsafeTextRegex, form.relayhost_username) GT 0>
+        <cfset session.m = 8>
+        <cflocation url="view_relay_host.cfm" addtoken="no">
+      </cfif>
+      <cfif REFind("[\x00-\x1F\x7F]", form.relayhost_password) GT 0>
+        <cfset session.m = 9>
         <cflocation url="view_relay_host.cfm" addtoken="no">
       </cfif>
 
@@ -289,6 +312,34 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <cfset session.m = 0>
 </cfif>
 
+<cfif m is "7">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"></button>
+    <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+    <cfoutput>The Outbound TLS Mode must be one of the listed options (Error Code: #m#)</cfoutput>
+  </div>
+  <cfset session.m = 0>
+</cfif>
+
+<cfif m is "8">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"></button>
+    <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+    <cfinclude template="./inc/unsafe_text_chars.cfm">
+    <cfoutput>The Relay Host Username cannot contain spaces, colons, line breaks or any of these characters: #EncodeForHTML(unsafeTextShown)# (Error Code: #m#)</cfoutput>
+  </div>
+  <cfset session.m = 0>
+</cfif>
+
+<cfif m is "9">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"></button>
+    <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+    <cfoutput>The Relay Host Password cannot contain line breaks or other control characters (Error Code: #m#)</cfoutput>
+  </div>
+  <cfset session.m = 0>
+</cfif>
+
 <cfif m is "10">
   <div class="alert alert-success alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"></button>
@@ -362,7 +413,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <div class="col-md-6">
             <label for="relayhost" class="form-label"><strong>Relay Host Address</strong></label>
             <cfoutput>
-            <input type="text" class="form-control" id="relayhost" name="relayhost" value="#show_relayhost#" maxlength="255" placeholder="e.g., smtp.example.com or 192.168.1.100" <cfif show_relay_enabled is "0">disabled</cfif>>
+            <input type="text" class="form-control" id="relayhost" name="relayhost" value="#EncodeForHTMLAttribute(show_relayhost)#" maxlength="255" placeholder="e.g., smtp.domain.tld or 192.0.2.10" <cfif show_relay_enabled is "0">disabled</cfif>>
             </cfoutput>
             <small class="text-muted">Enter the hostname (FQDN) or IP address of your relay host</small>
           </div>
@@ -373,7 +424,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <div class="col-md-3">
             <label for="relayhost_port" class="form-label"><strong>Relay Host Port</strong></label>
             <cfoutput>
-            <input type="number" class="form-control" id="relayhost_port" name="relayhost_port" value="#show_relayhost_port#" min="1" max="65535" <cfif show_relay_enabled is "0">disabled</cfif>>
+            <input type="number" class="form-control" id="relayhost_port" name="relayhost_port" value="#EncodeForHTMLAttribute(show_relayhost_port)#" min="1" max="65535" <cfif show_relay_enabled is "0">disabled</cfif>>
             </cfoutput>
             <small class="text-muted">Default is 25. Common ports: 25, 465, 587</small>
           </div>
@@ -402,7 +453,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
             <div class="col-md-6">
               <label for="relayhost_username" class="form-label"><strong>Relay Host Username</strong></label>
               <cfoutput>
-              <input type="text" class="form-control" id="relayhost_username" name="relayhost_username" value="#show_relayhost_username#" maxlength="255" placeholder="Enter username" <cfif show_relay_enabled is "0" OR show_relay_authenticate is "0">disabled</cfif>>
+              <input type="text" class="form-control" id="relayhost_username" name="relayhost_username" value="#EncodeForHTMLAttribute(show_relayhost_username)#" maxlength="255" placeholder="Enter username" <cfif show_relay_enabled is "0" OR show_relay_authenticate is "0">disabled</cfif>>
               </cfoutput>
             </div>
           </div>
@@ -420,7 +471,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                 </button>
               </div>
               <cfif masked_relayhost_password is not "">
-                <cfoutput><small class="text-muted">Current: #masked_relayhost_password#</small></cfoutput>
+                <cfoutput><small class="text-muted">Current: #EncodeForHTML(masked_relayhost_password)#</small></cfoutput>
               </cfif>
             </div>
           </div>

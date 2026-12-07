@@ -23,8 +23,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfquery name="updatedomain" datasource="hermes">
     update dkim_bypass
     set
-    entry = '#form.entry#',
-    note = '#form.note#'
+    entry = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.entry#">,
+    note = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.note#">
     where id = <cfqueryparam value = #form.id# CFSQLType = "CF_SQL_INTEGER"> 
     </cfquery>
 

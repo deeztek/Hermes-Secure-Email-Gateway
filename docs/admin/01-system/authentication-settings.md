@@ -179,8 +179,8 @@ Disabled by default. When enabled, fields are required:
 | Field | Source |
 |---|---|
 | **Duo Hostname** | Duo Admin Panel → Applications → Auth API → "API hostname" (`api-XXXXXXXX.duosecurity.com`) |
-| **Duo Integration Key** | Same panel, "Integration key" |
-| **Duo Secret Key** | Same panel, "Secret key" |
+| **Duo Integration Key** | Same panel, "Integration key". Letters and digits only |
+| **Duo Secret Key** | Same panel, "Secret key". Letters and digits only |
 | **Duo Self Enrollment** | If enabled, users who don't yet have a Duo account can self-enrol from the Authelia MFA page |
 
 Integration and Secret keys are stored as Docker secret files at

@@ -97,6 +97,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
 <!--- GET RELAY NETWORKS DATA --->
 <cfinclude template="./inc/cidr_validate.cfm">
+<cfinclude template="./inc/unsafe_text_chars.cfm">
 <cfinclude template="./inc/get_relay_networks.cfm">
 <cfset aliasCoverConsumer = "Relay Networks">
 <cfinclude template="./inc/alias_covered_cidrs.cfm">
@@ -140,8 +141,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       <cfset entryNote = line>
     </cfif>
 
-    <!--- Note validation removed - cfqueryparam handles SQL injection --->
-    <!--- HTML encoding on output handles XSS --->
+    <!--- The note is free text shown in the console --->
+    <cfif REFind(unsafeTextRegex, entryNote) GT 0 OR Len(entryNote) GT 255>
+      <cfset entries_skipped = entries_skipped + 1>
+      <cfset entry_errors = entry_errors & "Note not allowed (more than 255 characters or one of " & encodeForHTML(unsafeTextShown) & "): " & encodeForHTML(entryAddress) & "<br>">
+      <cfcontinue>
+    </cfif>
 
     <!--- Determine if it's a network (has /) or single IP --->
     <cfset isNetwork = Find("/", entryAddress) GT 0>
@@ -332,6 +337,11 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
   <cfset editAddress = trim(form.edit_parameter)>
   <cfset editNote = StructKeyExists(form, "edit_note") ? trim(form.edit_note) : editAddress>
+  <cfif REFind(unsafeTextRegex, editNote) GT 0 OR Len(editNote) GT 255>
+    <cfset session.edit_error = "The Note cannot be longer than 255 characters or contain line breaks or any of these characters: " & encodeForHTML(unsafeTextShown)>
+    <cfset session.m = 22>
+    <cflocation url="view_relay_networks.cfm" addtoken="no">
+  </cfif>
 
   <!--- Determine if it's a network (has /) or single IP --->
   <cfset isNetwork = Find("/", editAddress) GT 0>
@@ -1008,11 +1018,11 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                        Aliases page; here you either reference the alias or you do
                        not, so Delete is the only action that makes sense. --->
                   <cfif network_entry is not "2">
-                    <button type="button" class="btn btn-sm btn-primary" onclick="openEditModal('#id#', '#JSStringFormat(parameter)#', '#JSStringFormat(note)#');" title="Edit">
+                    <button type="button" class="btn btn-sm btn-primary" onclick="openEditModal('#id#', '#encodeForJavaScript(parameter)#', '#encodeForJavaScript(note)#');" title="Edit">
                       <i class="fas fa-edit"></i>
                     </button>
                   </cfif>
-                  <button type="button" class="btn btn-sm btn-danger" onclick="deleteSingle('#id#', '#JSStringFormat(parameter)#');" title="Delete">
+                  <button type="button" class="btn btn-sm btn-danger" onclick="deleteSingle('#id#', '#encodeForJavaScript(parameter)#');" title="Delete">
                     <i class="fas fa-trash"></i>
                   </button>
                 </td>

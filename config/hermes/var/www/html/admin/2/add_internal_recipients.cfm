@@ -89,6 +89,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <cfparam name = "alreadyexistsrecipient" default = "">
 <cfparam name = "invaliddomain" default = "0">
 <cfparam name = "invaliddomainrecipient" default = "">
+<cfparam name = "invalidname" default = "0">
+<cfparam name = "invalidnamerecipient" default = "">
 <cfparam name = "success" default = "0">
 <cfparam name = "successrecipient" default = "">
 <cfparam name = "djigzonotadded" default = "0">
@@ -528,6 +530,16 @@ select id from policy where id = <cfqueryparam value = #form.policy# CFSQLType =
       <!--- <h4><i class="icon fa fa-ban"></i> Oops!</h4> --->
       <cfoutput>The following #invalidemail# entries had invalid e-mail address(es):</cfoutput><br>
       <cfoutput>#invalidemailrecipient#</cfoutput>
+    </div>
+
+</cfif>
+
+<cfif #invalidname# is not "0">
+
+    <div class="alert alert-danger alert-dismissible">
+      <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+      <cfoutput>The following #invalidname# entries were not added because the First Name or Last Name contains a character that is not allowed (#EncodeForHTML(unsafeTextShown)# or a control character):</cfoutput><br>
+      <cfoutput>#invalidnamerecipient#</cfoutput>
     </div>
 
 </cfif>

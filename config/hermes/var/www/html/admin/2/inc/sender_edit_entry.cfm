@@ -22,6 +22,20 @@ Expects: form.edit_recipient (readonly), form.edit_original_sender (hidden, orig
     <cflocation url="view_sender_recipient_block_allow.cfm" addtoken="no">
   </cfif>
 
+  <!--- Validate the new sender the same way sender_add_entry.cfm does:
+       an e-mail address, a domain or a .domain --->
+  <cfif Find("@", editSender) GT 0>
+    <cfset editSenderOk = IsValid("email", editSender)>
+  <cfelseif Left(editSender, 1) is ".">
+    <cfset editSenderOk = IsValid("email", "bob@temp" & editSender)>
+  <cfelse>
+    <cfset editSenderOk = IsValid("email", "bob@" & editSender)>
+  </cfif>
+  <cfif NOT editSenderOk OR REFind("[\s\x00-\x1F\x7F]", editSender) GT 0>
+    <cfset session.m = 33>
+    <cflocation url="view_sender_recipient_block_allow.cfm" addtoken="no">
+  </cfif>
+
   <!--- Format new sender for storage (plain domain gets @ prefix) --->
   <cfif Find("@", editSender) GT 0>
     <cfset editSenderStored = editSender>

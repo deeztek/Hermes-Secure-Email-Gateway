@@ -118,7 +118,7 @@ input before wrapping, so a builder entry of `invoice.pdf` becomes
 
 | Field | Stored as | Notes |
 | --- | --- | --- |
-| File Expressions | `files.file` (the regex) + `files.description` | One per line; format is `regex_pattern description` where the first space separates pattern from label. A pattern with no space becomes its own description (useful for self-documenting patterns like `\.docm$`) |
+| File Expressions | `files.file` (the regex) + `files.description` | One per line; format is `regex_pattern description` where the first space separates pattern from label. A pattern with no space becomes its own description (useful for self-documenting patterns like `\.docm$`). A pattern is refused if it is longer than 200 characters, contains a single quote, ends in a backslash, or contains a Perl code block (`(?{` or `(??{`). The description is up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks |
 
 The handler line-splits the textarea on LF or CRLF, strips
 whitespace, and inserts each non-blank entry. Per entry it

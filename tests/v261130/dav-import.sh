@@ -38,6 +38,20 @@ while read -r cand; do
 done < <(db "SELECT username FROM mailboxes WHERE nextcloud_enabled = 1 AND active = 1 AND mailbox_type = 'user' ORDER BY id")
 [[ -n "$user" ]] || { fail "no Nextcloud-enabled mailbox has a Nextcloud account to test with"; done_check; }
 
+# The importer must not connect to Hermes' own containers, whatever URL it is
+# given or sent to: a source server could otherwise point it at internal
+# pages. Test Connection against hermes_commandbox has to be refused before
+# any request is made.
+tok="$(head -c16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
+probe="$(printf 'CALDAV=http://hermes_commandbox:8888/\nCARDDAV=\nVERIFY=no\nTARGET=%s\nUSER=probe@domain.tld\nPASS=not-used\n' "$user" \
+    | docker exec -i -u www-data hermes_nextcloud /bin/bash /opt/hermes/scripts/dav_import_run.sh test "$tok" 2>&1)"
+if grep -q 'does not connect to' <<< "$probe"; then
+    pass "importer refuses a URL on Hermes' own network (hermes_commandbox)"
+else
+    fail "importer did not refuse http://hermes_commandbox:8888/:"
+    sed 's/^/        /' <<< "$probe"
+fi
+
 out="$(docker exec -u www-data hermes_nextcloud php /opt/hermes/scripts/dav_import.php selftest "$user" 2>&1)"
 if grep -q SELFTEST_OK <<< "$out"; then
     pass "calendar and contact import self-test passed for $user"

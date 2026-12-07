@@ -37,6 +37,21 @@ Expects: form.edit_id, form.edit_sender, form.edit_action, form.edit_note
     <cflocation url="view_network_block_allow.cfm" addtoken="no">
   </cfif>
 
+  <!--- Action goes into postscreen_access as-is: permit or reject only.
+       The note is free text shown in the console. --->
+  <cfinclude template="unsafe_text_chars.cfm">
+  <cfparam name="form.edit_action" default="">
+  <cfparam name="form.edit_note" default="">
+  <cfif NOT ListFind("permit,reject", form.edit_action)>
+    <cfset session.entry_errors = "The action must be Allow or Block.">
+    <cfset session.m = 36>
+    <cflocation url="view_network_block_allow.cfm" addtoken="no">
+  </cfif>
+  <cfif REFind(unsafeTextRegex, form.edit_note) GT 0 OR Len(trim(form.edit_note)) GT 255>
+    <cfset session.entry_errors = "The Note cannot be longer than 255 characters or contain line breaks or any of these characters: " & EncodeForHTML(unsafeTextShown)>
+    <cfset session.m = 36>
+    <cflocation url="view_network_block_allow.cfm" addtoken="no">
+  </cfif>
   <cfquery datasource="hermes">
     UPDATE postscreen_access
     SET sender = <cfqueryparam value="#editCheck.cidr#" cfsqltype="cf_sql_varchar">,

@@ -88,6 +88,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cflocation url="view_pgp_key_servers.cfm" addtoken="no">
   </cfif>
 
+  <cfinclude template="./inc/unsafe_text_chars.cfm">
+  <cfif Len(ks_note) GT 255 OR REFind(unsafeTextRegex, ks_note) GT 0>
+    <cfset session.m_pgp = 6>
+    <cflocation url="view_pgp_key_servers.cfm" addtoken="no">
+  </cfif>
+
   <!--- Check duplicate --->
   <cfquery name="checkexists" datasource="hermes">
     SELECT COUNT(*) as cnt FROM pgp_keyservers WHERE keyserver = <cfqueryparam value="#ks#" cfsqltype="cf_sql_varchar">
@@ -152,6 +158,10 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <cfif m is 2>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Validation Error</h4><p>The Key Server address is invalid. Enter a hostname only (e.g. keys.openpgp.org). Do not include http:// or port numbers.</p></div>
+</cfif>
+<cfif m is 6>
+  <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Validation Error</h4><p>The Note can be at most 255 characters and cannot contain these characters: &lt; &gt; &quot; ` $ \ or line breaks.</p></div>
 </cfif>
 <cfif m is 3>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>

@@ -39,6 +39,13 @@ Requires the following variables to be set before including:
 <!--- READ THE LDAP MODIFYUSER TEMPLATE --->
 <cffile action="read" file="/opt/hermes/templates/ldap_modifyuser.ldif" variable="ldapModifyTemplate">
 
+<!--- Names come from forms and from the database (including rows saved
+     before unsafe_text_chars.cfm existed); strip what this file cannot hold. --->
+<cfinclude template="unsafe_text_chars.cfm">
+<cfif IsDefined("ldapFirstName")><cfset ldapFirstName = REReplace(ldapFirstName, unsafeTextRegex, "", "ALL")></cfif>
+<cfif IsDefined("ldapLastName")><cfset ldapLastName = REReplace(ldapLastName, unsafeTextRegex, "", "ALL")></cfif>
+<cfif IsDefined("ldapDisplayName")><cfset ldapDisplayName = REReplace(ldapDisplayName, unsafeTextRegex, "", "ALL")></cfif>
+
 <!--- REPLACE PLACEHOLDERS WITH ACTUAL VALUES --->
 <cfset ldapModifyLdif = ldapModifyTemplate>
 <cfset ldapModifyLdif = REReplace(ldapModifyLdif, "THE_USERNAME", ldapUsername, "ALL")>

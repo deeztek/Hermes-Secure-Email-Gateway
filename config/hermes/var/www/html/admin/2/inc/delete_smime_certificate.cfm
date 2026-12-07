@@ -22,42 +22,42 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
 
 <cfquery name="getthumbprint" datasource="djigzo">
-    select cm_id, cm_thumbprint, cm_key_alias from cm_certificates where cm_id='#getcerts.djigzo_certificate_id#'
+    select cm_id, cm_thumbprint, cm_key_alias from cm_certificates where cm_id=<cfqueryparam value="#getcerts.djigzo_certificate_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <cfquery name="delete1" datasource="djigzo">
-    delete from cm_certificates_email where cm_certificates_id='#getcerts.djigzo_certificate_id#'
+    delete from cm_certificates_email where cm_certificates_id=<cfqueryparam value="#getcerts.djigzo_certificate_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <cfquery name="delete2" datasource="djigzo">
-    delete from cm_certificates where cm_id='#getcerts.djigzo_certificate_id#'
+    delete from cm_certificates where cm_id=<cfqueryparam value="#getcerts.djigzo_certificate_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <cfquery name="getctl" datasource="djigzo">
-    select * from cm_ctl where cm_thumbprint='#getthumbprint.cm_thumbprint#'
+    select * from cm_ctl where cm_thumbprint=<cfqueryparam value="#getthumbprint.cm_thumbprint#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <cfif #getctl.recordcount# GTE 1>
   
     <cfquery name="delete4" datasource="djigzo">
-    delete from cm_ctl_cm_name_values where cm_ctl='#getctl.cm_id#'
+    delete from cm_ctl_cm_name_values where cm_ctl=<cfqueryparam value="#getctl.cm_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <cfquery name="delete3" datasource="djigzo">
-    delete from cm_ctl where cm_thumbprint='#getthumbprint.cm_thumbprint#'
+    delete from cm_ctl where cm_thumbprint=<cfqueryparam value="#getthumbprint.cm_thumbprint#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <!-- /CFIF for getctl.recordcount -->
     </cfif>
     
     <cfquery name="getkeystore" datasource="djigzo">
-    select * from cm_keystore where cm_alias='#getthumbprint.cm_key_alias#'
+    select * from cm_keystore where cm_alias=<cfqueryparam value="#getthumbprint.cm_key_alias#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <cfif #getkeystore.recordcount# GTE 1>
   
     <cfquery name="delete5" datasource="djigzo">
-    delete from cm_keystore where cm_alias='#getthumbprint.cm_key_alias#'
+    delete from cm_keystore where cm_alias=<cfqueryparam value="#getthumbprint.cm_key_alias#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <!-- /CFIF for getkeystore.recordcount -->
@@ -72,7 +72,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   
     <cfoutput>
     <cfquery name="getca" datasource="hermes">
-    select ca_directory from ca_settings where id='#getcerts.ca_id#'
+    select ca_directory from ca_settings where id=<cfqueryparam value="#getcerts.ca_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <cfset smime_certificate_name2="/opt/hermes/CA/#getca.ca_directory#/root_ca/newcerts/#getcerts.smime_certificate_name#">
@@ -138,7 +138,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     </cfif>
     
     <cfquery name="deletecert" datasource="hermes">
-    delete from recipient_certificates where id='#form.certificate_id#'
+    delete from recipient_certificates where id=<cfqueryparam value="#form.certificate_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <!--- Disable S/MIME encryption if no certificates remain for this recipient --->

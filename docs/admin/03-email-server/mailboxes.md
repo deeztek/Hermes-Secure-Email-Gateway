@@ -269,6 +269,14 @@ page.
 
 Fields:
 
+**Important:** **Display Name**, the **Personal Information** fields, and
+the Remote Auth **First Name** / **Last Name** in **Add Mailbox** cannot
+contain `<` `>` `"` `` ` `` `$` `\` or line breaks. Saving such a value
+shows an error and changes nothing. These values go into Nextcloud, the
+directory, signatures and e-mails, where those characters break things.
+Apostrophes, ampersands and accented letters are fine, for example
+`O'Brien` or `Smith & Co`.
+
 | Section | Notes |
 |---|---|
 | Email Address | Read-only |
@@ -282,7 +290,7 @@ Fields:
 | Download Messages from User Portal | `user_settings.download_msg` — with malware-risk warning |
 | Nextcloud Webmail | `mailboxes.nextcloud_enabled`. **Enabling for an existing user requires a new password** (NC needs the password to provision the Mail app profile) — error 51 if the admin enables NC without setting a password. **Disabling** shows a `Keep Nextcloud account data` checkbox that gates whether the NC user account and data are preserved or permanently deleted. |
 | Two-Factor Authentication | `recipients.enforce_mfa`. When enabled, the user's web portal access becomes restricted to Account Settings, My App Passwords, Set Up Your Devices, and Webmail & Apps until they enroll. Email/calendar/contacts keep working throughout — only the web portal is gated. The 0→1 transition triggers an LDAP group move from `cn=one_factor` to `cn=two_factor` so Authelia challenges them on next sign-in. |
-| Timezone | `user_settings.timezone` (Java `ZoneId` list). Used for the vacation auto-reply schedule and dashboard timestamps. |
+| Timezone | `user_settings.timezone` (Java `ZoneId` list). Used for the vacation auto-reply schedule and dashboard timestamps. Must be chosen from the list. |
 | Authentication Type | Read-only — `local` or `remote` |
 | Change Password _(local auth only)_ | Optional. Minimum 12 chars, no special chars, HIBP-checked. Blank keeps the current password. |
 
@@ -414,6 +422,12 @@ Things users ask about:
 - **Sharing off.** With **Mailbox Sharing** off, a new Full Access grant is
   refused and an existing one stays stored but has no effect until sharing
   is turned back on. Send As works either way.
+- **"Folder Permissions Not Written".** The delegates were saved, but
+  Hermes could not write or check the permission files in the mailbox,
+  usually because `hermes_dovecot` was not running. Until they are written,
+  a delegate you removed may still have access. Start the container if
+  needed, then click **Rebuild Access** in the Delegates modal. The message
+  must not come back.
 - **Folders missing.** Run **Rebuild Access** in the Delegates modal, then
   **Sync Nextcloud Mail** on the delegate. To check from the Docker host:
 

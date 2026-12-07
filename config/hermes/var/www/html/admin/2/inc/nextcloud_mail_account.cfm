@@ -28,6 +28,10 @@ Sets after execution:
 <cfparam name="ncMailName" default="">
 <cfparam name="ncMailEmail" default="">
 <cfparam name="ncMailPassword" default="">
+<!--- Names come from forms and from the database (including rows saved
+     before unsafe_text_chars.cfm existed); strip what this file cannot hold. --->
+<cfinclude template="unsafe_text_chars.cfm">
+<cfif IsDefined("ncMailName")><cfset ncMailName = REReplace(ncMailName, unsafeTextRegex, "", "ALL")></cfif>
 
 <cfset ncMailResult = "skipped">
 <cfset ncMailError = "">
@@ -86,16 +90,6 @@ Sets after execution:
             fileWrite(ncMailScript,
                 chr(35) & "!/bin/bash" & chr(10) & ncMailCmd & chr(10),
                 "utf-8");
-            fileWrite("/opt/hermes/tmp/nc_mail_debug.log",
-                "Action: " & ncMailAction & chr(10) &
-                "User: " & ncMailUser & chr(10) &
-                "Name: " & ncMailName & chr(10) &
-                "Email: " & ncMailEmail & chr(10) &
-                "Password length: " & Len(ncMailPassword) & chr(10) &
-                "Script: " & ncMailScript & chr(10) &
-                "Command: " & ncMailCmd & chr(10) &
-                "Pre-flight oc_mail_accounts count: " & _mailPreCount & chr(10),
-                "utf-8");
         </cfscript>
         <cfexecute name="/bin/chmod" arguments="+x #ncMailScript#" timeout="10" />
         <cfexecute name="#ncMailScript#"
@@ -125,15 +119,6 @@ Sets after execution:
             <cfset _mLine = Trim(_mLine)>
             <cfif IsNumeric(_mLine)><cfset _mailPostCount = _mLine><cfbreak></cfif>
         </cfloop>
-
-        <cfscript>
-            fileAppend("/opt/hermes/tmp/nc_mail_debug.log",
-                "occ STDOUT: " & ncMailOccResult & chr(10) &
-                "occ STDERR: " & ncMailOccError & chr(10) &
-                "Post-flight oc_mail_accounts count: " & _mailPostCount & chr(10) &
-                "---" & chr(10),
-                "utf-8");
-        </cfscript>
 
         <cfif _mailPreCount GTE 0 AND _mailPostCount EQ _mailPreCount + 1>
             <cfset ncMailResult = "success">

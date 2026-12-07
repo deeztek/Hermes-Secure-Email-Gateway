@@ -132,18 +132,20 @@ Sets:
     <cfset remoteauthMappingsArray = []>
     <cfloop query="getMappings">
         <cfset mappingStruct = {
-            "domain_name": getMappings.domain_name,
+            <!--- Rows saved before remoteauth_mapping_validate.cfm existed:
+                 keep only the characters a cn=config line can hold. --->
+            "domain_name": REReplace(getMappings.domain_name, "[^A-Za-z0-9.-]", "", "ALL"),
             <!--- Scheme comes from the mapping. This was hardcoded to ldap://,
                  which is the whole reason Google Secure LDAP could not be
                  reached regardless of certificates. --->
-            "server_address": "#(val(getMappings.use_ldaps) EQ 1 ? 'ldaps' : 'ldap')#://#getMappings.server_address#:#getMappings.server_port#"
+            "server_address": "#(val(getMappings.use_ldaps) EQ 1 ? 'ldaps' : 'ldap')#://#REReplace(getMappings.server_address, "[^A-Za-z0-9.:\[\]-]", "", "ALL")#:#val(getMappings.server_port)#"
         }>
         <cfset arrayAppend(remoteauthMappingsArray, mappingStruct)>
     </cfloop>
 
     <!--- Set variables for ldap_remoteauth_add_overlay.cfm --->
     <!--- Use GLOBAL TLS settings from remoteauth_settings table --->
-    <cfset remoteauthDefaultDomain = getMappings.domain_name[1]>
+    <cfset remoteauthDefaultDomain = REReplace(getMappings.domain_name[1], "[^A-Za-z0-9.-]", "", "ALL")>
     <cfset remoteauthStarttls = settings.tls_starttls>
     <cfset remoteauthTlsReqcert = settings.tls_reqcert>
     <cfset remoteauthCaCertFile = settings.ca_cert_file>

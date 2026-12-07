@@ -58,6 +58,14 @@ via the remoteauth overlay. The seeAlso attribute points to the remote DN.
      directory's account name differs from it, jdoe versus john.doe, a
      reconstructed DN points at nothing and the user cannot sign in. The
      enumerated DN cannot be wrong: the directory returned it. --->
+<!--- Names come from forms and from the database (including rows saved
+     before unsafe_text_chars.cfm existed); strip what this file cannot hold.
+     Done before the seeAlso DN is built, because the names go into it. --->
+<cfinclude template="unsafe_text_chars.cfm">
+<cfif IsDefined("ldapFirstName")><cfset ldapFirstName = REReplace(ldapFirstName, unsafeTextRegex, "", "ALL")></cfif>
+<cfif IsDefined("ldapLastName")><cfset ldapLastName = REReplace(ldapLastName, unsafeTextRegex, "", "ALL")></cfif>
+<cfif IsDefined("ldapDisplayName")><cfset ldapDisplayName = REReplace(ldapDisplayName, unsafeTextRegex, "", "ALL")></cfif>
+
 <cfset ldapSeeAlso = "">
 <cfif isDefined("dirSourceDnByEmail") AND IsStruct(dirSourceDnByEmail)
       AND StructKeyExists(dirSourceDnByEmail, LCase(ldapEmail))
@@ -76,6 +84,10 @@ via the remoteauth overlay. The seeAlso attribute points to the remote DN.
 <cfset ldapSeeAlso = ReplaceNoCase(ldapSeeAlso, "{email}", ldapEmail, "ALL")>
 </cfif>
 
+<!--- One LDIF line each: no line breaks or other control characters. --->
+<cfset ldapSeeAlso = REReplace(ldapSeeAlso, "[\x00-\x1F\x7F]", "", "ALL")>
+<cfset ldapRemoteauthDomain = REReplace(ldapRemoteauthDomain, "[\x00-\x1F\x7F]", "", "ALL")>
+
 <cftry>
 
 <!--- READ THE LDAP ADDUSER REMOTEAUTH TEMPLATE --->
@@ -84,6 +96,7 @@ via the remoteauth overlay. The seeAlso attribute points to the remote DN.
 <!--- DEFAULT DISPLAY NAME TO "firstName lastName" when caller did not provide one --->
 <cfparam name="ldapDisplayName" default="#ldapFirstName# #ldapLastName#">
 
+
 <!--- REPLACE PLACEHOLDERS WITH ACTUAL VALUES --->
 <cfset ldapUserLdif = ldapUserTemplate>
 <cfset ldapUserLdif = REReplace(ldapUserLdif, "THE_USERNAME", ldapUsername, "ALL")>
@@ -91,8 +104,8 @@ via the remoteauth overlay. The seeAlso attribute points to the remote DN.
 <cfset ldapUserLdif = REReplace(ldapUserLdif, "THE_LASTNAME", ldapLastName, "ALL")>
 <cfset ldapUserLdif = REReplace(ldapUserLdif, "THE_DISPLAYNAME", ldapDisplayName, "ALL")>
 <cfset ldapUserLdif = REReplace(ldapUserLdif, "THE_EMAIL", ldapEmail, "ALL")>
-<cfset ldapUserLdif = REReplace(ldapUserLdif, "THE_SEEALSO", ldapSeeAlso, "ALL")>
-<cfset ldapUserLdif = REReplace(ldapUserLdif, "THE_DOMAIN", ldapRemoteauthDomain, "ALL")>
+<cfset ldapUserLdif = Replace(ldapUserLdif, "THE_SEEALSO", ldapSeeAlso, "ALL")>
+<cfset ldapUserLdif = Replace(ldapUserLdif, "THE_DOMAIN", ldapRemoteauthDomain, "ALL")>
 
 <!--- WRITE THE POPULATED LDIF TO THE CUSTOM DIRECTORY (MOUNTED IN LDAP CONTAINER) --->
 <cffile action="write"

@@ -62,7 +62,9 @@ revoke (Phase 1b — also deletes the NC oc_authtoken row):
     <cfparam name="form.label" default="">
     <cfset _labelTrim = Trim(form.label)>
 
-    <cfif _labelTrim EQ "" OR Len(_labelTrim) GT 100>
+    <!--- Same allowlist as users/2/inc/app_password_actions.cfm and
+         nextcloud_app_password.cfm, which writes the label into a bash script --->
+    <cfif _labelTrim EQ "" OR Len(_labelTrim) GT 100 OR REFind("^[A-Za-z0-9 ._()@+-]{1,100}$", _labelTrim) EQ 0>
         <cfset session.m = 11>
         <cflocation url="#_adminRedirectUrl#" addtoken="no">
     </cfif>

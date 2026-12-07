@@ -1435,6 +1435,17 @@ a, a:hover{
 <cfif NOT StructKeyExists(form, "cert_encryption")><cfset form.cert_encryption = 2048></cfif>
 <cfif NOT StructKeyExists(form, "cert_algorithm")><cfset form.cert_algorithm = "sha256"></cfif>
 <cfif NOT StructKeyExists(form, "pgp_encryption")><cfset form.pgp_encryption = 2048></cfif>
+<!--- These options end up in the certificate and keyring generation
+     scripts (schedule/process_cert_queue.cfm): lists only. --->
+<cfif (form.ca NEQ "" AND NOT IsValid("integer", form.ca))
+    OR NOT ListFind("365,730,1095,1460,1825", form.validity)
+    OR NOT ListFind("2048,4096", form.cert_encryption)
+    OR NOT ListFindNoCase("sha256,sha512", form.cert_algorithm)
+    OR NOT ListFind("2048,4096", form.pgp_encryption)>
+  <cfset m="Edit Internal Recipients: invalid certificate or keyring option">
+  <cfinclude template="./inc/error.cfm">
+  <cfabort>
+</cfif>
 
 <!--- FORM.RECIPIENT_ID --->
   <cfif NOT StructKeyExists(form, "recipient_id")>

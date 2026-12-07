@@ -58,6 +58,8 @@ provisioned mailbox, so the caller carries on.
         variable="ldapDnTemplate"
         charset="utf-8">
 
+    <cfinclude template="unsafe_text_chars.cfm">
+    <cfset ldapDisplayName = REReplace(ldapDisplayName, unsafeTextRegex, "", "ALL")>
     <cfset ldapDnLdif = REReplace(ldapDnTemplate, "THE_USERNAME", ldapUsername, "ALL")>
     <cfset ldapDnLdif = REReplace(ldapDnLdif, "THE_DISPLAYNAME", ldapDisplayName, "ALL")>
 

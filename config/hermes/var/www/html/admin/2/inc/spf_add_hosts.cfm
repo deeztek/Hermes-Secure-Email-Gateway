@@ -97,12 +97,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 insert into spf_bypass
 (entry_note, entry_type, entry, action, applied)
 values
-('#form.note#', '#form.entry_type#', '#host#', 'add', '1')
+(<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.note#">, <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.entry_type#">, <cfqueryparam cfsqltype="cf_sql_varchar" value="#host#">, 'add', '1')
 </cfquery>
 </cfoutput>
 
 <cfset session.success=#session.success#+1>
-<cfset session.success_entry="#session.success_entry# #host#<br>">
+<cfset session.success_entry="#session.success_entry# #EncodeForHTML(host)#<br>">
          
    
    <cfelseif #checkentry.recordcount# GTE 1>
@@ -110,7 +110,7 @@ values
      <cfset step=0>
      <cfset session.errormessage=3>
      <cfset session.exists=#session.exists#+1>
-     <cfset session.exists_entry="#session.exists_entry# #host#<br>">
+     <cfset session.exists_entry="#session.exists_entry# #EncodeForHTML(host)#<br>">
    
       <!--- /CFIF #checkentry.recordcount# --->
      </cfif>
@@ -120,7 +120,7 @@ values
 
 <cfset session.errormessage=3>
 <cfset session.invalid=#session.invalid#+1>
-<cfset session.invalid_entry="#session.invalid_entry# #host#<br>">
+<cfset session.invalid_entry="#session.invalid_entry# #EncodeForHTML(host)#<br>">
 
 <!--- /CFIF REFind(ip_cidr,host) GT 0 --->
 </cfif>
@@ -132,9 +132,9 @@ values
 <cfif #step# is "2">
 
      <!--- CHECK IF VALID FQDN (reject IP addresses for helo/domain/ptr types) --->
-     <cfset tempemail="bob@#host#">
-
-     <cfif IsValid("email", tempemail) AND NOT REFind(ip_cidr, host) AND NOT REFind(network_cidr, host)>
+     <!--- Host names only (letters, digits, dots, hyphens): the entry is
+          written into policyd-spf.conf. --->
+     <cfif Len(host) LTE 253 AND REFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", host) GT 0 AND NOT REFind(ip_cidr, host) AND NOT REFind(network_cidr, host)>
 
 <!--- CHECK IF HOST EXISTS --->
 <cfoutput>
@@ -152,12 +152,12 @@ values
 insert into spf_bypass
 (entry_note, entry_type, entry, action, applied)
 values
-('#form.note#', '#form.entry_type#', '#host#', 'add', '1')
+(<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.note#">, <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.entry_type#">, <cfqueryparam cfsqltype="cf_sql_varchar" value="#host#">, 'add', '1')
 </cfquery>
 </cfoutput>
 
 <cfset session.success=#session.success#+1>
-<cfset session.success_entry="#session.success_entry# #host#<br>">
+<cfset session.success_entry="#session.success_entry# #EncodeForHTML(host)#<br>">
      
 
 <cfelseif #checkentry.recordcount# GTE 1>
@@ -165,7 +165,7 @@ values
  <cfset step=0>
  <cfset session.errormessage=3>
  <cfset session.exists=#session.exists#+1>
- <cfset session.exists_entry="#session.exists_entry# #host#<br>">
+ <cfset session.exists_entry="#session.exists_entry# #EncodeForHTML(host)#<br>">
 
   <!--- /CFIF #checkentry.recordcount# --->
  </cfif>
@@ -175,7 +175,7 @@ values
 
 <cfset session.errormessage=3>
 <cfset session.invalid=#session.invalid#+1>
-<cfset session.invalid_entry="#session.invalid_entry# #host#<br>">
+<cfset session.invalid_entry="#session.invalid_entry# #EncodeForHTML(host)#<br>">
 
 <!--- /CFIF IsValid("email", tempemail) --->
 </cfif>

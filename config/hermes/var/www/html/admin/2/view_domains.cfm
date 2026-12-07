@@ -103,6 +103,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 </cfquery>
 
 <cfset session.m = "">
+<cfinclude template="./inc/unsafe_text_chars.cfm">
 
 <!--- ALERTS --->
 <cfif m is "1">
@@ -186,7 +187,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Error</h4>
-    The Destination Port must be a valid number.
+    The Destination Port must be a number from 1 to 65535.
   </div>
 </cfif>
 <cfif m is "15">
@@ -208,6 +209,27 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Error</h4>
     The Destination Password cannot be empty when authentication is enabled.
+  </div>
+</cfif>
+<cfif m is "21">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    The Destination Address must be a host name or IPv4 address (letters, digits, dots and hyphens).
+  </div>
+</cfif>
+<cfif m is "22">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    The Destination Username cannot contain spaces, colons, line breaks or any of these characters: <cfoutput>#EncodeForHTML(unsafeTextShown)#</cfoutput>
+  </div>
+</cfif>
+<cfif m is "23">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    The Destination Password cannot contain line breaks or other control characters.
   </div>
 </cfif>
 <cfif m is "20">

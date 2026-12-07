@@ -686,6 +686,37 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
   </cfif>
 
 
+<!--- Final checks before anything is written. Step 9 (destination_mx) is
+     never reached because steps 6 and 8 jump straight to 10, so the MX flag
+     is checked here. The destination host, port, username and password go
+     into /etc/postfix/transport and sasl_passwd. --->
+<cfif #step# is "10" AND form.delivery_method is "smtp">
+  <cfinclude template="./inc/unsafe_text_chars.cfm">
+  <cfif Len(Trim(form.destination_address)) GT 253 OR REFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$", LCase(Trim(form.destination_address))) EQ 0>
+    <cfset session.m=4>
+    <cflocation url="edit_domain.cfm?id=#theDomainID#" addtoken="no">
+  </cfif>
+  <cfif form.destination_port LT 1 OR form.destination_port GT 65535>
+    <cfset session.m=6>
+    <cflocation url="edit_domain.cfm?id=#theDomainID#" addtoken="no">
+  </cfif>
+  <cfif StructKeyExists(form, "destination_mx") AND NOT ListFind("YES,NO", form.destination_mx)>
+    <cfset m="Edit Domain: form.destination_mx is not YES or NO">
+    <cfinclude template="./inc/error.cfm">
+    <cfabort>
+  </cfif>
+  <cfif #destination_authentication# is "YES">
+    <cfif REFind("[\s:]", form.destination_username) GT 0 OR REFind(unsafeTextRegex, form.destination_username) GT 0>
+      <cfset session.m=12>
+      <cflocation url="edit_domain.cfm?id=#theDomainID#" addtoken="no">
+    </cfif>
+    <cfif REFind("[\x00-\x1F\x7F]", form.destination_password) GT 0>
+      <cfset session.m=13>
+      <cflocation url="edit_domain.cfm?id=#theDomainID#" addtoken="no">
+    </cfif>
+  </cfif>
+</cfif>
+
 <cfif #step# is "10">
 
   <cfinclude template="./inc/editdomain.cfm">
@@ -754,7 +785,7 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
     <h4><i class="icon fa fa-ban"></i> Oops!</h4>
-    <cfoutput>The Destination Address field must be a valid FQDN or IP Address</cfoutput>
+    <cfoutput>The Destination Address field must be a valid FQDN or IPv4 address (letters, digits, dots and hyphens)</cfoutput>
   </div>
 
   <cfset session.m = 0>
@@ -778,7 +809,7 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
     <h4><i class="icon fa fa-ban"></i> Oops!</h4>
-    <cfoutput>The Destination Port field must be a valid integer</cfoutput>
+    <cfoutput>The Destination Port field must be a number from 1 to 65535</cfoutput>
   </div>
 
   <cfset session.m = 0>
@@ -849,6 +880,31 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
 </cfif>
 
 
+<cfif #m# is "12">
+
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+    <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+    <cfinclude template="./inc/unsafe_text_chars.cfm">
+    <cfoutput>The Destination Username field cannot contain spaces, colons, line breaks or any of these characters: #EncodeForHTML(unsafeTextShown)#</cfoutput>
+  </div>
+
+  <cfset session.m = 0>
+
+</cfif>
+
+<cfif #m# is "13">
+
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+    <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+    <cfoutput>The Destination Password field cannot contain line breaks or other control characters</cfoutput>
+  </div>
+
+  <cfset session.m = 0>
+
+</cfif>
+
 <!-- ERROR MESSAGES ENDS HERE -->
 
 <span>
@@ -886,7 +942,7 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
 
         <div class="input-group">
         <cfoutput>
-        <input type="text" name="domain_name" class="domain_name form-control" id="domain_name" placeholder="Enter a valid domain name" value="#theOriginalDomain#" autocomplete="off">
+        <input type="text" name="domain_name" class="domain_name form-control" id="domain_name" placeholder="Enter a valid domain name" value="#EncodeForHTMLAttribute(theOriginalDomain)#" autocomplete="off">
         </cfoutput>
         
         <!--- /div class="input-group" --->
@@ -974,13 +1030,13 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
         <label><strong>Destination Address</strong></label>
    
         <cfoutput>
-        <input type="text" name="destination_address" class="destination_address form-control" id="destination_address" placeholder="Enter a valid FQDN or IP Address" value="#gettransport.destination#" autocomplete="off">
+        <input type="text" name="destination_address" class="destination_address form-control" id="destination_address" placeholder="Enter a valid FQDN or IP Address" value="#EncodeForHTMLAttribute(gettransport.destination)#" autocomplete="off">
         </cfoutput>
         
         <label><strong>Destination Port</strong></label>
    
         <cfoutput>
-        <input type="text" name="destination_port" class="destination_port form-control" id="destination_port" placeholder="Enter a Port Number" value="#gettransport.port#" autocomplete="off">
+        <input type="text" name="destination_port" class="destination_port form-control" id="destination_port" placeholder="Enter a Port Number" value="#EncodeForHTMLAttribute(gettransport.port)#" autocomplete="off">
         </cfoutput>
 
 
@@ -1024,7 +1080,7 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
                   <label><strong>Destination Username</strong></label>
              
                   <cfoutput>
-                  <input type="text" name="destination_username" class="destination_username form-control" id="destination_username" placeholder="Enter Destination username" value="#destination_username#" autocomplete="off">
+                  <input type="text" name="destination_username" class="destination_username form-control" id="destination_username" placeholder="Enter Destination username" value="#EncodeForHTMLAttribute(destination_username)#" autocomplete="off">
                   </cfoutput>
 
 
@@ -1037,7 +1093,7 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
 
 <div class="input-group">
 <cfoutput>
-<input type="password" name="destination_password" value="#destination_password#" class="destination_password form-control" maxlength="64" autocomplete="off" placeholder="Enter Destination Password">
+<input type="password" name="destination_password" value="#EncodeForHTMLAttribute(destination_password)#" class="destination_password form-control" maxlength="64" autocomplete="off" placeholder="Enter Destination Password">
 </cfoutput>
 <a href=""><i class="fa fa-eye-slash" aria-hidden="true"></i></a>
 </div>
@@ -1060,7 +1116,7 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
               <label><strong>Destination Username</strong></label>
          
               <cfoutput>
-              <input type="text" name="destination_username" class="destination_username form-control" id="destination_username" placeholder="Enter Destination username" value="#destination_username#" autocomplete="off">
+              <input type="text" name="destination_username" class="destination_username form-control" id="destination_username" placeholder="Enter Destination username" value="#EncodeForHTMLAttribute(destination_username)#" autocomplete="off">
               </cfoutput>
 
 <!--- DESTINATION PASSWORD STARTS HERE --->
@@ -1071,7 +1127,7 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
 
 <div class="input-group">
   <cfoutput>
-<input type="password" name="destination_password" value="#destination_password#" class="destination_password form-control" maxlength="64" autocomplete="off" placeholder="Enter Destination Password">
+<input type="password" name="destination_password" value="#EncodeForHTMLAttribute(destination_password)#" class="destination_password form-control" maxlength="64" autocomplete="off" placeholder="Enter Destination Password">
 </cfoutput>
 
 <a href=""><i class="fa fa-eye-slash" aria-hidden="true"></i></a>
@@ -1125,7 +1181,7 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
       <label><strong>Destination Address</strong></label>
  
       <cfoutput>
-      <input type="text" name="destination_address" class="destination_address form-control" id="destination_address" placeholder="Enter a valid FQDN or IP Address" value="#gettransport.destination#" autocomplete="off">
+      <input type="text" name="destination_address" class="destination_address form-control" id="destination_address" placeholder="Enter a valid FQDN or IP Address" value="#EncodeForHTMLAttribute(gettransport.destination)#" autocomplete="off">
       </cfoutput>
       
 
@@ -1133,7 +1189,7 @@ select parameter, parent, child from parameters where parent_name='relayhost' an
       <label><strong>Destination Port</strong></label>
  
       <cfoutput>
-      <input type="text" name="destination_port" class="destination_port form-control" id="destination_port" placeholder="Enter a Port Number" value="#gettransport.port#" autocomplete="off">
+      <input type="text" name="destination_port" class="destination_port form-control" id="destination_port" placeholder="Enter a Port Number" value="#EncodeForHTMLAttribute(gettransport.port)#" autocomplete="off">
       </cfoutput>
 
       <label><strong>Destination Requires Authentication</strong></label>

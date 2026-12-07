@@ -63,6 +63,21 @@ Expects: form.domain_name, form.delivery_method, form.recipient_delivery,
 
   <cfset destination_address = LCase(trim(form.destination_address))>
 
+  <!--- Destination host, port and flags go into /etc/postfix/transport and
+       sasl_passwd: host name or IPv4 address only, port 1-65535. --->
+  <cfif Len(destination_address) GT 253 OR REFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)*$", destination_address) EQ 0>
+    <cfset session.m = 21>
+    <cflocation url="view_domains.cfm" addtoken="no">
+  </cfif>
+  <cfif form.destination_port LT 1 OR form.destination_port GT 65535>
+    <cfset session.m = 14>
+    <cflocation url="view_domains.cfm" addtoken="no">
+  </cfif>
+  <cfif NOT ListFind("YES,NO", form.destination_mx) OR NOT ListFind("YES,NO", form.destination_authentication)>
+    <cfset session.m = 20>
+    <cflocation url="view_domains.cfm" addtoken="no">
+  </cfif>
+
   <!--- Handle authentication --->
   <cfset authUsername = "">
   <cfset authPassword = "">
@@ -74,6 +89,19 @@ Expects: form.domain_name, form.delivery_method, form.recipient_delivery,
     </cfif>
     <cfif NOT StructKeyExists(form, "destination_password") OR trim(form.destination_password) is "">
       <cfset session.m = 17>
+      <cflocation url="view_domains.cfm" addtoken="no">
+    </cfif>
+
+    <!--- One sasl_passwd line per domain ([host]:port user:password): no
+         spaces, colons or control characters in the username, no line
+         breaks or control characters in the password. --->
+    <cfinclude template="./unsafe_text_chars.cfm">
+    <cfif REFind("[\s:]", form.destination_username) GT 0 OR REFind(unsafeTextRegex, form.destination_username) GT 0>
+      <cfset session.m = 22>
+      <cflocation url="view_domains.cfm" addtoken="no">
+    </cfif>
+    <cfif StructKeyExists(form, "destination_password") AND REFind("[\x00-\x1F\x7F]", form.destination_password) GT 0>
+      <cfset session.m = 23>
       <cflocation url="view_domains.cfm" addtoken="no">
     </cfif>
 

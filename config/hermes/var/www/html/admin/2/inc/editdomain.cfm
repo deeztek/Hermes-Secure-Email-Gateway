@@ -41,7 +41,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
 
 <cfquery name="checkdomain" datasource="hermes">
-select domain from domains where domain = '#domain_name#' and id <> <cfqueryparam value = #theDomainID# CFSQLType = "CF_SQL_INTEGER">
+select domain from domains where domain = <cfqueryparam cfsqltype="cf_sql_varchar" value="#domain_name#"> and id <> <cfqueryparam value = #theDomainID# CFSQLType = "CF_SQL_INTEGER">
 </cfquery>
         
 <cfif #checkdomain.recordcount# GTE 1>
@@ -66,9 +66,9 @@ select domain from domains where domain = '#domain_name#' and id <> <cfquerypara
 <cfquery name="update_transport" datasource="hermes">
     update transport
     set
-    authentication = '#form.destination_authentication#',
-    authentication_username = '#encryptedUsername#',
-    authentication_password = '#encryptedPassword#'
+    authentication = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.destination_authentication#">,
+    authentication_username = <cfqueryparam cfsqltype="cf_sql_varchar" value="#encryptedUsername#">,
+    authentication_password = <cfqueryparam cfsqltype="cf_sql_varchar" value="#encryptedPassword#">
     where id = <cfqueryparam value = #theTransportID# CFSQLType = "CF_SQL_INTEGER">
     </cfquery>
 
@@ -83,7 +83,7 @@ select domain from domains where domain = '#domain_name#' and id <> <cfquerypara
 <cfquery name="update_transport" datasource="hermes">
     update transport
     set
-    authentication = '#form.destination_authentication#'
+    authentication = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.destination_authentication#">
     where id = <cfqueryparam value = #theTransportID# CFSQLType = "CF_SQL_INTEGER">
     </cfquery>
 
@@ -100,12 +100,12 @@ select domain from domains where domain = '#domain_name#' and id <> <cfquerypara
         <cfquery name="update_transport" datasource="hermes">
         update transport
         set
-        domain = '#domain_name#', 
-        transport = '#form.delivery_method#:[#destination_address#]:#form.destination_port#',
-        destination = '#destination_address#',
-        method = '#form.delivery_method#',
-        port = '#form.destination_port#',
-        mx = '#form.destination_mx#'
+        domain = <cfqueryparam cfsqltype="cf_sql_varchar" value="#domain_name#">, 
+        transport = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.delivery_method#:[#destination_address#]:#form.destination_port#">,
+        destination = <cfqueryparam cfsqltype="cf_sql_varchar" value="#destination_address#">,
+        method = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.delivery_method#">,
+        port = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.destination_port#">,
+        mx = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.destination_mx#">
         where id = <cfqueryparam value = #theTransportID# CFSQLType = "CF_SQL_INTEGER">
         </cfquery>
 
@@ -114,12 +114,12 @@ select domain from domains where domain = '#domain_name#' and id <> <cfquerypara
         <cfquery name="update_transport" datasource="hermes">
             update transport
             set
-            domain = '#domain_name#', 
-            transport = '#form.delivery_method#:#destination_address#:#form.destination_port#',
-            destination = '#destination_address#',
-            method = '#form.delivery_method#',
-            port = '#form.destination_port#',
-            mx = '#form.destination_mx#'
+            domain = <cfqueryparam cfsqltype="cf_sql_varchar" value="#domain_name#">, 
+            transport = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.delivery_method#:#destination_address#:#form.destination_port#">,
+            destination = <cfqueryparam cfsqltype="cf_sql_varchar" value="#destination_address#">,
+            method = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.delivery_method#">,
+            port = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.destination_port#">,
+            mx = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.destination_mx#">
             where id = <cfqueryparam value = #theTransportID# CFSQLType = "CF_SQL_INTEGER">
             </cfquery>      
 
@@ -130,7 +130,7 @@ select domain from domains where domain = '#domain_name#' and id <> <cfquerypara
     <cfquery name="update_senders_domain" datasource="hermes">
        update senders
        set
-       sender = '#domain_name#',
+       sender = <cfqueryparam cfsqltype="cf_sql_varchar" value="#domain_name#">,
        action = 'OK'
        where id = <cfqueryparam value = #theSenderID# CFSQLType = "CF_SQL_INTEGER">
     
@@ -139,16 +139,16 @@ select domain from domains where domain = '#domain_name#' and id <> <cfquerypara
         <cfquery name="update_recipients_domain" datasource="hermes">
         update recipients
         set
-        recipient = '@#domain_name#',
+        recipient = <cfqueryparam cfsqltype="cf_sql_varchar" value="@#domain_name#">,
         domain = '1',
-        status = '#form.recipient_delivery#'
+        status = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.recipient_delivery#">
         where id = <cfqueryparam value = #theRecipientID# CFSQLType = "CF_SQL_INTEGER">
         </cfquery>
         
         <cfquery name="update_hermes_domain" datasource="hermes">
         update domains
         set
-        domain = '#domain_name#'
+        domain = <cfqueryparam cfsqltype="cf_sql_varchar" value="#domain_name#">
         where id = <cfqueryparam value = #theDomainID# CFSQLType = "CF_SQL_INTEGER">
         </cfquery>
 
@@ -189,7 +189,7 @@ select domain from domains where domain = '#domain_name#' and id <> <cfquerypara
 <cfelseif #form.delivery_method# is "discard">
 
     <cfquery name="checkdomain" datasource="hermes">
-        select domain from domains where domain = '#domain_name#' and id <> <cfqueryparam value = #theDomainID# CFSQLType = "CF_SQL_INTEGER">
+        select domain from domains where domain = <cfqueryparam cfsqltype="cf_sql_varchar" value="#domain_name#"> and id <> <cfqueryparam value = #theDomainID# CFSQLType = "CF_SQL_INTEGER">
         </cfquery>
                 
         <cfif #checkdomain.recordcount# GTE 1>
@@ -204,7 +204,7 @@ select domain from domains where domain = '#domain_name#' and id <> <cfquerypara
                 <cfquery name="update_transport" datasource="hermes">
                 update transport
                 set
-                domain = '#domain_name#', 
+                domain = <cfqueryparam cfsqltype="cf_sql_varchar" value="#domain_name#">, 
                 transport = 'discard:Discard Email Silently',
                 destination = '',
                 method = 'discard',
@@ -217,7 +217,7 @@ select domain from domains where domain = '#domain_name#' and id <> <cfquerypara
             <cfquery name="update_senders_domain" datasource="hermes">
                update senders
                set
-               sender = '#domain_name#',
+               sender = <cfqueryparam cfsqltype="cf_sql_varchar" value="#domain_name#">,
                action = 'OK'
                where id = <cfqueryparam value = #theSenderID# CFSQLType = "CF_SQL_INTEGER">
             
@@ -226,7 +226,7 @@ select domain from domains where domain = '#domain_name#' and id <> <cfquerypara
                 <cfquery name="update_recipients_domain" datasource="hermes">
                 update recipients
                 set
-                recipient = '@#domain_name#',
+                recipient = <cfqueryparam cfsqltype="cf_sql_varchar" value="@#domain_name#">,
                 domain = '1'
                 where id = <cfqueryparam value = #theRecipientID# CFSQLType = "CF_SQL_INTEGER">
                 </cfquery>
@@ -234,7 +234,7 @@ select domain from domains where domain = '#domain_name#' and id <> <cfquerypara
                 <cfquery name="update_hermes_domain" datasource="hermes">
                 update domains
                 set
-                domain = '#domain_name#'
+                domain = <cfqueryparam cfsqltype="cf_sql_varchar" value="#domain_name#">
                 where id = <cfqueryparam value = #theDomainID# CFSQLType = "CF_SQL_INTEGER">
                 </cfquery>
 

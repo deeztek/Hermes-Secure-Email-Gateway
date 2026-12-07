@@ -3,26 +3,33 @@
 # never get /lg/ links, local recipients keep them. A trusted message to both
 # is split: the outside copy (links restored) is re-injected on :10028 and
 # those recipients are removed from the original; if re-injection fails the
-# restored copy goes to everyone. Loads the repo's hermes-body-milter in a
-# THROWAWAY container of the hermes_body_milter image with no network;
-# nothing live is touched.
+# restored copy goes to everyone. Loads the repo's hermes-body-milter (or,
+# where the host has no Docker/ folder, as on DEV, the one built into the
+# image) in a THROWAWAY container of the hermes_body_milter image with no
+# network; nothing live is touched.
 source "$(dirname "$0")/../lib.sh"
 
 image="${BODY_MILTER_TEST_IMAGE:-$(docker inspect -f '{{.Config.Image}}' hermes_body_milter 2>/dev/null)}"
 [[ -n "$image" ]] || skip "hermes_body_milter is not running (needed for its image)"
 milter="${BODY_MILTER_TEST_SRC:-$HERMES_ROOT/Docker/body_milter/config/usr/local/bin/hermes-body-milter}"
-[[ -f "$milter" ]] || { fail "milter not found: $milter"; done_check; }
+mount=()
+if [[ -f "$milter" ]]; then
+    mount=(-v "$milter:/t/milter.py:ro"); src=/t/milter.py
+else
+    src=/usr/local/bin/hermes-body-milter
+    echo "  INFO  no $milter here; testing the milter built into $image"
+fi
 
 grep -q '^10028 inet' config/postfix-dkim/etc/postfix/master.cf \
     && pass "master.cf has the :10028 split listener" \
     || fail "master.cf has no :10028 split listener"
 
 out="$(docker run --rm --network none --entrypoint python3 \
-        -v "$milter:/t/milter.py:ro" "$image" -I -c '
+        "${mount[@]}" "$image" -I -c '
 import importlib.machinery, importlib.util, tempfile
 ld = tempfile.NamedTemporaryFile("w", delete=False)
 ld.write("example.com OK\n"); ld.close()
-loader = importlib.machinery.SourceFileLoader("hbm", "/t/milter.py")
+loader = importlib.machinery.SourceFileLoader("hbm", "'"$src"'")
 spec = importlib.util.spec_from_loader("hbm", loader)
 m = importlib.util.module_from_spec(spec); loader.exec_module(m)
 m.local_domains = m.LocalDomains(ld.name)

@@ -12,6 +12,13 @@ ADD ATTACHMENT HASH ACTION HANDLER (#386)
 <cfset theHash = LCase(Trim(form.sha256))>
 <cfset theSize = StructKeyExists(form, "file_size") ? Trim(form.file_size) : "">
 <cfset theDescription = StructKeyExists(form, "description") ? Left(Trim(form.description), 255) : "">
+<!--- Free text shown in the console --->
+<cfinclude template="./unsafe_text_chars.cfm">
+<cfif REFind(unsafeTextRegex, theDescription) GT 0 OR Len(Trim(theDescription)) GT 255>
+    <cfset session.m = 13>
+    <cflocation url="view_attachment_hash_blocklist.cfm" addtoken="no">
+</cfif>
+
 
 <cfif NOT REFind("^[a-f0-9]{64}$", theHash)>
     <cfset session.m = 10>

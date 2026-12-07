@@ -127,6 +127,9 @@ admin enters the exact ClamAV signature name (e.g.
 start and suppresses any detection whose signature name matches a
 line in the file.
 
+A signature name can contain letters, digits and `. _ : + -`, up to 200
+characters; anything else is refused.
+
 Storage:
 `parameters2 WHERE module = 'clamav-bypass'` (one row per signature
 name, `parameter` column holds the signature string). On every save

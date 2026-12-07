@@ -453,7 +453,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                     <cfcase value="recaptcha">
                         <div class="mb-3">
                             <cfoutput>
-                            <div class="g-recaptcha" data-sitekey="#recaptcha_site_key#"></div>
+                            <div class="g-recaptcha" data-sitekey="#EncodeForHTMLAttribute(recaptcha_site_key)#"></div>
                             </cfoutput>
                         </div>
                         <script src="https://www.google.com/recaptcha/api.js" async defer></script>
@@ -463,7 +463,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                     <cfcase value="hcaptcha">
                         <div class="mb-3">
                             <cfoutput>
-                            <div class="h-captcha" data-sitekey="#hcaptcha_site_key#"></div>
+                            <div class="h-captcha" data-sitekey="#EncodeForHTMLAttribute(hcaptcha_site_key)#"></div>
                             </cfoutput>
                         </div>
                         <script src="https://js.hcaptcha.com/1/api.js" async defer></script>
@@ -473,7 +473,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                     <cfcase value="turnstile">
                         <div class="mb-3">
                             <cfoutput>
-                            <div class="cf-turnstile" data-sitekey="#turnstile_site_key#"></div>
+                            <div class="cf-turnstile" data-sitekey="#EncodeForHTMLAttribute(turnstile_site_key)#"></div>
                             </cfoutput>
                         </div>
                         <script src="https://challenges.cloudflare.com/turnstile/v0/api.js" async defer></script>

@@ -63,8 +63,10 @@ You should have received a copy of the Hermes Secure Email Gateway Pro Edition L
   </cfif>
 </cfif>
 
-<!--- CHECK IF IPv4 ADDRESS --->
-<cfif REFind("[0-9]",form.console_host) gt 0 AND REFind("[.]",form.console_host)>
+<!--- CHECK IF IPv4 ADDRESS (digits and dots only). This used to test for
+     "contains a digit and a dot", which sent host names such as
+     mail2.domain.tld to the IPv4 check and refused them. --->
+<cfif REFind("^[0-9.]+$",form.console_host) gt 0>
 
 <!--- VALIDATE IPV4 --->
 <cfinclude template="validate_ip_address.cfm">
@@ -115,13 +117,14 @@ update parameters2 set value2='#form.console_host#', applied='2' where parameter
 </cfif>
 
 <!--- CHECK IF FQDN --->
-<cfelseif REFind("[a-z]",form.console_host) gt 0 AND REFind("[.]",form.console_host)>
+<cfelseif REFind("[A-Za-z]",form.console_host) gt 0 AND REFind("[.]",form.console_host)>
 
     <cfoutput>
     <cfset testDomain = "bob@#form.console_host#">
     </cfoutput>
 
-    <cfif NOT IsValid("email", #testDomain#)>
+    <cfif NOT IsValid("email", #testDomain#)
+          OR REFind("^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)+$", form.console_host) EQ 0>
 
     <cfset step=0>
     <cfset session.m=3>

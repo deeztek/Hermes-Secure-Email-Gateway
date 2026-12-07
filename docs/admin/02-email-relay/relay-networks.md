@@ -83,6 +83,17 @@ These are mandatory for normal operation and the page deliberately
 hides them so they cannot be deleted from the UI. Removing either
 breaks intra-container submission immediately.
 
+**The Docker network's gateway is never trusted.** It is the first
+address of the subnet (`172.16.32.1` by default). Docker's proxy hands some
+connections from outside, such as an IPv6 connection to the host, to Postfix
+from that address, so trusting it would let an outside client relay. Postfix,
+Amavis and the body milter therefore get it as an exclusion, `!172.16.32.1`,
+ahead of everything else, and the first match wins. Nothing needs to be
+configured: it is added when the Postfix configuration is written, and every
+upgrade rewrites it. A script on the Docker host that sends mail through the
+published port 25 or 587 without logging in is refused for the same reason;
+send through a Hermes container or log in instead.
+
 > **Operational consequence.** The Docker subnet is hardcoded to
 > `172.16.32.0/24` in the seed row above and in the `IPV4SUBNET=172.16.32`
 > entry in `.env`. Changing the subnet requires editing both
@@ -113,7 +124,7 @@ Extra columns on the child row drive the page's UX:
 | Column | Values | Used for |
 |---|---|---|
 | `network_entry` | `0` / `1` | `1` when the entry has a `/` (CIDR); `0` for single IPs. Drives the **Network** / **IP** badge in the table. |
-| `note` | free text | Optional admin label (e.g. "Office Printer", "Branch Office VPN"). Plain-text, HTML-encoded on render. |
+| `note` | free text | Optional admin label (e.g. "Office Printer", "Branch Office VPN"), up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks. |
 | `enabled` | `0` / `1` | Always `1` in normal use; rows are deleted rather than disabled. |
 | `applied` | `1` / `2` | `1` = currently live in `main.cf`; `2` = staged change, not yet applied. |
 | `action` | `NONE` / `insert` / `delete` / `APPLY` | What the next Apply Settings cycle will do with this row. |
@@ -221,9 +232,11 @@ postfix-reload helper shared by [Relay Host](relay-host.md),
 
 ```
 1. Substitute every enabled parameters child into the main.cf template
-   (mynetworks line becomes "mynetworks = 127.0.0.1, 172.16.32.0/24,
-   <every IP/CIDR you added>")
-2. cffile write /etc/amavis/mynetworks  -- one entry per line
+   (mynetworks line becomes "mynetworks = !172.16.32.1, 127.0.0.1,
+   172.16.32.0/24, <every IP/CIDR you added>"; the first entry is the
+   Docker gateway, see above)
+2. cffile write /etc/amavis/mynetworks  -- one entry per line, gateway
+   exclusion first
 3. docker exec hermes_postfix_dkim postfix reload
 4. docker exec hermes_mail_filter /etc/init.d/amavis force-reload
 ```

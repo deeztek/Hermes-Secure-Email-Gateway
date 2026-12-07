@@ -22,6 +22,12 @@ Deletes an external encryption recipient from both hermes and djigzo.
 Expects: delete_email - The email address to delete
 --->
 
+<!--- delete_email goes into a generated shell script: refuse anything that
+     is not a plain e-mail address, and single-quote it in the script. --->
+<cfif REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]{2,}$", delete_email) EQ 0>
+  <cfthrow message="Delete external recipient: invalid e-mail address">
+</cfif>
+
 <!--- Delete all S/MIME certificates for this recipient --->
 <cfquery name="getExtRec" datasource="hermes">
   SELECT id FROM external_recipients WHERE email = <cfqueryparam value="#delete_email#" cfsqltype="cf_sql_varchar">
@@ -64,7 +70,7 @@ Expects: delete_email - The email address to delete
 <!--- Delete user from Ciphermail via CLITool (handles all FK cascades) --->
 <cftry>
   <cfinclude template="generate_customtrans.cfm">
-  <cfset scriptContent = "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --delete-user " & delete_email & chr(10)>
+  <cfset scriptContent = "##!/bin/bash" & chr(10) & "docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.CLITool --delete-user '" & delete_email & "'" & chr(10)>
   <cfset scriptPath = "/opt/hermes/tmp/#customtrans3#_delete_ext_recipient.sh">
   <cffile action="write" file="#scriptPath#" output="#scriptContent#">
   <cfexecute name="/bin/chmod" arguments="+x #scriptPath#" timeout="60"></cfexecute>

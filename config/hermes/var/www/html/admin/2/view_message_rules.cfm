@@ -65,6 +65,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <cfif form.action is not ""><cfset action = form.action></cfif>
 </cfif>
 
+<cfinclude template="./inc/unsafe_text_chars.cfm">
 <!--- GET DATA --->
 <cfinclude template="./inc/get_message_rules.cfm">
 
@@ -133,6 +134,18 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <!--- Validate regex --->
   <cfif regex is "">
     <cfset session.m_rules = 15>
+    <cflocation url="view_message_rules.cfm" addtoken="no">
+  </cfif>
+
+  <!--- Regex and description are written into a SpamAssassin rules file,
+       one directive per line: no line breaks or control characters, no Perl
+       code blocks in the regex, description under the shared text rule. --->
+  <cfif Len(regex) GT 250 OR REFind("[\x00-\x1F\x7F]", regex) GT 0 OR Find("(?{", regex) OR Find("(??{", regex)>
+    <cfset session.m_rules = 21>
+    <cflocation url="view_message_rules.cfm" addtoken="no">
+  </cfif>
+  <cfif REFind(unsafeTextRegex, rule_desc) GT 0 OR Len(rule_desc) GT 255>
+    <cfset session.m_rules = 22>
     <cflocation url="view_message_rules.cfm" addtoken="no">
   </cfif>
 
@@ -265,6 +278,18 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <!--- Validate regex --->
     <cfif edit_regex is "">
       <cfset session.m_rules = 15>
+      <cflocation url="view_message_rules.cfm" addtoken="no">
+    </cfif>
+
+    <!--- Regex and description are written into a SpamAssassin rules file,
+         one directive per line: no line breaks or control characters, no Perl
+         code blocks in the regex, description under the shared text rule. --->
+    <cfif Len(edit_regex) GT 250 OR REFind("[\x00-\x1F\x7F]", edit_regex) GT 0 OR Find("(?{", edit_regex) OR Find("(??{", edit_regex)>
+      <cfset session.m_rules = 21>
+      <cflocation url="view_message_rules.cfm" addtoken="no">
+    </cfif>
+    <cfif REFind(unsafeTextRegex, edit_rule_desc) GT 0 OR Len(edit_rule_desc) GT 255>
+      <cfset session.m_rules = 22>
       <cflocation url="view_message_rules.cfm" addtoken="no">
     </cfif>
 
@@ -433,6 +458,21 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Validation Error</h4>
     <p>Invalid rule type selected.</p>
+  </div>
+</cfif>
+
+<cfif m is 21>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Validation Error</h4>
+    <p>The Regex field can be up to 250 characters and cannot contain line breaks, control characters or Perl code blocks (<code>(?{</code>, <code>(??{</code>).</p>
+  </div>
+</cfif>
+<cfif m is 22>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Validation Error</h4>
+    <p>The Description can be up to 255 characters and cannot contain line breaks or any of these characters: <cfoutput>#EncodeForHTML(unsafeTextShown)#</cfoutput></p>
   </div>
 </cfif>
 

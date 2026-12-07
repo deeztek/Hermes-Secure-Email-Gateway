@@ -18,6 +18,25 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     along with Hermes Secure Email Gateway Community Edition.  If not, see <https://www.gnu.org/licenses/agpl.html>.
 --->
 
+<!---
+Inputs: getrecipientdetails.recipient, form.realname, form.encryption,
+password1. They go into a gpg batch file (one directive per line) and a
+generated shell script, so they are checked here as well as in the forms.
+The passphrase is single-quoted for the shell (Replace, not REReplace, so
+a backslash or dollar sign is never a back-reference).
+--->
+<cfinclude template="unsafe_text_chars.cfm">
+<cfif NOT ListFind("2048,4096", form.encryption)
+    OR Trim(form.realname) IS ""
+    OR REFind(unsafeTextRegex, form.realname) GT 0
+    OR REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]{2,}$", getrecipientdetails.recipient) EQ 0
+    OR REFind("[\x00-\x1F\x7F]", password1) GT 0>
+  <cfset m="Create Recipient Keyring: invalid keyring parameters">
+  <cfinclude template="error.cfm">
+  <cfabort>
+</cfif>
+<cfset keyPasswordQuoted = "'" & Replace(password1, "'", "'\''", "ALL") & "'">
+
 <cfinclude template="generate_customtrans.cfm">
 
 <cfset rcpt_name = rereplace(getrecipientdetails.recipient, "[^A-Za-z0-9]+", "", "all")>
@@ -31,25 +50,25 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_gpg_template"
-    output = "#REReplace("#temp#","KEY_LENGTH","#form.encryption#","ALL")#" addnewline="no">
+    output = "#Replace(temp, "KEY_LENGTH", form.encryption, "ALL")#" addnewline="no">
 
 <cffile action="read" file="/opt/hermes/tmp/#customtrans3#_gpg_template" variable="temp">
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_gpg_template"
-    output = "#REReplace("#temp#","NAME_REAL","#form.realname#","ALL")#" addnewline="no">
+    output = "#Replace(temp, "NAME_REAL", form.realname, "ALL")#" addnewline="no">
     
 <cffile action="read" file="/opt/hermes/tmp/#customtrans3#_gpg_template" variable="temp">
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_gpg_template"
-    output = "#REReplace("#temp#","NAME_EMAIL","#getrecipientdetails.recipient#","ALL")#" addnewline="no">
+    output = "#Replace(temp, "NAME_EMAIL", getrecipientdetails.recipient, "ALL")#" addnewline="no">
     
 <cffile action="read" file="/opt/hermes/tmp/#customtrans3#_gpg_template" variable="temp">
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_gpg_template"
-    output = "#REReplace("#temp#","PASS_PHRASE","#password1#","ALL")#" addnewline="no">
+    output = "#Replace(temp, "PASS_PHRASE", password1, "ALL")#" addnewline="no">
     
 <!--- CREATE GPG TEMPLATE ENDS HERE --->
 
@@ -112,7 +131,7 @@ file = "#FiletoDelete#">
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_export_import_pgp_key.sh"
-    output = "#REReplace("#temp1#","THE-PASSWORD","#password1#","ALL")#" addnewline="no">
+    output = "#Replace(temp1, "THE-PASSWORD", keyPasswordQuoted, "ALL")#" addnewline="no">
     
 <cfexecute name = "/bin/chmod"
 arguments="+x /opt/hermes/tmp/#customtrans3#_export_import_pgp_key.sh"

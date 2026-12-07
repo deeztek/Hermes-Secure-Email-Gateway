@@ -66,6 +66,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
 <cfset session.m = "">
 
+<cfinclude template="./inc/unsafe_text_chars.cfm">
+
 <!--- ALERTS --->
 <cfset alerts = {
   "1":  {type:"success", msg:"Score override added successfully"},
@@ -81,7 +83,9 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   "12": {type:"danger",  msg:"This rule is system-managed and cannot be edited or deleted (defines a Hermes architectural decision)"},
   "13": {type:"danger",  msg:"Score overrides for DKIM_*, ADSP, and SPF_* rules have no effect because the underlying SpamAssassin plugins are disabled in Hermes. See the warning callout for details and the authoritative verifier for each protocol."},
   "14": {type:"danger",  msg:"SpamAssassin rejected this override, so it was not added. Your other settings are unaffected."},
-  "15": {type:"danger",  msg:"SpamAssassin rejected this change, so the override keeps its previous value. Your other settings are unaffected."}
+  "15": {type:"danger",  msg:"SpamAssassin rejected this change, so the override keeps its previous value. Your other settings are unaffected."},
+  "16": {type:"danger",  msg:"The Test Name may only contain letters, numbers and underscores (up to 128 characters)"},
+  "17": {type:"danger",  msg:"The Description cannot be longer than 255 characters or contain line breaks or any of these characters: " & EncodeForHTML(unsafeTextShown)}
 }>
 
 <cfif structKeyExists(alerts, toString(m))>
@@ -106,6 +110,17 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <!--- Validate test name --->
   <cfif NOT StructKeyExists(form, "parameter") OR trim(form.parameter) is "">
     <cfset session.m = 2>
+    <cflocation url="view_score_overrides.cfm" addtoken="no">
+  </cfif>
+
+  <!--- The test name is written into SpamAssassin's local.cf as
+       "score NAME value": a rule name only. --->
+  <cfif REFind("^[A-Za-z0-9_]{1,128}$", trim(form.parameter)) EQ 0>
+    <cfset session.m = 16>
+    <cflocation url="view_score_overrides.cfm" addtoken="no">
+  </cfif>
+  <cfif REFind(unsafeTextRegex, StructKeyExists(form,'description') ? form.description : '') GT 0 OR Len(trim(StructKeyExists(form,'description') ? form.description : '')) GT 255>
+    <cfset session.m = 17>
     <cflocation url="view_score_overrides.cfm" addtoken="no">
   </cfif>
 
@@ -199,6 +214,10 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <!--- Validate score --->
     <cfif NOT StructKeyExists(form, "edit_value") OR trim(form.edit_value) is "">
       <cfset session.m = 5>
+      <cflocation url="view_score_overrides.cfm" addtoken="no">
+    </cfif>
+    <cfif REFind(unsafeTextRegex, StructKeyExists(form,'edit_description') ? form.edit_description : '') GT 0 OR Len(trim(StructKeyExists(form,'edit_description') ? form.edit_description : '')) GT 255>
+      <cfset session.m = 17>
       <cflocation url="view_score_overrides.cfm" addtoken="no">
     </cfif>
     <cfif NOT IsNumeric(form.edit_value)>

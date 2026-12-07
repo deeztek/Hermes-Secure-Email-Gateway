@@ -143,6 +143,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       redirect never happens and the alert never fires.
 --->
 
+<cfinclude template="./inc/unsafe_text_chars.cfm">
+
 <!--- ---- add an alias ---- --->
 <cfif action is "add_alias">
   <cfset theName = Trim(form.alias_name)>
@@ -164,6 +166,19 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   </cfif>
   <cfif theType is "spf" AND theSource is "">
     <cfset session.m = 61>
+    <cflocation url="view_network_aliases.cfm" addtoken="no">
+  </cfif>
+
+  <!--- Name and description are free text shown in the console and inside
+       onclick handlers. The SPF hostname is passed to dig as an argument:
+       a host name only. --->
+  <cfif REFind(unsafeTextRegex, theName) GT 0 OR Len(theName) GT 128
+        OR REFind(unsafeTextRegex, theDesc) GT 0 OR Len(theDesc) GT 255>
+    <cfset session.m = 76>
+    <cflocation url="view_network_aliases.cfm" addtoken="no">
+  </cfif>
+  <cfif theType is "spf" AND (Len(theSource) GT 253 OR REFind("^[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9_])?(\.[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9_])?)+\.?$", theSource) EQ 0)>
+    <cfset session.m = 77>
     <cflocation url="view_network_aliases.cfm" addtoken="no">
   </cfif>
 
@@ -218,8 +233,25 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfset session.m = 60>
     <cflocation url="view_network_aliases.cfm" addtoken="no">
   </cfif>
+  <cfif theType is not "static" AND theType is not "spf">
+    <cfset session.m = 60>
+    <cflocation url="view_network_aliases.cfm" addtoken="no">
+  </cfif>
   <cfif theType is "spf" AND theSource is "">
     <cfset session.m = 61>
+    <cflocation url="view_network_aliases.cfm" addtoken="no">
+  </cfif>
+
+  <!--- Name and description are free text shown in the console and inside
+       onclick handlers. The SPF hostname is passed to dig as an argument:
+       a host name only. --->
+  <cfif REFind(unsafeTextRegex, theName) GT 0 OR Len(theName) GT 128
+        OR REFind(unsafeTextRegex, theDesc) GT 0 OR Len(theDesc) GT 255>
+    <cfset session.m = 76>
+    <cflocation url="view_network_aliases.cfm" addtoken="no">
+  </cfif>
+  <cfif theType is "spf" AND (Len(theSource) GT 253 OR REFind("^[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9_])?(\.[A-Za-z0-9_]([A-Za-z0-9_-]*[A-Za-z0-9_])?)+\.?$", theSource) EQ 0)>
+    <cfset session.m = 77>
     <cflocation url="view_network_aliases.cfm" addtoken="no">
   </cfif>
 
@@ -500,6 +532,24 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <!--- ==================================================================
       ALERTS
       ================================================================== --->
+<cfif m is "76">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"></button>
+    <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+    <cfoutput>The Name (up to 128 characters) and Description (up to 255 characters) cannot contain line breaks or any of these characters: #EncodeForHTML(unsafeTextShown)#. Nothing was changed.</cfoutput>
+  </div>
+  <cfset session.m = 0>
+</cfif>
+
+<cfif m is "77">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"></button>
+    <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+    <cfoutput>The SPF hostname must be a host name (letters, digits, hyphens, underscores and dots), for example <strong>_spf.google.com</strong>. Nothing was changed.</cfoutput>
+  </div>
+  <cfset session.m = 0>
+</cfif>
+
 <cfif m is "60">
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"></button>
@@ -850,12 +900,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                 </button>
               </cfif>
               <button type="button" class="btn btn-warning btn-sm"
-                      onclick="openEditAlias(#id#, '#JSStringFormat(name)#', '#JSStringFormat(description)#', '#JSStringFormat(source_type)#', '#JSStringFormat(source_value)#', #enabled#)"
+                      onclick="openEditAlias(#id#, '#encodeForJavaScript(name)#', '#encodeForJavaScript(description)#', '#encodeForJavaScript(source_type)#', '#encodeForJavaScript(source_value)#', #enabled#)"
                       title="Edit">
                 <i class="fas fa-edit"></i>
               </button>
               <button type="button" class="btn btn-danger btn-sm"
-                      onclick="openDeleteAlias(#id#, '#JSStringFormat(name)#')"
+                      onclick="openDeleteAlias(#id#, '#encodeForJavaScript(name)#')"
                       title="Delete">
                 <i class="fas fa-trash"></i>
               </button>

@@ -44,7 +44,7 @@ Below that is the **My Mail Filters** card. If you haven't created any filters y
 ## Creating a rule
 
 1. Click **Add Filter** at the top of the page. A large dialog opens.
-2. In the **Filter Name** field, give the filter a short label that will remind you later what it does — for example, *Newsletters to folder* or *Manager to Important*.
+2. In the **Filter Name** field, give the filter a short label that will remind you later what it does, for example *Newsletters to folder* or *Manager to Important*. The name cannot contain `<` `>` `"` `` ` `` `$` `\` or line breaks.
 3. In **Match Type**, pick either:
    - **Match ALL conditions (AND)** — every condition has to match before the filter fires. Use this when you want to be specific (for example, *From contains "@example.com" AND Subject contains "Invoice"*).
    - **Match ANY condition (OR)** — the filter fires as soon as one condition matches. Use this when you want a wider net (for example, *From contains "alice@" OR From contains "bob@"*).

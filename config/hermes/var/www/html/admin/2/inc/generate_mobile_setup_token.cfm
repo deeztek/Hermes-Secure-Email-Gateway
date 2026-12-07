@@ -81,6 +81,11 @@ or send email. Wrappers handle their own UX flow.
     <cfexit method="exitTemplate">
 </cfif>
 
+<cfinclude template="unsafe_text_chars.cfm">
+<cfif REFind(unsafeTextRegex, _mstDisplayName) GT 0 OR REFind(unsafeTextRegex, _mstLabel) GT 0>
+    <cfset mstError = "The name and label cannot contain these characters: " & unsafeTextShown & " or line breaks.">
+    <cfexit method="exitTemplate">
+</cfif>
 <cfif _mstLabel EQ "" OR Len(_mstLabel) GT 100>
     <cfset mstError = "Label must be 1–100 characters.">
     <cfexit method="exitTemplate">

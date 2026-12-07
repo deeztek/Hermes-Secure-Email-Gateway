@@ -220,6 +220,18 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       <br><br><code><cfoutput>#HTMLEditFormat(session.cmdOutput)#</cfoutput></code>
     </cfif>
   </div>
+<cfelseif m EQ 84>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    Display Name and the Personal Information fields cannot contain these characters: <code>&lt; &gt; &quot; ` $ \</code> or line breaks. Apostrophes, ampersands and accented letters are fine.
+  </div>
+<cfelseif m EQ 85>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    The Timezone is not valid. Choose one from the list.
+  </div>
 <cfelseif m EQ 99>
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -327,6 +339,15 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Delegates Not Updated</h4>
     <p class="mb-0">The delegates could not be saved. Reload the page and try again.</p>
+  </div>
+<cfelseif m EQ 67>
+  <cfset dlgTarget = StructKeyExists(session, "delegatesTarget") ? session.delegatesTarget : "">
+  <cfset session.delegatesTarget = "">
+  <cfset session.delegatesCount = "">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Folder Permissions Not Written</h4>
+    <p class="mb-0">The delegates of <cfoutput><strong>#HTMLEditFormat(dlgTarget)#</strong></cfoutput> were saved, but their folder permissions could not be written to the mailbox. Until they are, a delegate you removed may still have access. Check that the <strong>hermes_dovecot</strong> container is running, then click <strong>Actions &gt; Delegates</strong> on the mailbox and <strong>Rebuild Access</strong>.</p>
   </div>
 <cfelseif m EQ 66>
   <cfset dlgTarget = StructKeyExists(session, "delegatesTarget") ? session.delegatesTarget : "">
@@ -788,7 +809,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                 while the rest of the domain relays. --->
           <!--- data-search is the domain alone. The Domain filter below matches
                 this column exactly, anchored at both ends, and without this the
-                badge would put "deeztek.net Hybrid" in the cell's search text
+                badge would put "domain.tld Hybrid" in the cell's search text
                 and the filter would match nothing. Same trap the Delivery
                 filter hit. --->
           <td data-search="#HTMLEditFormat(domain)#">

@@ -223,7 +223,7 @@ $(document).ready(function () {
                                     <i class="fas fa-edit"></i>
                                 </a>
                                 <button type="button" class="btn btn-sm btn-danger"
-                                    onclick="if(confirm('Delete the #(Len(department_label) ? department_label : 'domain default')# signature for #JSStringFormat(domain)#?')) { window.location='org_signature_delete.cfm?id=#id#'; }"
+                                    onclick="if(confirm('Delete the #EncodeForJavaScript(Len(department_label) ? department_label : 'domain default')# signature for #EncodeForJavaScript(domain)#?')) { window.location='org_signature_delete.cfm?id=#id#'; }"
                                     title="Delete">
                                     <i class="fas fa-trash-alt"></i>
                                 </button>

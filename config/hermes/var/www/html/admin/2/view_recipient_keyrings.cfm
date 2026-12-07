@@ -671,6 +671,31 @@ You are attempting to import a Public Key when you have Private selected in the 
 </cfif>
 
 
+<cfif #m# is "29">
+
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+    <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+    <cfinclude template="./inc/unsafe_text_chars.cfm">
+    <cfoutput>The Recipient Real Name cannot contain #EncodeForHTML(unsafeTextShown)# or control characters, and is at most 255 characters (Error Code: #m#)</cfoutput>
+  </div>
+
+  <cfset session.m = 0>
+
+</cfif>
+
+<cfif #m# is "30">
+
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+    <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+    <cfoutput>The password cannot contain line breaks, tabs or other control characters (Error Code: #m#)</cfoutput>
+  </div>
+
+  <cfset session.m = 0>
+
+</cfif>
+
 <!--- ERROR MESSAGES END HERE --->
     
 <span>
@@ -1078,10 +1103,18 @@ You are attempting to import a Public Key when you have Private selected in the 
   
   <cfelseif StructKeyExists(form, "realname")>
   
+<cfinclude template="./inc/unsafe_text_chars.cfm">
 <cfif #form.realname# is "">
 
 
 <cfset session.m = 26>
+<cfoutput>
+<cflocation url="view_recipient_keyrings.cfm?type=#url.type#&id=#form.recipient_id#" addtoken="no">
+</cfoutput>
+
+<cfelseif REFind(unsafeTextRegex, form.realname) GT 0 OR Len(form.realname) GT 255>
+
+<cfset session.m = 29>
 <cfoutput>
 <cflocation url="view_recipient_keyrings.cfm?type=#url.type#&id=#form.recipient_id#" addtoken="no">
 </cfoutput>
@@ -1190,6 +1223,13 @@ You are attempting to import a Public Key when you have Private selected in the 
   <cfif NOT ( len(form.password1) GTE 10)>
 
   <cfset session.m = 2>
+  <cfoutput>
+  <cflocation url="view_recipient_keyrings.cfm?type=#url.type#&id=#form.recipient_id#" addtoken="no">
+  </cfoutput>
+
+  <cfelseif REFind("[\x00-\x1F\x7F]", form.password1) GT 0>
+
+  <cfset session.m = 30>
   <cfoutput>
   <cflocation url="view_recipient_keyrings.cfm?type=#url.type#&id=#form.recipient_id#" addtoken="no">
   </cfoutput>
@@ -1347,6 +1387,14 @@ You are attempting to import a Public Key when you have Private selected in the 
         <cflocation url="view_recipient_keyrings.cfm?type=#url.type#&id=#form.recipient_id#" addtoken="no">
         </cfoutput>
 
+    <cfelseif REFind("[\x00-\x1F\x7F]", form.password1) GT 0>
+
+      <cfset step=0>
+      <cfset session.m = 30>
+      <cfoutput>
+        <cflocation url="view_recipient_keyrings.cfm?type=#url.type#&id=#form.recipient_id#" addtoken="no">
+        </cfoutput>
+
     <cfelse>
 
       <cfset step=2>
@@ -1433,7 +1481,15 @@ You are attempting to import a Public Key when you have Private selected in the 
          nameconflict="makeunique">
          
     <cfset OriginalFileName = #cffile.serverFile# />
-    <cfset theKeyringName = rereplace(OriginalFileName, "[^A-Za-z0-9._]+", "", "all")>
+    <!--- The file name goes into import scripts: use one made here, never
+         the browser's. At most 1 MB. --->
+    <cfif cffile.fileSize GT 1048576>
+      <cfset FileDelete("/opt/hermes/tmp/#OriginalFileName#")>
+      <cfthrow message="not accepted: larger than 1 MB">
+    </cfif>
+    <cfset keyExt = LCase(REReplace(ListLast(OriginalFileName, "."), "[^A-Za-z0-9]", "", "ALL"))>
+    <cfif Len(keyExt) LT 1 OR Len(keyExt) GT 8 OR ListLen(OriginalFileName, ".") LT 2><cfset keyExt = "key"></cfif>
+    <cfset theKeyringName = "key_" & LCase(Replace(CreateUUID(), "-", "", "ALL")) & "." & keyExt>
 
     <cffile action="rename" 
     source="/opt/hermes/tmp/#OriginalFileName#" 

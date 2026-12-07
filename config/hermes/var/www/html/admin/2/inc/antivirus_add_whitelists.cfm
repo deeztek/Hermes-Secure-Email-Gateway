@@ -50,7 +50,14 @@ You should have received a copy of the Hermes Secure Email Gateway Pro Edition L
     
   <cfelseif #whitelist# is not "">
 
-   <cfset step=1>
+   <!--- ClamAV signature names only: the entry is written into local.ign2 --->
+   <cfif REFind("^[A-Za-z0-9][A-Za-z0-9._:-]{0,254}$", whitelist) GT 0>
+     <cfset step=1>
+   <cfelse>
+     <cfset step=0>
+     <cfset session.invalid=#session.invalid#+1>
+     <cfset session.invalid_entry="#session.invalid_entry# #EncodeForHTML(whitelist)#<br>">
+   </cfif>
 
 
 <cfif #step# is "1">
@@ -58,7 +65,7 @@ You should have received a copy of the Hermes Secure Email Gateway Pro Edition L
     <!--- CHECK IF WHITELIST ENTRY EXISTS --->
     <cfoutput>
      <cfquery name="checkentry" datasource="hermes">
-     select parameter, module from parameters2 where parameter = '#whitelist#' and module = 'clamav-bypass'
+     select parameter, module from parameters2 where parameter = <cfqueryparam cfsqltype="cf_sql_varchar" value="#whitelist#"> and module = 'clamav-bypass'
      </cfquery>
      </cfoutput>
 
@@ -71,12 +78,12 @@ You should have received a copy of the Hermes Secure Email Gateway Pro Edition L
 insert into parameters2
 (parameter, module, active, applied)
 values
-('#whitelist#', 'clamav-bypass', '1', '1')
+(<cfqueryparam cfsqltype="cf_sql_varchar" value="#whitelist#">, 'clamav-bypass', '1', '1')
 </cfquery>
 </cfoutput>
 
 <cfset session.success=#session.success#+1>
-<cfset session.success_entry="#session.success_entry# #whitelist#<br>">
+<cfset session.success_entry="#session.success_entry# #EncodeForHTML(whitelist)#<br>">
          
    
    <cfelseif #checkentry.recordcount# GTE 1>
@@ -84,14 +91,14 @@ values
      <cfset step=0>
      <cfset session.errormessage=3>
      <cfset session.exists=#session.exists#+1>
-     <cfset session.exists_entry="#session.exists_entry# #whitelist#<br>">
+     <cfset session.exists_entry="#session.exists_entry# #EncodeForHTML(whitelist)#<br>">
    
 
 <cfelse>
 
 <cfset session.errormessage=3>
 <cfset session.invalid=#session.invalid#+1>
-<cfset session.invalid_entry="#session.invalid_entry# #whitelist#<br>">
+<cfset session.invalid_entry="#session.invalid_entry# #EncodeForHTML(whitelist)#<br>">
 
 <!--- /CFIF checkentry.recordcount --->
 </cfif>

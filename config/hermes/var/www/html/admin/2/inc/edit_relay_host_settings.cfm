@@ -49,15 +49,15 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
         enabled='1',
         applied='2',
         action='APPLY'
-    WHERE id='#get_relayhost_id.id#'
+    WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_relayhost_id.id#">
     </cfquery>
 
     <!--- Update relayhost child parameter with hostname and port --->
     <cfquery name="updaterelayhost" datasource="hermes">
     UPDATE parameters
     SET
-        parameter='[#form.relayhost#]:#form.relayhost_port#',
-        name='#form.relayhost#',
+        parameter=<cfqueryparam cfsqltype="cf_sql_varchar" value="[#form.relayhost#]:#form.relayhost_port#">,
+        name=<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.relayhost#">,
         enabled='1',
         applied='2',
         action='APPLY'
@@ -75,13 +75,13 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
                 enabled='1',
                 applied='2',
                 action='APPLY'
-            WHERE id='#get_smtp_tls_security_level_id.id#'
+            WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_tls_security_level_id.id#">
             </cfquery>
 
             <cfquery name="updatetlschild" datasource="hermes">
             UPDATE parameters
             SET
-                parameter='#form.relayhost_tls_mode#',
+                parameter=<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.relayhost_tls_mode#">,
                 enabled='1',
                 applied='2',
                 action='APPLY'
@@ -96,7 +96,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
                 enabled='0',
                 applied='2',
                 action='APPLY'
-            WHERE id='#get_smtp_tls_security_level_id.id#'
+            WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_tls_security_level_id.id#">
             </cfquery>
 
             <cfquery name="disabletlschild" datasource="hermes">
@@ -122,7 +122,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
             enabled='1',
             applied='2',
             action='APPLY'
-        WHERE id='#get_smtp_sasl_auth_enable_id.id#'
+        WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_sasl_auth_enable_id.id#">
         </cfquery>
 
         <!--- Enable smtp_sasl_auth child and set to yes --->
@@ -144,7 +144,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
             enabled='1',
             applied='2',
             action='APPLY'
-        WHERE id='#get_smtp_sasl_password_maps_id.id#'
+        WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_sasl_password_maps_id.id#">
         </cfquery>
 
         <!--- Clear plaintext credentials from parameters (legacy) --->
@@ -154,7 +154,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
             name='',
             applied='2',
             action='APPLY'
-        WHERE id='#get_smtp_sasl_password_maps_id.id#'
+        WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_sasl_password_maps_id.id#">
         </cfquery>
 
         <!--- Encrypt and store credentials in system_settings. The rows are
@@ -205,7 +205,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
             enabled='0',
             applied='2',
             action='APPLY'
-        WHERE id='#get_smtp_sasl_auth_enable_id.id#'
+        WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_sasl_auth_enable_id.id#">
         </cfquery>
 
         <!--- Disable smtp_sasl_auth child and set to no --->
@@ -227,7 +227,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
             enabled='0',
             applied='2',
             action='APPLY'
-        WHERE id='#get_smtp_sasl_password_maps_id.id#'
+        WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_sasl_password_maps_id.id#">
         </cfquery>
 
         <!--- Clear plaintext credentials from parameters (legacy) --->
@@ -237,7 +237,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
             name='',
             applied='2',
             action='APPLY'
-        WHERE id='#get_smtp_sasl_password_maps_id.id#'
+        WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_sasl_password_maps_id.id#">
         </cfquery>
 
         <!--- Clear encrypted credentials from system_settings --->
@@ -275,7 +275,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
         enabled='0',
         applied='2',
         action='APPLY'
-    WHERE id='#get_relayhost_id.id#'
+    WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_relayhost_id.id#">
     </cfquery>
 
     <!--- Clear relayhost child parameter and disable it --->
@@ -298,7 +298,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
         enabled='0',
         applied='2',
         action='APPLY'
-    WHERE id='#get_smtp_sasl_auth_enable_id.id#'
+    WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_sasl_auth_enable_id.id#">
     </cfquery>
 
     <!--- Disable smtp_sasl_auth child --->
@@ -320,7 +320,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
         enabled='0',
         applied='2',
         action='APPLY'
-    WHERE id='#get_smtp_sasl_password_maps_id.id#'
+    WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_sasl_password_maps_id.id#">
     </cfquery>
 
     <!--- Clear plaintext credentials from parameters (legacy) --->
@@ -331,7 +331,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
         enabled='0',
         applied='2',
         action='APPLY'
-    WHERE id='#get_smtp_sasl_password_maps_id.id#'
+    WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_sasl_password_maps_id.id#">
     </cfquery>
 
     <!--- Clear encrypted credentials from system_settings --->
@@ -361,7 +361,7 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
             enabled='0',
             applied='2',
             action='APPLY'
-        WHERE id='#get_smtp_tls_security_level_id.id#'
+        WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_tls_security_level_id.id#">
         </cfquery>
 
         <cfquery name="disabletlschild" datasource="hermes">

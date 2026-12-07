@@ -212,6 +212,48 @@ Settings stored in parameters2 + dns_forwarders table.
     <cflocation url="view_dns_resolver.cfm" addtoken="no">
   </cfif>
 
+  <!--- Host name and value are written into Unbound's local.conf inside
+       quotes (local-data: "host. IN TYPE value"), so each part must be
+       exactly what its record type allows and nothing more. --->
+  <cfset dnsHostRe = "([A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?\.)*[A-Za-z0-9_]([A-Za-z0-9_-]{0,61}[A-Za-z0-9_])?\.?">
+  <cfset localValueOk = true>
+  <cfif Len(localHost) GT 253 OR REFind("^" & dnsHostRe & "$", localHost) EQ 0>
+    <cfset session.m = 11>
+    <cfset session.dnsError = "The hostname may only contain letters, digits, hyphens, underscores and dots.">
+    <cflocation url="view_dns_resolver.cfm" addtoken="no">
+  </cfif>
+  <cfswitch expression="#UCase(localType)#">
+    <cfcase value="A">
+      <cfset localValueOk = REFind("^((25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])\.){3}(25[0-5]|2[0-4][0-9]|1[0-9][0-9]|[1-9]?[0-9])$", localValue) GT 0>
+    </cfcase>
+    <cfcase value="AAAA">
+      <cfset localValueOk = REFind("^[0-9A-Fa-f:.]{2,45}$", localValue) GT 0 AND Find(":", localValue) GT 0>
+    </cfcase>
+    <cfcase value="CNAME,PTR">
+      <cfset localValueOk = Len(localValue) LTE 253 AND REFind("^" & dnsHostRe & "$", localValue) GT 0>
+    </cfcase>
+    <cfcase value="MX">
+      <cfset localValueOk = REFind("^[0-9]{1,5} +" & dnsHostRe & "$", localValue) GT 0>
+    </cfcase>
+    <cfcase value="TXT">
+      <!--- Surrounding double quotes are allowed (the generator removes and
+           re-adds them); quotes, backslashes and line breaks inside are not. --->
+      <cfset localTxtInner = REReplace(localValue, '^"+|"+$', "", "ALL")>
+      <cfset localValueOk = Len(localTxtInner) GT 0 AND Len(localTxtInner) LTE 1024 AND REFind("[""'\\\x00-\x1F\x7F]", localTxtInner) EQ 0>
+    </cfcase>
+  </cfswitch>
+  <cfif NOT localValueOk>
+    <cfset session.m = 11>
+    <cfset session.dnsError = "The value is not valid for a #UCase(localType)# record. A: IPv4 address. AAAA: IPv6 address. CNAME/PTR: host name. MX: priority and host name (10 mail.domain.tld). TXT: text without quotes, backslashes or line breaks, up to 1024 characters.">
+    <cflocation url="view_dns_resolver.cfm" addtoken="no">
+  </cfif>
+  <cfinclude template="unsafe_text_chars.cfm">
+  <cfif REFind(unsafeTextRegex, localDesc) GT 0 OR Len(localDesc) GT 255>
+    <cfset session.m = 11>
+    <cfset session.dnsError = "The description cannot be longer than 255 characters or contain line breaks or any of these characters: #unsafeTextShown#">
+    <cflocation url="view_dns_resolver.cfm" addtoken="no">
+  </cfif>
+
   <cftry>
     <cfquery datasource="hermes">
       INSERT IGNORE INTO dns_local_records (hostname, record_type, value, enabled, description)

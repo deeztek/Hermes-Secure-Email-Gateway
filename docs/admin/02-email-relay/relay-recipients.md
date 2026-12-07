@@ -124,6 +124,9 @@ auto-detected and skipped, and unknown columns are ignored.
 See [LDAP RemoteAuth § Adding RemoteAuth users in bulk](../01-system/ldap-remoteauth.md#adding-remoteauth-users-in-bulk--csv-format)
 for the full CSV format reference.
 
+A row whose First or Last name contains `<` `>` `"` `` ` `` `$` `\` or a line break is not added; the
+result lists those rows so they can be corrected and added again.
+
 The Add form also accepts the same per-recipient stack of options as
 the Edit Options modal (SVF policy, quarantine notifications, etc.) —
 those defaults are written to every new row in one shot.

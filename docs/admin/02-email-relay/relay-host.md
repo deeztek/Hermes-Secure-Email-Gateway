@@ -103,7 +103,10 @@ Accepts:
 - **FQDN** — validated by the email-trick (`IsValid("email",
   "bob@<host>")`)
 
-Trimmed before storage. The address is stored on its own (in
+Spaces around the address are removed. Anything that is not a host name
+or an IP address (for example a URL, or a value with a port) is refused.
+
+The address is stored on its own (in
 `parameters.name`) and also formatted into the Postfix-required
 bracketed literal `[host]:port` (in `parameters.parameter`) so that
 Postfix skips MX lookups and connects directly. Brackets are always
@@ -146,6 +149,10 @@ password input is masked-and-replaceable: it is rendered blank with
 the first 4 characters of the stored value shown beneath as a hint
 (`abcd*****`), and a blank submit keeps the existing encrypted value.
 Set a new value to rotate.
+
+> **Important:** the Username cannot contain spaces, colons, line breaks
+> or any of `<` `>` `"` `` ` `` `$` `\`. The Password cannot contain line breaks or
+> other control characters.
 
 The handler reads `/opt/hermes/keys/hermes.key`, encrypts both fields
 (`AES` / `Base64`), and writes the ciphertext into `system_settings`.

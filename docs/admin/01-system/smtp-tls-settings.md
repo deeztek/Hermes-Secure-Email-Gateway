@@ -217,7 +217,7 @@ recipient domain.
 |---|---|
 | **Domain** | Recipient domain (`example.com`) or domain-and-subdomains pattern (`.example.com` — leading dot matches all subdomains) |
 | **Encryption Mode** | Currently always **Mandatory** (`encrypt`) for manually-added rows. Per-row mode tunables are tracked but not exposed. |
-| **Note** | Free-text description shown in the row |
+| **Note** | Free-text description shown in the row; up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks |
 
 Adding a row generates `/etc/postfix/tls_policy` (via
 `generate_tls_policy.cfm`), runs `postmap` to compile it into a hash

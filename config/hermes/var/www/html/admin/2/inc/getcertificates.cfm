@@ -18,6 +18,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     along with Hermes Secure Email Gateway Community Edition.  If not, see <https://www.gnu.org/licenses/agpl.html>.
 --->
 
+<cfparam name="form.search" default="">
+<!--- Search box text: length cap. --->
+<cfif Len(form.search) GT 255>
+    <cfset form.search = "">
+</cfif>
+
 <cfif #form.request# is "1">
 
     <!--- Exclude SAN certificates (mailbox domain certs managed automatically via

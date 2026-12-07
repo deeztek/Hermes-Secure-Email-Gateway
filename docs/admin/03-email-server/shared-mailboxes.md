@@ -166,7 +166,7 @@ sync.
 |---|---|
 | **Domain** | Dropdown of mailbox-type domains (`domains.type = 'mailbox'`). The Address Prefix suffix updates live to show the full address. |
 | **Address Prefix** | Local-part of the email. Validated against `^[a-z0-9._-]+$` — only lowercase letters, digits, dots, hyphens, underscores. |
-| **Display Name** | Free-form text shown as the mailbox's `name` and in the table. Required. |
+| **Display Name** | Text shown as the mailbox's `name` and in the table. Required. Cannot contain `<` `>` `"` `` ` `` `$` `\` or line breaks. |
 | **Quota (GB)** | Mailbox quota. Accepts decimals (e.g., `0.5`). Stored as bytes via `Round(quota_gb * 1024^3)`. |
 | **Auto-Subscribe** | When `Yes` (default), the shared mailbox appears automatically in each member's IMAP folder list. When `No`, members have to manually subscribe to `Shared/<address>` in their client. |
 | **Initial Members** | Checkbox list of user mailboxes in the selected domain (filtered live as the Domain dropdown changes). Optional — you can grant access later. |

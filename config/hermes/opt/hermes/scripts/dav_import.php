@@ -41,6 +41,10 @@ const NC_ROOT = '/var/www/html';
 const UA = 'Hermes-SEG-DAV-Import/1.0';
 const DEFAULT_CAL_NAMES = ['personal', 'default', 'calendar', 'home', 'events'];
 const DEFAULT_AB_NAMES = ['personal', 'default', 'contacts', 'addressbook', 'card'];
+const MAX_RESPONSE = 64 << 20;
+// Hermes' own Docker network when the container's address cannot be read
+// (docker-compose.yml, IPV4SUBNET default). See stackNetworks().
+const DEFAULT_STACK_NET = '172.16.32.0';
 
 final class DavAuthError extends RuntimeException {}
 final class DavError extends RuntimeException {}
@@ -50,6 +54,9 @@ final class DavError extends RuntimeException {}
 // ---------------------------------------------------------------------------
 
 final class Dav {
+    /** Origins ("scheme://host:port") requests may go to. See allow(). */
+    private array $origins = [];
+
     public function __construct(
         private string $user,
         private string $pass,
@@ -58,12 +65,33 @@ final class Dav {
     ) {}
 
     /**
+     * Allow requests to the origin of $url. Called for the admin's DAV Server
+     * URL and Contacts URL, and for the target of a /.well-known/ redirect.
+     * Nothing else the source server names (other redirects, hrefs in its
+     * answers) can take the import, or the DAV login, to another server.
+     */
+    public function allow(string $url): void {
+        if ($url !== '') {
+            $this->origins[originOf($url)] = true;
+        }
+    }
+
+    /**
      * One request. Redirects are followed by hand (curl drops a custom method
      * or the credentials on some of them), at most 5, never from https to
-     * http. Returns [status, body, finalUrl].
+     * http. Every hop must stay on an allowed origin and on an address that
+     * is not this stack's own (checkAddress). Returns [status, body, finalUrl].
      */
     public function request(string $method, string $url, ?string $body = null, ?string $depth = null): array {
         for ($hop = 0; $hop < 6; $hop++) {
+            $origin = originOf($url);
+            if (!isset($this->origins[$origin])) {
+                throw new DavError("The DAV server sent the import to another server ($origin). Only the server in the DAV Server URL and Contacts URL is used.");
+            }
+            $p = parse_url($url);
+            $host = trim($p['host'], '[]');
+            $port = (int)($p['port'] ?? (strtolower($p['scheme']) === 'https' ? 443 : 80));
+            $ip = checkAddress($host);
             $ch = curl_init($url);
             $headers = ['User-Agent: ' . UA];
             if ($body !== null) {
@@ -85,14 +113,25 @@ final class Dav {
                 CURLOPT_SSL_VERIFYPEER => $this->verify,
                 CURLOPT_SSL_VERIFYHOST => $this->verify ? 2 : 0,
                 CURLOPT_PROTOCOLS => CURLPROTO_HTTP | CURLPROTO_HTTPS,
+                // Connect to the address checkAddress() approved, so a second
+                // DNS answer cannot point the request somewhere else.
+                CURLOPT_RESOLVE => ["$host:$port:" . (str_contains($ip, ':') ? "[$ip]" : $ip)],
+                // A source answer larger than MAX_RESPONSE is refused rather
+                // than read into memory.
+                CURLOPT_NOPROGRESS => false,
+                CURLOPT_XFERINFOFUNCTION => fn($c, $dlTotal, $dlNow) => ($dlTotal > MAX_RESPONSE || $dlNow > MAX_RESPONSE) ? 1 : 0,
             ]);
             if ($body !== null) {
                 curl_setopt($ch, CURLOPT_POSTFIELDS, $body);
             }
             $raw = curl_exec($ch);
             if ($raw === false) {
+                $errno = curl_errno($ch);
                 $err = curl_error($ch);
                 curl_close($ch);
+                if ($errno === CURLE_ABORTED_BY_CALLBACK) {
+                    throw new DavError("The answer from $url is larger than " . (MAX_RESPONSE >> 20) . ' MB.');
+                }
                 throw new DavError("Could not connect to $url: $err");
             }
             $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
@@ -106,6 +145,11 @@ final class Dav {
                 $next = absUrl($url, trim($m[1]));
                 if (str_starts_with($url, 'https:') && !str_starts_with($next, 'https:')) {
                     throw new DavError("Refusing a redirect from https to http ($next)");
+                }
+                // RFC 6764: /.well-known/caldav|carddav may point at another
+                // server, which then becomes allowed. No other redirect can.
+                if (str_starts_with((string)parse_url($url, PHP_URL_PATH), '/.well-known/')) {
+                    $this->allow($next);
                 }
                 $url = $next;
                 continue;
@@ -124,6 +168,96 @@ final class Dav {
             . '<d:prop>' . $props . '</d:prop></d:propfind>';
         return $this->request('PROPFIND', $url, $xml, $depth);
     }
+}
+
+/** "scheme://host:port" of an http(s) URL; anything else is refused. */
+function originOf(string $url): string {
+    $p = parse_url($url);
+    $scheme = strtolower((string)($p['scheme'] ?? ''));
+    if (!is_array($p) || !isset($p['host']) || ($scheme !== 'http' && $scheme !== 'https')) {
+        throw new DavError("Not an http or https URL: $url");
+    }
+    $port = (int)($p['port'] ?? ($scheme === 'https' ? 443 : 80));
+    return $scheme . '://' . strtolower($p['host']) . ':' . $port;
+}
+
+/**
+ * The /24 networks this container is on (Hermes' Docker network), from its
+ * own addresses, plus the default one.
+ */
+function stackNetworks(): array {
+    static $nets = null;
+    if ($nets === null) {
+        $nets = [DEFAULT_STACK_NET => true];
+        foreach (@gethostbynamel((string)gethostname()) ?: [] as $own) {
+            $nets[long2ip(ip2long($own) & 0xFFFFFF00)] = true;
+        }
+    }
+    return array_keys($nets);
+}
+
+/** True for an address the importer must never connect to. */
+function blockedAddress(string $ip): bool {
+    $bin = @inet_pton($ip);
+    if ($bin === false) {
+        return true;
+    }
+    if (strlen($bin) === 16) {
+        // IPv4-mapped: judge the IPv4 address.
+        if (str_starts_with($bin, str_repeat("\0", 10) . "\xff\xff")) {
+            return blockedAddress((string)inet_ntop(substr($bin, 12)));
+        }
+        $b0 = ord($bin[0]);
+        return $bin === str_repeat("\0", 16)                 // ::
+            || $bin === str_repeat("\0", 15) . "\1"          // ::1
+            || ($b0 === 0xfe && (ord($bin[1]) & 0xc0) === 0x80) // fe80::/10 link-local
+            || $b0 === 0xff;                                 // multicast
+    }
+    $n = ip2long($ip);
+    $in = fn(string $net, int $bits) => ($n >> (32 - $bits)) === (ip2long($net) >> (32 - $bits));
+    if ($in('0.0.0.0', 8) || $in('127.0.0.0', 8) || $in('169.254.0.0', 16)
+        || $in('224.0.0.0', 4) || $in('255.255.255.255', 32)) {
+        return true;
+    }
+    foreach (stackNetworks() as $net) {
+        if ($in($net, 24)) {
+            return true;
+        }
+    }
+    return false;
+}
+
+/**
+ * Resolve $host and refuse it if ANY of its addresses is loopback,
+ * link-local (cloud metadata), multicast or on Hermes' own Docker network:
+ * a source server must not be able to point the import at the containers
+ * next to it. Private LAN ranges stay allowed, for on-premises servers.
+ * Returns the address to connect to.
+ */
+function checkAddress(string $host): string {
+    if (filter_var($host, FILTER_VALIDATE_IP)) {
+        $ips = [$host];
+    } else {
+        $ips = [];
+        foreach (@dns_get_record($host, DNS_A | DNS_AAAA) ?: [] as $r) {
+            $ips[] = $r['ip'] ?? $r['ipv6'] ?? '';
+        }
+        foreach (@gethostbynamel($host) ?: [] as $ip) {
+            $ips[] = $ip;
+        }
+        $ips = array_values(array_unique(array_filter($ips)));
+    }
+    if (!$ips) {
+        throw new DavError("Could not resolve $host.");
+    }
+    foreach ($ips as $ip) {
+        if (blockedAddress($ip)) {
+            throw new DavError("$host resolves to $ip, an address the import does not connect to (this server, its containers, link-local or loopback).");
+        }
+    }
+    // IPv4 first: the containers usually have no IPv6 route.
+    usort($ips, fn($a, $b) => str_contains($a, ':') <=> str_contains($b, ':'));
+    return $ips[0];
 }
 
 function absUrl(string $base, string $href): string {
@@ -148,7 +282,7 @@ function samePath(string $a, string $b): bool {
 /** Parse a 207 multistatus into [[href, DOMXPath, DOMElement response], ...]. */
 function multistatus(string $body): array {
     $doc = new DOMDocument();
-    if ($body === '' || !@$doc->loadXML($body, LIBXML_NONET | LIBXML_COMPACT | LIBXML_PARSEHUGE)) {
+    if ($body === '' || !@$doc->loadXML($body, LIBXML_NONET | LIBXML_COMPACT)) {
         return [];
     }
     $xp = new DOMXPath($doc);
@@ -595,6 +729,8 @@ function runJob(string $jobDir, string $statusPath): int {
         $cardUrl = $read('carddav_url') ?: $calUrl;
         $target = $read('target');
         $dav = new Dav($read('user'), (string)file_get_contents("$jobDir/pw"), $read('verify') !== 'no');
+        $dav->allow($calUrl);
+        $dav->allow($cardUrl);
 
         $sel = readSelection($jobDir);
 
@@ -657,6 +793,8 @@ function probeJob(string $jobDir): int {
         $calUrl = $read('caldav_url');
         $cardUrl = $read('carddav_url') ?: $calUrl;
         $dav = new Dav($read('user'), (string)file_get_contents("$jobDir/pw"), $read('verify') !== 'no', 20);
+        $dav->allow($calUrl);
+        $dav->allow($cardUrl);
         $sel = readSelection($jobDir);
 
         bootNextcloud();

@@ -62,6 +62,8 @@ The third exists because the mail containers run with `net.ipv6.conf.all.disable
 | `spf` | Resolved from a DNS TXT record, for example `_spf.google.com`. Follows `include:` and `redirect=` within the SPF specification's ten-lookup limit |
 | `static` | A hand-entered list. Nothing resolves it |
 
+For `spf`, the value must be a host name, for example `_spf.google.com`. The alias name and description are up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks.
+
 Enabling an SPF alias resolves it immediately. **Resolve Now** on a row resolves that one alias on demand.
 
 ## Changes apply themselves

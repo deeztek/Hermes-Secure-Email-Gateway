@@ -90,6 +90,7 @@ You should have received a copy of the Hermes Secure Email Gateway Pro Edition L
   "5":{type:"danger", msg:"You cannot enable the firewall unless the IP you are accessing the system with is in the allowed list with <strong>Allow to Hermes Admin</strong> set to <strong>YES</strong>."},
   "6":{type:"danger", msg:"The IP Address you are attempting to add already exists."},
   "7":{type:"danger", msg:"The IP Address you are attempting to add is invalid."},
+  "8":{type:"danger", msg:"The Note can be at most 255 characters and cannot contain these characters: &lt; &gt; &quot; ` $ \ or line breaks."},
   "20":{type:"danger", msg:"Missing required form fields."},
   "33":{type:"success", msg:"IP Address edited and settings applied successfully."},
   "34":{type:"success", msg:"IP Address deleted and settings applied successfully."},

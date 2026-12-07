@@ -5,6 +5,7 @@ Auto-applies: regenerates Nginx config and redirects to preload_restart_nginx.cf
 --->
 
 <cfinclude template="./validate_ip_address.cfm">
+<cfinclude template="./unsafe_text_chars.cfm">
 
 <!--- ClientIP is set globally in Application.cfc from X-Forwarded-For header --->
 
@@ -35,6 +36,14 @@ Auto-applies: regenerates Nginx config and redirects to preload_restart_nginx.cf
   <cfparam name="form.ip_hermesadmin" default="yes">
   <cfparam name="form.ip_ciphermailadmin" default="yes">
   <cfparam name="form.ip_note" default="">
+  <cfif NOT ListFind("yes,no", form.ip_hermesadmin) OR NOT ListFind("yes,no", form.ip_ciphermailadmin)>
+    <cfset session.m = 20>
+    <cflocation url="view_console_firewall.cfm" addtoken="no">
+  </cfif>
+  <cfif Len(form.ip_note) GT 255 OR REFind(unsafeTextRegex, form.ip_note) GT 0>
+    <cfset session.m = 8>
+    <cflocation url="view_console_firewall.cfm" addtoken="no">
+  </cfif>
 
   <!--- Insert --->
   <cfquery datasource="hermes">
@@ -84,6 +93,14 @@ Auto-applies: regenerates Nginx config and redirects to preload_restart_nginx.cf
   <cfparam name="form.ip_hermesadmin" default="yes">
   <cfparam name="form.ip_ciphermailadmin" default="yes">
   <cfparam name="form.ip_note" default="">
+  <cfif NOT ListFind("yes,no", form.ip_hermesadmin) OR NOT ListFind("yes,no", form.ip_ciphermailadmin)>
+    <cfset session.m = 20>
+    <cflocation url="view_console_firewall.cfm" addtoken="no">
+  </cfif>
+  <cfif Len(form.ip_note) GT 255 OR REFind(unsafeTextRegex, form.ip_note) GT 0>
+    <cfset session.m = 8>
+    <cflocation url="view_console_firewall.cfm" addtoken="no">
+  </cfif>
 
   <!--- Update --->
   <cfquery datasource="hermes">

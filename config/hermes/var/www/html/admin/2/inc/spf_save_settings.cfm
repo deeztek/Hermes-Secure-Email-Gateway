@@ -23,6 +23,18 @@ Expects: form.spfenabled, and when enabled: form.debuglevel, form.testonly,
     <cflocation url="view_spf_settings.cfm" addtoken="no">
   </cfif>
 
+  <!--- Each value is written into policyd-spf.conf: only the options the
+       form offers are accepted. --->
+  <cfif NOT ListFind("-1,0,1,2,3,4", form.debuglevel)
+    OR NOT ListFind("1,2", form.testonly)
+    OR NOT ListFind("Fail,SPF_Not_Pass,Softfail,Null,False,No_Check", form.helo_reject)
+    OR NOT ListFind("Fail,SPF_Not_Pass,Softfail,False,No_Check", form.mail_from_reject)
+    OR NOT ListFind("True,False", form.permerror_reject)
+    OR NOT ListFind("True,False", form.temperror_defer)>
+    <cfset session.m = 20>
+    <cflocation url="view_spf_settings.cfm" addtoken="no">
+  </cfif>
+
   <!--- Update SPF enabled --->
   <cfquery datasource="hermes">
     UPDATE parameters SET enabled = '1', applied = '1'

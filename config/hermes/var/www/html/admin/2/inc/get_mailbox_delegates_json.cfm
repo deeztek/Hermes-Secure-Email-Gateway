@@ -17,6 +17,9 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     along with Hermes Secure Email Gateway Community Edition.  If not, see <https://www.gnu.org/licenses/agpl.html>.
 --->
 
+<cfcontent type="application/json; charset=utf-8" reset="true">
+<cfheader name="X-Content-Type-Options" value="nosniff">
+
 <!---
 GET MAILBOX DELEGATES JSON (#427) - AJAX endpoint for the Delegates modal.
 Expects form.id (owner mailbox id). Returns the current delegates, the

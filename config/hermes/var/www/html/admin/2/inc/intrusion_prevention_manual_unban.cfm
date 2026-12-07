@@ -26,7 +26,11 @@
             <cfset jailToUnban = "">
         </cfif>
 
-        <cfif REFind(pattern, ipToUnban) GT 0>
+        <!--- The jail name is passed to fail2ban-client as an argument: a jail
+             name only (letters, digits, dot, dash, underscore). --->
+        <cfif len(jailToUnban) AND REFind("^[A-Za-z0-9_.-]{1,64}$", jailToUnban) EQ 0>
+            <cfset arrayAppend(failedUnbans, ipToUnban & " (invalid jail name)")>
+        <cfelseif REFind(pattern, ipToUnban) GT 0>
 
             <cftry>
                 <cfif len(jailToUnban)>

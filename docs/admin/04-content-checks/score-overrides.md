@@ -75,9 +75,9 @@ an Edit / Delete modal pair.
 
 | Field | Stored as | Notes |
 | --- | --- | --- |
-| Test Name | `spam_settings.parameter` | The SpamAssassin rule name, uppercase with underscores (e.g. `BAYES_99`, `HTML_MESSAGE`, `FREEMAIL_FROM`) |
+| Test Name | `spam_settings.parameter` | The SpamAssassin rule name, uppercase with underscores (e.g. `BAYES_99`, `HTML_MESSAGE`, `FREEMAIL_FROM`). Letters, digits and underscores only, up to 128 characters |
 | Score | `spam_settings.value` | Numeric, validated `-999 <= value <= 999`. Set to `0` to neuter the rule |
-| Description | `spam_settings.description` | Free-text label that surfaces in the DataTable; optional |
+| Description | `spam_settings.description` | Free-text label that surfaces in the DataTable; optional; up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks |
 
 Add validates: Test Name non-blank, Score numeric and in range, the
 `(parameter)` natural key not already present, and the rule name

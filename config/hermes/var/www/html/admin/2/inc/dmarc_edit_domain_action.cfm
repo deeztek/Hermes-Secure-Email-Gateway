@@ -13,10 +13,19 @@ Expects: form.id, form.domain, form.note
   <cflocation url="view_dmarc_settings.cfm" addtoken="no">
 </cfif>
 
-<!--- Validate domain format (reject IP addresses) --->
-<cfset tempemail = "bob@#form.domain#">
+<!--- Note: free text shown in the console --->
+<cfinclude template="./unsafe_text_chars.cfm">
+<cfparam name="form.note" default="">
+<cfif REFind(unsafeTextRegex, form.note) GT 0 OR Len(trim(form.note)) GT 255>
+  <cfset session.m = 21>
+  <cflocation url="view_dmarc_settings.cfm" addtoken="no">
+</cfif>
+
+<!--- Validate domain format (host name only; it is written into the
+     OpenDMARC ignore list) --->
+<cfset form.domain = LCase(trim(form.domain))>
 <cfset ip_pattern = "^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\/\d{1,2})?$">
-<cfif NOT IsValid("email", tempemail) OR REFind(ip_pattern, form.domain)>
+<cfif Len(form.domain) GT 253 OR REFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", form.domain) EQ 0 OR REFind(ip_pattern, form.domain)>
   <cfset session.m = 17>
   <cflocation url="view_dmarc_settings.cfm" addtoken="no">
 </cfif>

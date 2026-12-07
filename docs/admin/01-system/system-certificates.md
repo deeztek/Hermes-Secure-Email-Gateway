@@ -188,6 +188,13 @@ Certificate** modal:
 | Unencrypted Key (PEM) | Private key — must be **unencrypted** (no passphrase). Encrypted keys are rejected because nginx / Postfix cannot prompt for a passphrase at startup. |
 | Root & Intermediate CA Certificates (PEM) | Chain — root + intermediates concatenated, leaf-omitted |
 
+> **Important:** the Certificate field and the Root and Intermediate field
+> must each contain at least one PEM certificate, and the Unencrypted Key
+> field must hold an unencrypted PEM private key that `openssl` can read.
+> Text around the PEM blocks, such as the `Bag Attributes` lines that
+> `openssl pkcs12` adds, is allowed. Otherwise the import is refused and
+> nothing is saved.
+
 On save, Hermes writes four files under `/opt/hermes/ssl/`:
 
 ```
@@ -207,7 +214,9 @@ expandable row preview.
 For admins who want to use their own CA but don't have a key+CSR yet.
 The modal collects DN fields (Country, State, Locality, Organization,
 Department) plus a **Certificate purpose** radio toggle that drives the
-rest of the form:
+rest of the form. Country must be exactly 2 letters. State, Locality,
+Organization and Department can be up to 64 characters and cannot contain
+`<` `>` `"` `` ` `` `$` `\`, the hash sign or line breaks.
 
 | Purpose | CN source | SANs |
 |---|---|---|

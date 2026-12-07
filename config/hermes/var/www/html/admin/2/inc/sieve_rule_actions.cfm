@@ -38,6 +38,8 @@ Form payload (add_rule / edit_rule):
 
 <!--- Validation helper. Returns "" if OK, otherwise an error code (string)
      that maps to a session.m message. Reads form fields directly. --->
+<cfinclude template="./unsafe_text_chars.cfm">
+
 <cffunction name="validatePayload" returntype="string" output="false">
     <cfset var condFields = formArray("cond_field_", "cond_count")>
     <cfset var condTypes  = formArray("cond_type_", "cond_count")>
@@ -53,6 +55,10 @@ Form payload (add_rule / edit_rule):
         <cfreturn "10">
     </cfif>
     <cfif Len(trim(form.rule_name)) GT 255>
+        <cfreturn "10">
+    </cfif>
+    <!--- Shown in the page and written as a comment into the Sieve script --->
+    <cfif REFind(unsafeTextRegex, trim(form.rule_name)) GT 0>
         <cfreturn "10">
     </cfif>
 

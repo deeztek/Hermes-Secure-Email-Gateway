@@ -50,7 +50,7 @@ The firewall is **purely an nginx allow/deny block** rendered into the per-conso
 | `firewall.ip` | Single IP address (no CIDR — see the validation note below) |
 | `firewall.hermesadmin` | `'yes'` / `'no'` — include this IP in the `/admin/` allow list |
 | `firewall.ciphermailadmin` | `'yes'` / `'no'` — include this IP in the `/ciphermail/` allow list |
-| `firewall.note` | Free-text annotation surfaced in the table |
+| `firewall.note` | Free-text annotation surfaced in the table; up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks |
 | `firewall.datetime` | Last-modified timestamp |
 | `parameters2` row where `parameter='firewall_status' AND module='firewall'` | Master switch — `enabled` or `disabled` |
 

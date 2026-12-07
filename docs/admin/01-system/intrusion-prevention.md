@@ -117,6 +117,8 @@ Whitelist entries are static CIDR ranges that fail2ban's `ignoreip` directive tr
 | IPv6 single | `::1` | `inc/validate_ip_address_ipv6.cfm` regex |
 | IPv6 CIDR | `fe80::/10` | IPv6 regex + numeric prefix 0–128 |
 
+The description on a whitelist entry or a network alias entry is up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks.
+
 The three protected entries (localhost v4, localhost v6, the Docker `172.16.0.0/12` block) are seeded on install and the delete handler refuses to remove them. The `172.16.0.0/12` entry exists because internal container-to-container traffic shows up in dovecot/authelia logs as coming from the Docker bridge — without it, an Authelia auth_request loop or a Dovecot LMTP redelivery could end up self-banning the gateway. The lock icon on those rows in the table reflects this.
 
 ## Manual Ban and Manual Unban

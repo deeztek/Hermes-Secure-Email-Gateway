@@ -45,6 +45,14 @@ For now we just write the row; the milter wiring is a separate step.
 <cfset enabledFlag = (Trim(form.enabled) EQ "1") ? 1 : 0>
 
 <!--- VALIDATION --->
+<!--- The department label is shown on the pages and in a JavaScript
+     confirm; see unsafe_text_chars.cfm. --->
+<cfinclude template="unsafe_text_chars.cfm">
+<cfif Len(deptRaw) GT 100 OR REFind(unsafeTextRegex, deptRaw) GT 0>
+    <cfset session.org_sig_msg = "<strong>Save failed.</strong> The Department can be up to 100 characters and cannot contain " & EncodeForHTML(unsafeTextShown) & " or line breaks.">
+    <cfset session.org_sig_msg_type = "danger">
+    <cflocation url="../edit_org_signature.cfm#(mode EQ 'edit' ? '?id=' & rowId : '')#" addtoken="no">
+</cfif>
 <cfif domainId LTE 0>
     <cfset session.org_sig_msg = "<strong>Save failed.</strong> A domain is required.">
     <cfset session.org_sig_msg_type = "danger">

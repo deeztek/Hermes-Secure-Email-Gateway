@@ -28,7 +28,7 @@ The page is a thin CRUD over a 3-column table:
 |---|---|
 | `id` | PK |
 | `keyserver` | Hostname only, e.g. `keys.openpgp.org` |
-| `note` | Free-text label, e.g. "Primary keyserver" |
+| `note` | Free-text label, e.g. "Primary keyserver"; up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks |
 
 Three actions:
 

@@ -114,6 +114,18 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfset session.m_addpgp = 3>
     <cflocation url="view_ext_add_pgp_keyring.cfm?email=#URLEncodedFormat(url.email)#" addtoken="no">
   </cfif>
+  <cfif Compare(form.password1, form.password2) NEQ 0>
+    <cfset session.m_addpgp = 4>
+    <cflocation url="view_ext_add_pgp_keyring.cfm?email=#URLEncodedFormat(url.email)#" addtoken="no">
+  </cfif>
+  <cfif REFind("[\x00-\x1F\x7F]", form.password1) GT 0>
+    <cfset session.m_addpgp = 9>
+    <cflocation url="view_ext_add_pgp_keyring.cfm?email=#URLEncodedFormat(url.email)#" addtoken="no">
+  </cfif>
+  <cfif NOT ListFind("2048,4096", form.encryption)>
+    <cfset session.m_addpgp = 10>
+    <cflocation url="view_ext_add_pgp_keyring.cfm?email=#URLEncodedFormat(url.email)#" addtoken="no">
+  </cfif>
 
   <cfset password1 = form.password1>
 
@@ -145,8 +157,16 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
   <!--- Upload key file --->
   <cftry>
-    <cffile action="upload" filefield="thekeyfile" destination="/opt/hermes/tmp/" nameconflict="overwrite">
-    <cfset theKeyringName = "/opt/hermes/tmp/#cffile.serverFile#">
+    <!--- The import scripts get a name made here (never the browser's) and
+         look for it in /opt/hermes/tmp. At most 1 MB. --->
+    <cffile action="upload" filefield="thekeyfile" destination="/opt/hermes/tmp/" nameconflict="makeunique"
+        accept=".asc,.gpg,.key,.pgp" strict="false" result="keyUpload">
+    <cfif keyUpload.fileSize GT 1048576>
+      <cfset FileDelete("/opt/hermes/tmp/#keyUpload.serverFile#")>
+      <cfthrow message="key file larger than 1 MB">
+    </cfif>
+    <cfset theKeyringName = "key_" & LCase(Replace(CreateUUID(), "-", "", "ALL")) & "." & LCase(keyUpload.serverFileExt)>
+    <cffile action="rename" source="/opt/hermes/tmp/#keyUpload.serverFile#" destination="/opt/hermes/tmp/#theKeyringName#">
 
     <cfinclude template="./inc/import_keyring.cfm">
     <cfset session.m_pgpk = 6>
@@ -189,7 +209,16 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 </cfif>
 <cfif m is 8>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    <h4><i class="icon fa fa-ban"></i> Error</h4><p>Failed to import PGP key. Please check the logs.</p></div>
+    <h4><i class="icon fa fa-ban"></i> Error</h4><p>Failed to import PGP key. The PGP Key File must be a .asc, .gpg, .key or .pgp file of at most 1 MB. Please check the logs.</p></div>
+</cfif>
+
+<cfif m is 9>
+  <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Validation Error</h4><p>The passphrase cannot contain line breaks, tabs or other control characters.</p></div>
+</cfif>
+<cfif m is 10>
+  <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Validation Error</h4><p>Please choose a Key Size from the list.</p></div>
 </cfif>
 
 <!--- TOOLBAR --->

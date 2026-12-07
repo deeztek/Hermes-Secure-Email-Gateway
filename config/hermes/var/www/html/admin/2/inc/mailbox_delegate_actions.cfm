@@ -70,7 +70,7 @@ with neither box ticked removes that delegate.
 <cfif action is "rebuild_mailbox_delegates">
     <cfset ownerUser = dlgOwnerUser>
     <cfinclude template="sync_mailbox_delegate_acl.cfm">
-    <cfset session.m = 66>
+    <cfset session.m = dlgSyncOk ? 66 : 67>
     <cflocation url="view_mailboxes.cfm" addtoken="no">
 </cfif>
 
@@ -243,19 +243,24 @@ with neither box ticked removes that delegate.
 <!--- Files and subscriptions. The first call rewrites the ACLs and drops
      the first lost delegate's subscriptions; any further lost delegate
      needs its own unsubscribe pass. --->
+<cfset dlgAllSynced = true>
 <cfif dlgAclChanged>
     <cfif ListLen(dlgLostFullAccess) EQ 0>
         <cfset ownerUser = dlgOwnerUser>
         <cfinclude template="sync_mailbox_delegate_acl.cfm">
+        <cfset dlgAllSynced = dlgSyncOk>
     <cfelse>
         <cfloop list="#dlgLostFullAccess#" index="dlgLostUser">
             <cfset ownerUser = dlgOwnerUser>
             <cfset delegateUnsubscribe = dlgLostUser>
             <cfinclude template="sync_mailbox_delegate_acl.cfm">
+            <cfset dlgAllSynced = dlgAllSynced AND dlgSyncOk>
         </cfloop>
     </cfif>
 </cfif>
 
 <cfset session.delegatesCount = StructCount(dlgWanted)>
-<cfset session.m = 63>
+<!--- Saved, but the folder files were not written: a removed delegate may
+     still have access on disk. Say so instead of "Delegates Updated". --->
+<cfset session.m = dlgAllSynced ? 63 : 67>
 <cflocation url="view_mailboxes.cfm" addtoken="no">

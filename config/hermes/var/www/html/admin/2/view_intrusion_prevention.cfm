@@ -352,6 +352,13 @@ $(document).ready(function() {
 
 <!--- Add Whitelist Entry --->
 <cfif action EQ "add_whitelist">
+    <!--- Description: free text shown in the console --->
+    <cfinclude template="./inc/unsafe_text_chars.cfm">
+    <cfparam name="form.whitelist_description" default="">
+    <cfif REFind(unsafeTextRegex, form.whitelist_description) GT 0 OR Len(trim(form.whitelist_description)) GT 255>
+        <cfset session.m = "ip_whitelist_desc">
+        <cflocation url="view_intrusion_prevention.cfm" addtoken="no">
+    </cfif>
     <cfif StructKeyExists(form, "whitelist_ip") AND len(trim(form.whitelist_ip))>
         <cfset ipInput = trim(form.whitelist_ip)>
         <cfset isValidIP = false>
@@ -441,6 +448,13 @@ $(document).ready(function() {
      the alias's current ranges every time jail.local is written, so the
      whitelist follows the alias instead of a hand-pasted copy of it. --->
 <cfif action EQ "add_whitelist_alias">
+    <!--- Description: free text shown in the console --->
+    <cfinclude template="./inc/unsafe_text_chars.cfm">
+    <cfparam name="form.alias_description" default="">
+    <cfif REFind(unsafeTextRegex, form.alias_description) GT 0 OR Len(trim(form.alias_description)) GT 255>
+        <cfset session.m = "ip_whitelist_desc">
+        <cflocation url="view_intrusion_prevention.cfm" addtoken="no">
+    </cfif>
     <cfif StructKeyExists(form, "alias_name") AND len(trim(form.alias_name))>
         <cfset theAlias = trim(form.alias_name)>
 
@@ -657,6 +671,16 @@ $(document).ready(function() {
     </div>
     <cfset session.m = 0>
     <cfset session.whitelist_hostbits = "">
+</cfif>
+
+<cfif m EQ "ip_whitelist_desc">
+    <cfinclude template="./inc/unsafe_text_chars.cfm">
+    <div class="alert alert-danger alert-dismissible">
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <h4><i class="icon fa fa-ban"></i> Invalid Description!</h4>
+        <cfoutput>The description cannot be longer than 255 characters or contain line breaks or any of these characters: #encodeForHTML(unsafeTextShown)#</cfoutput>
+    </div>
+    <cfset session.m = 0>
 </cfif>
 
 <cfif m EQ "ip_whitelist_invalid">
@@ -1132,7 +1156,7 @@ $(document).ready(function() {
                                     </cfif>
                                 </cfif>
                             </td>
-                            <td>#description#</td>
+                            <td>#encodeForHTML(description)#</td>
                             <td><cfif isProtected><span class="text-muted">N/A</span><cfelse>#DateFormat(created_at, "mm/dd/yyyy")# #TimeFormat(created_at, "HH:mm")#</cfif></td>
                         </tr>
                     </cfoutput>

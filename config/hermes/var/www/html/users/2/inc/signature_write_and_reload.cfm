@@ -183,7 +183,7 @@ session.signatureApplyError holds the error message if false.
      just replaces the inline map-only rebuild with the unified
      resolver so user toggling enabled=0 cleanly cascades to the
      org-sig fallback. --->
-<cfinclude template="../../admin/2/inc/signature_regen_map.cfm">
+<cfinclude template="../../../admin/2/inc/signature_regen_map.cfm">
 
 <cfcatch type="any">
     <cfset session.signatureApplySuccess = false>

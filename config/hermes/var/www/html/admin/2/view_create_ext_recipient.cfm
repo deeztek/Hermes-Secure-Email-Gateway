@@ -86,7 +86,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfset session.m_extcreate = 1>
     <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
   </cfif>
-  <cfif NOT IsValid("email", ext_email)>
+  <cfif NOT IsValid("email", ext_email) OR REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]{2,}$", ext_email) EQ 0>
     <cfset session.m_extcreate = 2>
     <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
   </cfif>
@@ -139,8 +139,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
         <cfset session.m_extcreate = 7>
         <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
       </cfif>
-      <cfif ext_pdf_password NEQ form.pdf_password2>
+      <cfif Compare(ext_pdf_password, form.pdf_password2) NEQ 0>
         <cfset session.m_extcreate = 8>
+        <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
+      </cfif>
+      <cfif REFind("[\x00-\x1F\x7F]", ext_pdf_password) GT 0>
+        <cfset session.m_extcreate = 12>
         <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
       </cfif>
     </cfif>
@@ -148,7 +152,11 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfif ext_pdf_mode is "backtosender">
       <cfset ext_pdf_password_age = trim(form.pdf_password_age)>
       <cfset ext_pdf_password_length = trim(form.pdf_password_length)>
-      <cfif NOT IsNumeric(ext_pdf_password_age) OR ext_pdf_password_age LT 15 OR ext_pdf_password_age GT 240>
+      <cfif NOT ListFind("16,20", ext_pdf_password_length)>
+        <cfset session.m_extcreate = 13>
+        <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
+      </cfif>
+      <cfif NOT IsValid("integer", ext_pdf_password_age) OR ext_pdf_password_age LT 15 OR ext_pdf_password_age GT 240>
         <cfset session.m_extcreate = 9>
         <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
       </cfif>
@@ -211,15 +219,23 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       <cfset session.m_extcreate = 7>
       <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
     </cfif>
-    <cfif ext_pdf_password NEQ form.pdf_password2>
+    <cfif Compare(ext_pdf_password, form.pdf_password2) NEQ 0>
       <cfset session.m_extcreate = 8>
+      <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
+    </cfif>
+    <cfif REFind("[\x00-\x1F\x7F]", ext_pdf_password) GT 0>
+      <cfset session.m_extcreate = 12>
       <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
     </cfif>
   </cfif>
   <cfif ext_pdf_mode is "backtosender">
     <cfset ext_pdf_password_age = trim(form.pdf_password_age)>
     <cfset ext_pdf_password_length = trim(form.pdf_password_length)>
-    <cfif NOT IsNumeric(ext_pdf_password_age) OR ext_pdf_password_age LT 15 OR ext_pdf_password_age GT 240>
+    <cfif NOT ListFind("16,20", ext_pdf_password_length)>
+      <cfset session.m_extcreate = 13>
+      <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
+    </cfif>
+    <cfif NOT IsValid("integer", ext_pdf_password_age) OR ext_pdf_password_age LT 15 OR ext_pdf_password_age GT 240>
       <cfset session.m_extcreate = 9>
       <cflocation url="view_create_ext_recipient.cfm" addtoken="no">
     </cfif>
@@ -236,7 +252,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfif ext_email is ""><cfcontinue></cfif>
 
     <!--- Validate email format --->
-    <cfif NOT IsValid("email", ext_email)>
+    <cfif NOT IsValid("email", ext_email) OR REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]{2,}$", ext_email) EQ 0>
       <cfset skipped_list = ListAppend(skipped_list, ext_email & " (invalid format)")>
       <cfcontinue>
     </cfif>
@@ -285,7 +301,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 </cfif>
 <cfif m is 2>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    <h4><i class="icon fa fa-ban"></i> Validation Error</h4><p>Invalid email address format.</p></div>
+    <h4><i class="icon fa fa-ban"></i> Validation Error</h4><p>Invalid email address format. Use letters, digits and . _ % + - before the @.</p></div>
 </cfif>
 <cfif m is 3>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -318,6 +334,14 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <cfif m is 10>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Error</h4><p>An error occurred while creating the external recipient. Please check the logs.</p></div>
+</cfif>
+<cfif m is 12>
+  <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Validation Error</h4><p>PDF password cannot contain line breaks, tabs or other control characters.</p></div>
+</cfif>
+<cfif m is 13>
+  <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Validation Error</h4><p>Please choose a Password Length from the list.</p></div>
 </cfif>
 <cfif m is 11>
   <cfparam name="session.bulk_created" default="0">

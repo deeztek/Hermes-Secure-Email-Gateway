@@ -187,7 +187,7 @@ connection. Driven by:
 | **Mail Server Certificate** | Autocomplete against `system_certificates` (via `inc/getcertificates.cfm`). Selecting a row populates the four read-only fields below and writes the cert `id` into `parameters2`. Manage certificates on [System Certificates](../01-system/system-certificates.md). |
 | **TLS Security Profile** | `Modern` (TLS 1.3 only) / `Intermediate` (TLS 1.2+, recommended) / `Legacy` (TLS 1.2+, broad compatibility) / `Custom`. Presets follow [Mozilla Server Side TLS](https://ssl-config.mozilla.org/) guidance. |
 | **Minimum TLS Version** | Auto-set by profile (read-only) when a preset is selected; editable in Custom mode. |
-| **SSL Cipher List** | Auto-set by profile (read-only) when a preset is selected; editable in Custom mode. The page's JS form-submit hook re-enables disabled fields before submit so their values are POSTed. The action handler's `cfswitch` then re-derives the canonical preset values defensively so the saved values always match the named profile. |
+| **SSL Cipher List** | Auto-set by profile (read-only) when a preset is selected; editable in Custom mode. A custom list may only contain letters, digits and `! + : @ . _ -`, without spaces, up to 1024 characters. The page's JS form-submit hook re-enables disabled fields before submit so their values are POSTed. The action handler's `cfswitch` then re-derives the canonical preset values defensively so the saved values always match the named profile. |
 
 `Intermediate` is the default and the only profile that ships with a
 non-empty cipher list. `Modern` deliberately leaves the cipher field

@@ -1053,7 +1053,8 @@ select selector, domain from dkim_sign where domain = <cfqueryparam cfsqltype="c
 
       <cfelseif #form.import_private_key# is not "">
         <!--- Validate PEM format - must contain BEGIN and END markers --->
-        <cfif NOT (FindNoCase("-----BEGIN", form.import_private_key) GT 0 AND FindNoCase("-----END", form.import_private_key) GT 0 AND FindNoCase("PRIVATE KEY-----", form.import_private_key) GT 0)>
+        <!--- One PEM RSA private key block and nothing else, at most 16 KB --->
+        <cfif Len(trim(form.import_private_key)) GT 16384 OR REFind("^-----BEGIN (RSA )?PRIVATE KEY-----[A-Za-z0-9+/=\s]+-----END (RSA )?PRIVATE KEY-----$", trim(form.import_private_key)) EQ 0>
           <cfset session.m = 11>
           <cfoutput>
           <cflocation url="edit_domain_dkim.cfm?id=#url.id#" addtoken="no">
@@ -1252,7 +1253,7 @@ select selector, domain from dkim_sign where domain = <cfqueryparam cfsqltype="c
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
     <h4><i class="icon fa fa-ban"></i> Oops!</h4>
-    <cfoutput>Error importing DKIM Key. The Private Key is not in valid PEM format. The key must contain -----BEGIN PRIVATE KEY----- or -----BEGIN RSA PRIVATE KEY----- header and footer</cfoutput>
+    <cfoutput>Error importing DKIM Key. The Private Key is not in valid PEM format. Paste one key (up to 16 KB) with its -----BEGIN PRIVATE KEY----- or -----BEGIN RSA PRIVATE KEY----- header and footer and nothing else</cfoutput>
   </div>
 
   <cfset session.m = 0>

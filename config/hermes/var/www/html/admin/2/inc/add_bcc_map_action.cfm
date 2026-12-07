@@ -43,6 +43,14 @@ Creates a sender or recipient BCC map entry.
 <!--- VALIDATE DESCRIPTION --->
 <cfparam name="form.description" default="">
 
+<!--- Free text shown in the console --->
+<cfinclude template="./unsafe_text_chars.cfm">
+<cfif REFind(unsafeTextRegex, form.description) GT 0 OR Len(Trim(form.description)) GT 255>
+    <cfset session.m = 15>
+    <cflocation url="view_bcc_maps.cfm" addtoken="no">
+</cfif>
+
+
 <!--- CHECK FOR DUPLICATE --->
 <cfquery name="checkDuplicate" datasource="hermes">
     SELECT id FROM bcc_maps

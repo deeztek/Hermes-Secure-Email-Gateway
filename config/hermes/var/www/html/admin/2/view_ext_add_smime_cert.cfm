@@ -117,6 +117,22 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfset session.m_addsmime = 3>
     <cflocation url="view_ext_add_smime_cert.cfm?email=#URLEncodedFormat(url.email)#" addtoken="no">
   </cfif>
+  <cfif Compare(form.password1, form.password2) NEQ 0>
+    <cfset session.m_addsmime = 4>
+    <cflocation url="view_ext_add_smime_cert.cfm?email=#URLEncodedFormat(url.email)#" addtoken="no">
+  </cfif>
+  <cfif REFind("[\x00-\x1F\x7F]", form.password1) GT 0>
+    <cfset session.m_addsmime = 11>
+    <cflocation url="view_ext_add_smime_cert.cfm?email=#URLEncodedFormat(url.email)#" addtoken="no">
+  </cfif>
+  <cfif NOT ListFind("365,730,1095,1460,1825", form.validity)
+      OR NOT ListFind("2048,4096", form.encryption)
+      OR NOT ListFind("sha256,sha512", form.algorithm)>
+    <cfset session.m_addsmime = 10>
+    <cflocation url="view_ext_add_smime_cert.cfm?email=#URLEncodedFormat(url.email)#" addtoken="no">
+  </cfif>
+  <!--- The recipient is the one looked up from the URL, never the posted id --->
+  <cfset form.recipient_id = getrecipient.id>
 
   <!--- Get CA details --->
   <cfset ca = form.ca>
@@ -163,8 +179,41 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cflocation url="view_ext_add_smime_cert.cfm?email=#URLEncodedFormat(url.email)#" addtoken="no">
   </cfif>
 
+  <cfif REFind("[\x00-\x1F\x7F]", form.import_password) GT 0>
+    <cfset session.m_addsmime = 11>
+    <cflocation url="view_ext_add_smime_cert.cfm?email=#URLEncodedFormat(url.email)#" addtoken="no">
+  </cfif>
+
+  <!--- Upload the PFX under a name made here (the browser's file name is
+       never used in the import script), .pfx/.p12 only, at most 1 MB. --->
+  <cfset theCertificateName = "ext_" & LCase(Replace(CreateUUID(), "-", "", "ALL")) & ".pfx">
+  <cfset pfxUploadOk = false>
+  <cftry>
+    <cffile action="upload" fileField="pfx" destination="/opt/hermes/tmp" nameconflict="makeunique"
+        accept=".pfx,.p12" strict="false" result="pfxUpload">
+    <cfif pfxUpload.fileSize GT 0 AND pfxUpload.fileSize LTE 1048576>
+      <cffile action="rename" source="/opt/hermes/tmp/#pfxUpload.serverFile#" destination="/opt/hermes/tmp/#theCertificateName#">
+      <cfset pfxUploadOk = true>
+    <cfelse>
+      <cfset FileDelete("/opt/hermes/tmp/#pfxUpload.serverFile#")>
+    </cfif>
+    <cfcatch type="any">
+      <cfif IsDefined("pfxUpload.serverFile") AND FileExists("/opt/hermes/tmp/#pfxUpload.serverFile#")>
+        <cftry><cfset FileDelete("/opt/hermes/tmp/#pfxUpload.serverFile#")><cfcatch type="any"></cfcatch></cftry>
+      </cfif>
+    </cfcatch>
+  </cftry>
+  <cfif NOT pfxUploadOk>
+    <cfset session.m_addsmime = 12>
+    <cflocation url="view_ext_add_smime_cert.cfm?email=#URLEncodedFormat(url.email)#" addtoken="no">
+  </cfif>
+
   <cfset recipient = getrecipient.email>
+  <cfset password1 = form.import_password>
   <cfset url.type = "2">
+  <!--- The recipient is the one looked up from the URL, never the posted id --->
+  <cfset url.id = getrecipient.id>
+  <cfset form.recipient_id = getrecipient.id>
 
   <cftry>
     <cfinclude template="./inc/import_certificate.cfm">
@@ -213,6 +262,19 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <cfif m is 9>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Error</h4><p>Failed to import S/MIME certificate. Please check the logs.</p></div>
+</cfif>
+
+<cfif m is 10>
+  <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Validation Error</h4><p>Please choose the Validity, Key Length and Algorithm from the lists.</p></div>
+</cfif>
+<cfif m is 11>
+  <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Validation Error</h4><p>The password cannot contain line breaks, tabs or other control characters.</p></div>
+</cfif>
+<cfif m is 12>
+  <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Validation Error</h4><p>The PFX File must be a .pfx or .p12 file of at most 1 MB.</p></div>
 </cfif>
 
 <!--- TOOLBAR --->

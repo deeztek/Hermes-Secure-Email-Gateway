@@ -159,6 +159,89 @@
       <cflocation url="view_directory_connections.cfm" addtoken="no">
     </cfif>
 
+    <!--- Field formats. The LDAP fields reach ldapsearch (shell-quoted in
+          schedule/directory_sync.cfm) and the pages; the REST fields reach
+          Google and Microsoft token requests. Each is held to what it can
+          legitimately contain. --->
+    <cfinclude template="unsafe_text_chars.cfm">
+    <cfset dcHostRegex = "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$">
+    <cfset dcGuidRegex = "^[0-9A-Fa-f]{8}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{4}-[0-9A-Fa-f]{12}$">
+    <cfset dcAttrRegex = "^[A-Za-z][A-Za-z0-9-]{0,63}$">
+    <cfset dcCtrlRegex = "[\x00-\x1F\x7F]">
+    <cfset dcFieldError = "">
+    <cfif Len(dcName) GT 100 OR REFind(unsafeTextRegex, dcName) GT 0>
+      <cfset dcFieldError = "The name can be up to 100 characters and cannot contain #unsafeTextShown# or line breaks.">
+    <cfelseif dcProvider IS "google">
+      <cfif NOT IsValid("email", Trim(form.google_subject)) OR REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$", Trim(form.google_subject)) EQ 0>
+        <cfset dcFieldError = "The super administrator to impersonate must be an e-mail address such as admin@domain.tld.">
+      </cfif>
+    <cfelseif dcProvider IS "graph">
+      <cfif REFind(dcGuidRegex, Trim(form.graph_tenant_id)) EQ 0 AND (REFind(dcHostRegex, Trim(form.graph_tenant_id)) EQ 0 OR Find(".", form.graph_tenant_id) EQ 0)>
+        <cfset dcFieldError = "The Directory (tenant) ID must be the tenant's GUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx) or its domain, such as domain.onmicrosoft.com.">
+      <cfelseif REFind(dcGuidRegex, Trim(form.graph_client_id)) EQ 0>
+        <cfset dcFieldError = "The Application (client) ID must be a GUID (xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx).">
+      <cfelseif REFind(dcCtrlRegex, form.graph_client_secret) GT 0 OR Len(form.graph_client_secret) GT 512>
+        <cfset dcFieldError = "The client secret cannot contain line breaks or other control characters.">
+      </cfif>
+    <cfelse>
+      <cfif Len(Trim(form.server_address)) GT 253
+            OR (REFind(dcHostRegex, Trim(form.server_address)) EQ 0 AND REFind("^\[[0-9A-Fa-f:.]{2,45}\]$", Trim(form.server_address)) EQ 0)>
+        <cfset dcFieldError = "The server address must be a host name or IP address (an IPv6 address goes in square brackets), without ldap:// or a port.">
+      <cfelseif Len(Trim(form.base_dn)) GT 1024 OR Find("=", form.base_dn) EQ 0 OR REFind(dcCtrlRegex, form.base_dn) GT 0>
+        <cfset dcFieldError = "The base DN must be a DN such as ou=users,dc=domain,dc=tld, without line breaks.">
+      <cfelseif Len(Trim(form.bind_dn)) AND (Len(Trim(form.bind_dn)) GT 1024 OR REFind(dcCtrlRegex, form.bind_dn) GT 0)>
+        <cfset dcFieldError = "The bind DN cannot be longer than 1024 characters or contain line breaks.">
+      <cfelseif REFind(dcAttrRegex, Trim(form.object_class)) EQ 0>
+        <cfset dcFieldError = "The object class must be a single LDAP class name, such as user or inetOrgPerson.">
+      <cfelseif REFind(dcAttrRegex, Trim(form.mail_attribute)) EQ 0>
+        <cfset dcFieldError = "The mail attribute must be a single LDAP attribute name, such as mail.">
+      <cfelseif Len(Trim(form.extra_filter))
+                AND (Len(Trim(form.extra_filter)) GT 1024 OR REFind(dcCtrlRegex, form.extra_filter) GT 0
+                     OR Left(Trim(form.extra_filter), 1) NEQ "(" OR Right(Trim(form.extra_filter), 1) NEQ ")"
+                     OR Len(REReplace(form.extra_filter, "[^(]", "", "ALL")) NEQ Len(REReplace(form.extra_filter, "[^)]", "", "ALL")))>
+        <cfset dcFieldError = "The extra filter must be one or more complete LDAP filter terms in parentheses, such as (department=Sales), without line breaks.">
+      <cfelseif REFind(dcCtrlRegex, form.bind_password) GT 0>
+        <cfset dcFieldError = "The bind password cannot contain line breaks or other control characters.">
+      </cfif>
+    </cfif>
+    <cfif Len(dcFieldError)>
+      <cfset session.m = "dc_error">
+      <cfset session.dcError = dcFieldError>
+      <cflocation url="view_directory_connections.cfm" addtoken="no">
+    </cfif>
+
+    <!--- Client certificate and key come as a pair: one without the other is
+          refused with a message, before any file is written. --->
+    <cfset dcHasCert = StructKeyExists(form, "client_cert_file") AND Len(form.client_cert_file)>
+    <cfset dcHasKey  = StructKeyExists(form, "client_key_file") AND Len(form.client_key_file)>
+    <cfif dcHasCert NEQ dcHasKey>
+      <cfset session.m = "dc_error">
+      <cfset session.dcError = "Upload the Client Certificate and the Client Key together. Nothing was saved.">
+      <cflocation url="view_directory_connections.cfm" addtoken="no">
+    </cfif>
+
+    <!--- Uploaded certificates and keys must be PEM files of reasonable size.
+          Anything else is deleted and the save stops with a message. --->
+    <cffunction name="dcCheckPem" returntype="void" output="false">
+      <cfargument name="path" type="string" required="true">
+      <cfargument name="kind" type="string" required="true">
+      <cfargument name="label" type="string" required="true">
+      <cfset var ok = false>
+      <cfset var txt = "">
+      <cfif FileExists(arguments.path) AND GetFileInfo(arguments.path).size LTE 1048576>
+        <cfset txt = FileRead(arguments.path, "utf-8")>
+        <cfif arguments.kind EQ "key">
+          <cfset ok = REFind("-----BEGIN (RSA |EC |ENCRYPTED )?PRIVATE KEY-----", txt) GT 0>
+        <cfelse>
+          <cfset ok = Find("-----BEGIN CERTIFICATE-----", txt) GT 0 AND REFind("PRIVATE KEY-----", txt) EQ 0>
+        </cfif>
+      </cfif>
+      <cfif NOT ok>
+        <cftry><cfif FileExists(arguments.path)><cffile action="delete" file="#arguments.path#"></cfif><cfcatch></cfcatch></cftry>
+        <cfthrow message="the #arguments.label# is not a PEM file (up to 1 MB) that starts with #(arguments.kind EQ 'key' ? '-----BEGIN PRIVATE KEY-----' : '-----BEGIN CERTIFICATE-----')#">
+      </cfif>
+    </cffunction>
+
     <!--- Mutual TLS for this directory (#335). Stored under
           /opt/hermes/certs/directories/, keyed by connection so two
           directories can hold different pairs. Written before the row exists
@@ -210,6 +293,7 @@
         <cffile action="upload" fileField="ca_cert_file" destination="#dcCertDir#"
                 nameConflict="makeunique" accept="application/x-x509-ca-cert,application/pkix-cert,application/x-pem-file,text/plain,.pem,.crt,.cer">
         <cfset dcUpCa  = cffile.serverFile>
+        <cfset dcCheckPem("#dcCertDir#/#dcUpCa#", "cert", "CA bundle")>
         <cfset dcNewCa = dcSlug & "_ca.pem">
         <cfif dcUpCa NEQ dcNewCa>
           <cfif FileExists("#dcCertDir#/#dcNewCa#")><cffile action="delete" file="#dcCertDir#/#dcNewCa#"></cfif>
@@ -225,7 +309,8 @@
     </cfif>
 
     <!--- Both or neither. Half a pair produces a handshake that fails in a
-          way that reads as a server problem. --->
+          way that reads as a server problem. Half a pair is refused before
+          any file is touched (see dcHasCert above). --->
     <cfif StructKeyExists(form, "client_cert_file") AND Len(form.client_cert_file)
       AND StructKeyExists(form, "client_key_file")  AND Len(form.client_key_file)>
       <cftry>
@@ -238,6 +323,15 @@
         <cffile action="upload" fileField="client_key_file" destination="#dcCertDir#"
                 nameConflict="makeunique" accept="application/x-pem-file,application/pkcs8,text/plain,.pem,.key">
         <cfset dcUpKey = cffile.serverFile>
+        <cftry>
+          <cfset dcCheckPem("#dcCertDir#/#dcUpCert#", "cert", "client certificate")>
+          <cfset dcCheckPem("#dcCertDir#/#dcUpKey#", "key", "client key")>
+          <cfcatch type="any">
+            <cftry><cfif FileExists("#dcCertDir#/#dcUpCert#")><cffile action="delete" file="#dcCertDir#/#dcUpCert#"></cfif><cfcatch></cfcatch></cftry>
+            <cftry><cfif FileExists("#dcCertDir#/#dcUpKey#")><cffile action="delete" file="#dcCertDir#/#dcUpKey#"></cfif><cfcatch></cfcatch></cftry>
+            <cfrethrow>
+          </cfcatch>
+        </cftry>
 
         <cfset dcNewCert = dcSlug & "_client.pem">
         <cfset dcNewKey  = dcSlug & "_client.key">

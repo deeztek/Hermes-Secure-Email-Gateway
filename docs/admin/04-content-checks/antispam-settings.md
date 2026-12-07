@@ -133,14 +133,15 @@ Rhyolite, so your relationship with that licence is your own.
 Single field, `sa_spam_subject_tag` in `spam_settings`. Substitutes
 into `50-user` via the `sa-spam-subject-tag` placeholder, which sets
 Amavis's `$sa_spam_subject_tag`. Default `[SUSPECTED SPAM]`. Required
-(empty value rejected with error 2). Only applied when
+(empty value rejected with error 2). Up to 64 characters, without quotes,
+backslashes, line breaks or any of `$` `<` `>` `` ` ``. Only applied when
 `sa_spam_modifies_subj = 1` (a fixed value in `spam_settings`, not
 exposed in the UI).
 
 ## Message Handling Policies card
 
 Four radio pairs, one per Amavis verdict category. Each row stores
-`D_DISCARD` or `D_BOUNCE` in `spam_settings.value` and substitutes
+`D_DISCARD` or `D_BOUNCE` (any other value is refused) in `spam_settings.value` and substitutes
 into `50-user` via `final-<category>-destiny`. Amavis acts on the
 value as follows:
 

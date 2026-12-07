@@ -34,6 +34,18 @@ dovecot.conf from template and reloads Dovecot.
     </cfcase>
     <!--- custom: use form values as submitted --->
 </cfswitch>
+
+<!--- Profile must be one of the four options. A custom cipher list is
+     written into dovecot.conf (ssl_cipher_list = ...): OpenSSL cipher-string
+     characters only, no spaces or line breaks. Nothing is saved otherwise. --->
+<cfset form.ssl_cipher_list = trim(form.ssl_cipher_list)>
+<cfif NOT ListFind("modern,intermediate,legacy,custom", form.ssl_profile)
+      OR Len(form.ssl_cipher_list) GT 1024
+      OR REFind("^[A-Za-z0-9!+:@._-]*$", form.ssl_cipher_list) EQ 0>
+    <cfset session.m = 10>
+    <cfset session.saveErrors = ["TLS: the profile must be one of the listed options and a custom cipher list may only contain letters, digits and ! + : @ . _ - (no spaces). Nothing was saved."]>
+    <cflocation url="view_email_server_settings.cfm" addtoken="no">
+</cfif>
 <cfparam name="form.mail_compression" default="yes">
 <cfparam name="form.compression_algorithm" default="lz4">
 <cfparam name="form.compression_level" default="3">

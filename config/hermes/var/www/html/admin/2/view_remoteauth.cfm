@@ -173,6 +173,30 @@ $(document).ready(function() {
 
 <!--- Update Global TLS Settings --->
 <cfif action EQ "update_tls_settings">
+<!--- An uploaded certificate or key must be a PEM file of reasonable size.
+     Anything else is deleted and the save stops with a message
+     (session.raError, shown by ra_error). --->
+<cffunction name="raCheckPem" returntype="void" output="false">
+    <cfargument name="path" type="string" required="true">
+    <cfargument name="kind" type="string" required="true"><!--- cert | key --->
+    <cfargument name="label" type="string" required="true">
+    <cfset var ok = false>
+    <cfset var txt = "">
+    <cfif FileExists(arguments.path) AND GetFileInfo(arguments.path).size LTE 1048576>
+        <cfset txt = FileRead(arguments.path, "utf-8")>
+        <cfif arguments.kind EQ "key">
+            <cfset ok = REFind("-----BEGIN (RSA |EC |ENCRYPTED )?PRIVATE KEY-----", txt) GT 0>
+        <cfelse>
+            <cfset ok = Find("-----BEGIN CERTIFICATE-----", txt) GT 0 AND REFind("PRIVATE KEY-----", txt) EQ 0>
+        </cfif>
+    </cfif>
+    <cfif NOT ok>
+        <cftry><cfif FileExists(arguments.path)><cffile action="delete" file="#arguments.path#"></cfif><cfcatch></cfcatch></cftry>
+        <cfset session.raError = "The #arguments.label# is not a PEM file (up to 1 MB) that starts with " & (arguments.kind EQ "key" ? "-----BEGIN PRIVATE KEY-----" : "-----BEGIN CERTIFICATE-----") & ". Nothing was changed.">
+        <cfthrow message="#session.raError#">
+    </cfif>
+</cffunction>
+
     <cftry>
         <!--- Handle CA certificate upload if provided --->
         <cfset caCertFilename = "">
@@ -216,6 +240,7 @@ $(document).ready(function() {
                 accept="application/x-x509-ca-cert,application/pkix-cert,application/x-pem-file,text/plain,.pem,.crt,.cer">
 
             <cfset caCertUploaded = cffile.serverFile>
+            <cfset raCheckPem("#certsDir#/#caCertUploaded#", "cert", "CA certificate")>
 
             <!--- Only now is the previous bundle expendable. --->
             <cfif caCertUploaded NEQ caCertTarget>
@@ -279,6 +304,20 @@ $(document).ready(function() {
                 nameConflict="makeunique"
                 accept="application/x-pem-file,application/pkcs8,text/plain,.pem,.key">
             <cfset clientKeyUploaded = cffile.serverFile>
+            <cftry>
+                <cfset raCheckPem("#certsDir#/#clientCertUploaded#", "cert", "client certificate")>
+                <cfcatch type="any">
+                    <cftry><cffile action="delete" file="#certsDir#/#clientKeyUploaded#"><cfcatch></cfcatch></cftry>
+                    <cfrethrow>
+                </cfcatch>
+            </cftry>
+            <cftry>
+                <cfset raCheckPem("#certsDir#/#clientKeyUploaded#", "key", "client key")>
+                <cfcatch type="any">
+                    <cftry><cffile action="delete" file="#certsDir#/#clientCertUploaded#"><cfcatch></cfcatch></cftry>
+                    <cfrethrow>
+                </cfcatch>
+            </cftry>
 
             <cfif clientCertUploaded NEQ clientCertTarget>
                 <cfif fileExists("#certsDir#/#clientCertTarget#")><cffile action="delete" file="#certsDir#/#clientCertTarget#"></cfif>
@@ -380,6 +419,12 @@ $(document).ready(function() {
 
 <!--- Add Mapping --->
 <cfif action EQ "add_mapping">
+    <cfinclude template="./inc/remoteauth_mapping_validate.cfm">
+    <cfif Len(raMapError)>
+        <cfset session.raError = raMapError>
+        <cfset session.m = "ra_error">
+        <cflocation url="view_remoteauth.cfm" addtoken="no">
+    </cfif>
     <!--- STARTTLS cannot run on a connection that is already TLS. With the
          STARTTLS control removed from this page, refusing here would be a dead
          end: there would be no way to satisfy the requirement. So it resolves
@@ -556,6 +601,34 @@ $(document).ready(function() {
     <cfif NOT StructKeyExists(form, "test_password") OR form.test_password EQ "">
         <cfset session.m = "ra_test_error">
         <cfset session.testError = "Password is required">
+        <cflocation url="view_remoteauth.cfm" addtoken="no">
+    </cfif>
+
+    <!--- The same rules as a saved mapping (remoteauth_mapping_validate.cfm). --->
+    <cfinclude template="./inc/unsafe_text_chars.cfm">
+    <cfparam name="form.test_port" default="">
+    <cfparam name="form.test_domain" default="">
+    <cfparam name="form.test_dnpattern" default="">
+    <cfset _raHost = "^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?)*$">
+    <cfset _raTestErr = "">
+    <cfif Len(form.test_server) GT 253 OR (REFind(_raHost, form.test_server) EQ 0 AND REFind("^\[[0-9A-Fa-f:.]{2,45}\]$", form.test_server) EQ 0)>
+        <cfset _raTestErr = "The server address is not a valid host name or IP address">
+    <cfelseif NOT IsValid("integer", form.test_port) OR form.test_port LT 1 OR form.test_port GT 65535>
+        <cfset _raTestErr = "The port must be a number from 1 to 65535">
+    <cfelseif Len(form.test_domain) AND REFind(_raHost, form.test_domain) EQ 0>
+        <cfset _raTestErr = "The domain name is not valid">
+    <cfelseif Len(form.test_dnpattern) GT 512 OR REFind(unsafeTextRegex, form.test_dnpattern) GT 0>
+        <cfset _raTestErr = "The DN pattern is not valid">
+    <cfelse>
+        <cfloop list="test_username,test_firstname,test_lastname,test_email" index="_raF">
+            <cfif StructKeyExists(form, _raF) AND REFind(unsafeTextRegex, form[_raF]) GT 0>
+                <cfset _raTestErr = "The username, first name, last name and e-mail cannot contain #unsafeTextShown# or line breaks">
+            </cfif>
+        </cfloop>
+    </cfif>
+    <cfif Len(_raTestErr)>
+        <cfset session.m = "ra_test_error">
+        <cfset session.testError = _raTestErr>
         <cflocation url="view_remoteauth.cfm" addtoken="no">
     </cfif>
 
@@ -874,7 +947,7 @@ exit 0
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         <h4><i class="icon fa fa-check"></i> Connection Test Successful!</h4>
         <cfoutput>
-        <p>Successfully authenticated to domain <strong>#session.testDomain#</strong></p>
+        <p>Successfully authenticated to domain <strong>#EncodeForHTML(session.testDomain)#</strong></p>
         <p><strong>Bind DN:</strong> <code>#htmlEditFormat(session.testDn)#</code></p>
         <cfif isDefined("session.testResult") AND session.testResult NEQ "">
         <p><strong>Response:</strong> <code>#htmlEditFormat(session.testResult)#</code></p>
@@ -892,7 +965,7 @@ exit 0
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         <h4><i class="icon fa fa-ban"></i> Connection Test Failed!</h4>
         <cfoutput>
-        <p>Failed to authenticate to domain <strong>#session.testDomain#</strong></p>
+        <p>Failed to authenticate to domain <strong>#EncodeForHTML(session.testDomain)#</strong></p>
         <p><strong>Attempted Bind DN:</strong> <code>#htmlEditFormat(session.testDn)#</code></p>
         <p><strong>Error:</strong> <code>#htmlEditFormat(session.testError)#</code></p>
         <p class="text-muted"><small>Common causes: incorrect DN pattern, wrong password, network/firewall issues, or TLS configuration problems.</small></p>
@@ -1274,13 +1347,13 @@ There is no separate verification setting: choosing LDAPS is choosing verificati
                         <tr>
                             <td><input type="checkbox" name="mapping_id" value="#id#"></td>
                             <td><a href="edit_remoteauth_mapping.cfm?id=#id#" class="btn btn-secondary btn-sm"><i class="fas fa-edit"></i></a></td>
-                            <td><button type="button" class="btn btn-info btn-sm test-btn" data-bs-toggle="modal" data-bs-target="##test_modal" data-domain="#domain_name#" data-server="#server_address#" data-port="#server_port#" data-dnpattern="#htmlEditFormat(remote_dn_pattern)#" data-useldaps="#val(use_ldaps)#"><i class="fas fa-vial"></i></button></td>
-                            <td>#domain_name#</td>
-                            <td>#server_address#</td>
-                            <td>#server_port#</td>
+                            <td><button type="button" class="btn btn-info btn-sm test-btn" data-bs-toggle="modal" data-bs-target="##test_modal" data-domain="#EncodeForHTMLAttribute(domain_name)#" data-server="#EncodeForHTMLAttribute(server_address)#" data-port="#val(server_port)#" data-dnpattern="#htmlEditFormat(remote_dn_pattern)#" data-useldaps="#val(use_ldaps)#"><i class="fas fa-vial"></i></button></td>
+                            <td>#EncodeForHTML(domain_name)#</td>
+                            <td>#EncodeForHTML(server_address)#</td>
+                            <td>#val(server_port)#</td>
                             <td><cfif val(use_ldaps) EQ 1><span class="badge bg-success">LDAPS</span><cfelse><span class="badge bg-secondary">Plain</span></cfif></td>
-                            <td><cfif remote_dn_pattern NEQ ""><small>#remote_dn_pattern#</small><cfelse><span class="text-muted">Not set</span></cfif></td>
-                            <td><cfif description NEQ "">#description#<cfelse><span class="text-muted">-</span></cfif></td>
+                            <td><cfif remote_dn_pattern NEQ ""><small>#EncodeForHTML(remote_dn_pattern)#</small><cfelse><span class="text-muted">Not set</span></cfif></td>
+                            <td><cfif description NEQ "">#EncodeForHTML(description)#<cfelse><span class="text-muted">-</span></cfif></td>
                             <td><cfif settings.enabled EQ "1" AND enabled EQ 1><span class="badge bg-success">Yes</span><cfelse><span class="badge bg-secondary">No</span></cfif></td>
                             <td><cfif settings.enabled EQ "1" AND ldap_synced EQ 1><span class="badge bg-success">Yes</span><cfelse><span class="badge bg-warning text-dark">No</span></cfif></td>
                         </tr>

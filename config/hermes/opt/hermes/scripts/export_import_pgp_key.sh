@@ -6,7 +6,8 @@ THEKEYID=$(cat /opt/hermes/tmp/CUSTOM-TRANS_gpg_output | tr -d '[:space:]')
 /usr/bin/gpg --homedir /opt/hermes/.gnupg/ --export -a "$THEKEYID" > /opt/hermes/tmp/CUSTOM-TRANS_public.key
 
 #Export Private Key (NEW)
-/usr/bin/gpg --pinentry-mode=loopback --passphrase "THE-PASSWORD" --homedir /opt/hermes/.gnupg/ --export-secret-key -a "$THEKEYID" > /opt/hermes/tmp/CUSTOM-TRANS_private.key
+# The console puts the passphrase here already single-quoted for the shell.
+/usr/bin/gpg --pinentry-mode=loopback --passphrase THE-PASSWORD --homedir /opt/hermes/.gnupg/ --export-secret-key -a "$THEKEYID" > /opt/hermes/tmp/CUSTOM-TRANS_private.key
 
 /usr/local/bin/docker exec hermes_ciphermail /usr/bin/java -cp '/usr/share/djigzo/lib/*' mitm.application.djigzo.tools.PGPTool --import-keys /opt/hermes/tmp/CUSTOM-TRANS_public.key
 

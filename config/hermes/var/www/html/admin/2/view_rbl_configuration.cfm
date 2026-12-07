@@ -151,7 +151,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Invalid Hostname</h4>
-    <p>The RBL hostname entered is not valid.</p>
+    <p>The RBL entry is not valid. Enter a host name (letters, digits, dots and hyphens), optionally followed by a reply filter such as <code>=127.0.0.2</code> or <code>=127.0.0.[2..11]</code>.</p>
   </div>
 </cfif>
 <cfif m is 12>

@@ -44,6 +44,8 @@ Scoped to session.email.
 <cfset USER_ALLOWED_FIELDS = "subject,from,to,cc,bcc,size,all">
 <cfset USER_ALLOWED_CTYPES = "contains,is,not_contains,over,under">
 
+<cfinclude template="../../../admin/2/inc/unsafe_text_chars.cfm">
+
 <cffunction name="validatePayload" returntype="string" output="false">
     <cfset var condFields = formArray("cond_field_", "cond_count")>
     <cfset var condTypes  = formArray("cond_type_", "cond_count")>
@@ -58,6 +60,10 @@ Scoped to session.email.
         <cfreturn "10">
     </cfif>
     <cfif Len(trim(form.rule_name)) GT 255>
+        <cfreturn "10">
+    </cfif>
+    <!--- Shown in the page and written as a comment into the Sieve script --->
+    <cfif REFind(unsafeTextRegex, trim(form.rule_name)) GT 0>
         <cfreturn "10">
     </cfif>
 

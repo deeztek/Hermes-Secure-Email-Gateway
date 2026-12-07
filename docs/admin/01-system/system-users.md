@@ -126,7 +126,8 @@ shape changes: the password fields disappear and a **RemoteAuth
 Domain** dropdown becomes required (populated from
 `remoteauth_mappings` where `enabled = 1`). This option only appears
 when (a) the install has a Pro license, (b) `remoteauth_settings.enabled = 1`,
-and (c) at least one enabled mapping exists.
+and (c) at least one enabled mapping exists. The saved value must be one
+of those enabled mappings; anything else is refused.
 
 ```
 INSERT INTO system_users (..., password='', auth_type='remote',

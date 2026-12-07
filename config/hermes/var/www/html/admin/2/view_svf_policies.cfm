@@ -128,6 +128,19 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cflocation url="view_svf_policies.cfm" addtoken="no">
   </cfif>
 
+  <!--- Yes/No flags are Y or N; the banned-files rule must be one of the
+       file rules offered in the form. Both go into Amavis' policy lookup. --->
+  <cfset svfFlagsOk = true>
+  <cfloop list="virus_lover,spam_lover,banned_files_lover,bad_header_lover,bypass_virus_checks,bypass_spam_checks,bypass_banned_checks,bypass_header_checks,warnbannedrecip,warnvirusrecip,warnbadhrecip" index="svfFlag">
+    <cfif NOT StructKeyExists(form, "" & svfFlag) OR NOT ListFind("Y,N", form["" & svfFlag])>
+      <cfset svfFlagsOk = false>
+    </cfif>
+  </cfloop>
+  <cfif NOT svfFlagsOk OR NOT ListFind(ValueList(get_file_rules.rule_name, Chr(9)), trim(form.banned_rulenames), Chr(9))>
+    <cfset session.m = 39>
+    <cflocation url="view_svf_policies.cfm" addtoken="no">
+  </cfif>
+
   <!--- Insert into policy table --->
   <cfquery name="insertPolicy" datasource="hermes" result="stResultPolicy">
     INSERT INTO policy
@@ -236,6 +249,19 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <!--- Validate banned_rulenames --->
   <cfif NOT StructKeyExists(form, "edit_banned_rulenames") OR trim(form.edit_banned_rulenames) is "">
     <cfset session.m = 37>
+    <cflocation url="view_svf_policies.cfm" addtoken="no">
+  </cfif>
+
+  <!--- Yes/No flags are Y or N; the banned-files rule must be one of the
+       file rules offered in the form. Both go into Amavis' policy lookup. --->
+  <cfset svfFlagsOk = true>
+  <cfloop list="virus_lover,spam_lover,banned_files_lover,bad_header_lover,bypass_virus_checks,bypass_spam_checks,bypass_banned_checks,bypass_header_checks,warnbannedrecip,warnvirusrecip,warnbadhrecip" index="svfFlag">
+    <cfif NOT StructKeyExists(form, "edit_" & svfFlag) OR NOT ListFind("Y,N", form["edit_" & svfFlag])>
+      <cfset svfFlagsOk = false>
+    </cfif>
+  </cfloop>
+  <cfif NOT svfFlagsOk OR NOT ListFind(ValueList(get_file_rules.rule_name, Chr(9)), trim(form.edit_banned_rulenames), Chr(9))>
+    <cfset session.m = 39>
     <cflocation url="view_svf_policies.cfm" addtoken="no">
   </cfif>
 
@@ -611,6 +637,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Error</h4>
     <p>Source policy not found.</p>
+  </div>
+</cfif>
+<cfif m is 39>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    <p>Each Yes/No option must be Yes or No, and the Banned Files rule must be one of the listed file rules. The policy was not saved.</p>
   </div>
 </cfif>
 <cfif m is 40>

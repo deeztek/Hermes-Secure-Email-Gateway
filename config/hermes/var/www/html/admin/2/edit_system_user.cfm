@@ -360,6 +360,18 @@ Action: #action#
       <cflocation url="edit_system_user.cfm?id=#theID#" addtoken="no">
       </cfoutput>
     </cfif>
+    <!--- Must be a configured, enabled mapping: the domain goes into the LDIF. --->
+    <cfquery name="checkRemoteauthDomain" datasource="hermes">
+      SELECT id FROM remoteauth_mappings
+      WHERE domain_name = <cfqueryparam value="#form.remoteauth_domain#" cfsqltype="cf_sql_varchar">
+      AND enabled = 1
+    </cfquery>
+    <cfif checkRemoteauthDomain.recordcount LT 1>
+      <cfset session.m = 22>
+      <cfoutput>
+      <cflocation url="edit_system_user.cfm?id=#theID#" addtoken="no">
+      </cfoutput>
+    </cfif>
   <cfelse>
     <cfset form.remoteauth_domain = "">
   </cfif>
@@ -1226,6 +1238,18 @@ SELECT  id, username, system from system_users where username = <cfqueryparam va
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
     <h4><i class="icon fa fa-ban"></i> Oops!</h4>
     <cfoutput>You must select a RemoteAuth Domain when Authentication Type is set to Remote</cfoutput>
+  </div>
+
+  <cfset session.m = 0>
+
+</cfif>
+
+<cfif #m# is "22">
+
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+    <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+    <cfoutput>The selected RemoteAuth Domain is not a configured, enabled RemoteAuth mapping</cfoutput>
   </div>
 
   <cfset session.m = 0>

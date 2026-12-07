@@ -20,6 +20,7 @@ and the Test Connection endpoint (inc/mail_import_test.cfm).
   "15" = "Enter a valid DAV URL starting with https:// (or http://), with no spaces.",
   "16" = "Calendars and contacts go into the mailbox's Nextcloud account, and Nextcloud is turned off for that mailbox. Turn it on under Mailboxes first, or untick Also import calendars and contacts.",
   "17" = "Enter the DAV Password, or leave DAV Username blank to use the source username and password.",
+  "18" = "Exclude Folders can be at most 4000 characters, one folder per line, with no tabs or other control characters.",
   "20" = "Missing required form fields.",
   "21" = "Import not found.",
   "22" = "That import cannot be run. Finished and stopped imports no longer hold the source password, so use Edit to enter it again.",

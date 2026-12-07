@@ -118,6 +118,18 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <h4><i class="icon fa fa-ban"></i> Error</h4>
     "Reply only to" contains an invalid email address.
   </div>
+<cfelseif m EQ 16>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    The Subject can be at most 255 characters and cannot contain &lt; &gt; &quot; ` $ \ or line breaks.
+  </div>
+<cfelseif m EQ 17>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    The Message can be at most 10000 characters and cannot contain control characters other than line breaks and tabs.
+  </div>
 <cfelseif m EQ 30>
   <div class="alert alert-warning alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -203,7 +215,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <h5 class="mb-1"><i class="icon fas fa-paper-plane me-2"></i>Auto-reply is currently <strong>ACTIVE</strong></h5>
     <p class="mb-0">
       <cfif IsDate(getVacation.end_date)>
-        <cfoutput>Active until #DateFormat(getVacation.end_date, "yyyy/mm/dd")# #TimeFormat(getVacation.end_date, "HH:mm")# (#userTz#).</cfoutput>
+        <cfoutput>Active until #DateFormat(getVacation.end_date, "yyyy/mm/dd")# #TimeFormat(getVacation.end_date, "HH:mm")# (#EncodeForHTML(userTz)#).</cfoutput>
       <cfelse>
         Active until you turn it off.
       </cfif>
@@ -214,7 +226,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <h5 class="mb-1"><i class="icon fas fa-clock me-2"></i>Auto-reply is enabled but not currently active</h5>
     <p class="mb-0">
       <cfif IsDate(getVacation.start_date) AND DateCompare(nowInUserTz, getVacation.start_date) LT 0>
-        <cfoutput>It will become active on #DateFormat(getVacation.start_date, "yyyy/mm/dd")# #TimeFormat(getVacation.start_date, "HH:mm")# (#userTz#).</cfoutput>
+        <cfoutput>It will become active on #DateFormat(getVacation.start_date, "yyyy/mm/dd")# #TimeFormat(getVacation.start_date, "HH:mm")# (#EncodeForHTML(userTz)#).</cfoutput>
       <cfelseif IsDate(getVacation.end_date) AND DateCompare(nowInUserTz, getVacation.end_date) GT 0>
         <cfoutput>The end date (#DateFormat(getVacation.end_date, "yyyy/mm/dd")# #TimeFormat(getVacation.end_date, "HH:mm")#) has passed. Update the dates or disable the auto-reply.</cfoutput>
       </cfif>
@@ -259,7 +271,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       </div>
 
       <div class="alert alert-light border py-2 mb-3">
-        <small><i class="fas fa-globe me-1"></i>Times below are interpreted in your timezone: <strong><cfoutput>#userTz#</cfoutput></strong>. <a href="user_settings.cfm">Change timezone</a></small>
+        <small><i class="fas fa-globe me-1"></i>Times below are interpreted in your timezone: <strong><cfoutput>#EncodeForHTML(userTz)#</cfoutput></strong>. <a href="user_settings.cfm">Change timezone</a></small>
       </div>
 
       <div class="row">

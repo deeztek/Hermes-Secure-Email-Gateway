@@ -78,7 +78,7 @@ DataTable.
 | Address | `bcc_maps.address` | The envelope address to watch. Full email (`user@domain.tld`) or `@domain.tld` for domain-wide. Lower-cased on save |
 | Type | `bcc_maps.bcc_type` | `sender` (outbound mail from this address) or `recipient` (inbound mail to this address) |
 | BCC To | `bcc_maps.bcc_to` | The address that receives the silent copy. Single email only; not a pattern. Lower-cased on save |
-| Description | `bcc_maps.description` | Free-text label (e.g. "Legal compliance — exec journaling"); nullable |
+| Description | `bcc_maps.description` | Free-text label (e.g. "Legal compliance: exec journaling"); nullable; up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks |
 
 The handler validates Address against `IsValid("email", ...)` for full
 addresses and against a `@domain` pattern check for domain-wide rows.

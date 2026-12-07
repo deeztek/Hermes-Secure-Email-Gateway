@@ -67,7 +67,7 @@ from the user portal on demand. The web login uses their organization
 <img src="cid:hermeslogo" alt="Hermes SEG" style="max-height: 80px; margin-bottom: 10px;"><br>
 <h2 style="color: ##333;">Welcome to Hermes SEG</h2>
 
-<p>Hello <strong>#recipientName#</strong>,</p>
+<p>Hello <strong>#EncodeForHTML(recipientName)#</strong>,</p>
 
 <p>Your mailbox has been created on Hermes SEG. Your email address is: <strong>#recipientEmail#</strong></p>
 

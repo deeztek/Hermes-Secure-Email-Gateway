@@ -160,6 +160,15 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   </cfif>
 
   <cfset ca_directory = REReplace(ca_cn, "[^A-Za-z0-9]+", "", "all")>
+  <!--- Two names can map to the same directory ("My CA" and "MyCA"). Never
+       write into another CA's directory. --->
+  <cfquery name="checkCaDir" datasource="hermes">
+    SELECT COUNT(*) AS cnt FROM ca_settings WHERE ca_directory = <cfqueryparam value="#ca_directory#" cfsqltype="cf_sql_varchar">
+  </cfquery>
+  <cfif checkCaDir.cnt GT 0 OR DirectoryExists("/opt/hermes/CA/#ca_directory#")>
+    <cfset session.m_ca = 18>
+    <cflocation url="view_internal_ca.cfm" addtoken="no">
+  </cfif>
 
   <!--- Insert CA record --->
   <cfquery name="insertca" datasource="hermes" result="caResult">
@@ -319,6 +328,15 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
   <!--- Create CA directory structure --->
   <cfset caPath = "/opt/hermes/CA/#ca_directory#">
+  <!--- Two names can map to the same directory ("My CA" and "MyCA"). Never
+       write into, or clean up, another CA's directory. --->
+  <cfquery name="checkImportDir" datasource="hermes">
+    SELECT COUNT(*) AS cnt FROM ca_settings WHERE ca_directory = <cfqueryparam value="#ca_directory#" cfsqltype="cf_sql_varchar">
+  </cfquery>
+  <cfif checkImportDir.cnt GT 0 OR DirectoryExists(caPath)>
+    <cfset session.m_ca = 18>
+    <cflocation url="view_internal_ca.cfm" addtoken="no">
+  </cfif>
   <cftry>
     <cfexecute name="/bin/mkdir" arguments="-p #caPath#/root_ca/certs #caPath#/root_ca/crl #caPath#/root_ca/newcerts #caPath#/root_ca/private #caPath#/root_ca/requests #caPath#/root_ca/PFX" timeout="60"></cfexecute>
     <cfexecute name="/usr/bin/touch" arguments="#caPath#/root_ca/serial #caPath#/root_ca/index.txt #caPath#/root_ca/crlnumber" timeout="60"></cfexecute>
@@ -336,7 +354,16 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cffile action="rename" source="#caPath#/root_ca/certs/#cffile.serverFile#" destination="#caPath#/root_ca/certs/cacert.pem">
     <cffile action="upload" filefield="import_ca_key" destination="#caPath#/root_ca/private/" nameconflict="overwrite">
     <cffile action="rename" source="#caPath#/root_ca/private/#cffile.serverFile#" destination="#caPath#/root_ca/private/cakey.pem">
+    <!--- PEM only, at most 64 KB each (openssl checks them further below) --->
+    <cfset importCertTxt = Trim(FileRead("#caPath#/root_ca/certs/cacert.pem", "utf-8"))>
+    <cfset importKeyTxt = Trim(FileRead("#caPath#/root_ca/private/cakey.pem", "utf-8"))>
+    <cfif Len(importCertTxt) GT 65536 OR Len(importKeyTxt) GT 65536
+        OR REFind("^-----BEGIN CERTIFICATE-----", importCertTxt) EQ 0
+        OR REFind("^-----BEGIN (RSA |EC |ENCRYPTED )?PRIVATE KEY-----", importKeyTxt) EQ 0>
+      <cfthrow message="not a PEM certificate and key">
+    </cfif>
     <cfcatch type="any">
+      <cfexecute name="/bin/rm" arguments="-rf #caPath#" timeout="60"></cfexecute>
       <cfset session.m_ca = 35>
       <cflocation url="view_internal_ca.cfm" addtoken="no">
     </cfcatch>
@@ -891,7 +918,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 </cfif>
 <cfif m is 18>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    <h4><i class="icon fa fa-ban"></i> Duplicate</h4><p>A Certificate Authority with that name already exists.</p></div>
+    <h4><i class="icon fa fa-ban"></i> Duplicate</h4><p>A Certificate Authority with that name, or one that differs only in spaces, already exists.</p></div>
 </cfif>
 <cfif m is 19>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -919,7 +946,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 </cfif>
 <cfif m is 35>
   <div class="alert alert-danger alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>
-    <h4><i class="icon fa fa-ban"></i> Error</h4><p>Failed to upload CA certificate or private key file.</p></div>
+    <h4><i class="icon fa fa-ban"></i> Error</h4><p>Failed to upload the CA certificate or private key file. Both must be PEM files (the certificate starts with -----BEGIN CERTIFICATE-----, the key with -----BEGIN PRIVATE KEY----- or -----BEGIN RSA PRIVATE KEY-----) of at most 64 KB.</p></div>
 </cfif>
 <cfif m is 36>
   <div class="alert alert-success alert-dismissible"><button type="button" class="btn-close" data-bs-dismiss="alert"></button>

@@ -100,6 +100,13 @@ Expects:
 <cfset quotaMb = Round(form.default_quota_gb * 1024)>
 
 <cfparam name="form.catchall_mailbox" default="">
+<!--- Catch-all: blank, or one e-mail address. --->
+<cfif Len(Trim(form.catchall_mailbox))
+      AND (NOT IsValid("email", Trim(form.catchall_mailbox))
+           OR REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+$", Trim(form.catchall_mailbox)) EQ 0)>
+  <cfset session.m = 21>
+  <cflocation url="view_mailbox_domains.cfm" addtoken="no">
+</cfif>
 <cfparam name="form.nextcloud_enabled" default="0">
 <cfparam name="form.enforce_mfa"       default="0">
 

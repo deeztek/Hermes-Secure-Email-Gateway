@@ -133,6 +133,22 @@ every existing install without requiring anyone to notice.
 <cfset repairsRun = []>
 <cfset repairErrors = []>
 
+<!--- Debug logs left by v260612 to v261123. nc_mail_debug.log held the
+     occ command of the last Nextcloud Mail account created, including its
+     app password in clear text. Nothing writes them any more; remove any
+     copy on every upgrade. --->
+<cfloop list="/opt/hermes/tmp/nc_mail_debug.log,/opt/hermes/tmp/nc_mail_debug_entry.log" index="staleDebugLog">
+    <cftry>
+        <cfif FileExists(staleDebugLog)>
+            <cffile action="delete" file="#staleDebugLog#">
+            <cfset arrayAppend(repairsRun, "removed " & ListLast(staleDebugLog, "/"))>
+        </cfif>
+    <cfcatch type="any">
+        <cfset arrayAppend(repairErrors, "could not remove " & staleDebugLog & ": " & cfcatch.message)>
+    </cfcatch>
+    </cftry>
+</cfloop>
+
 <!--- Each repair runs in its own thread, and this is not decoration.
 
      Every generator these include ends its error paths with

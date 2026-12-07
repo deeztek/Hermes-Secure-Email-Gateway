@@ -22,6 +22,8 @@ There's one card on the page, titled **Personal Signature**. From top to bottom 
 - A help note listing the image format and size limits.
 - A **Preview** button and a **Save Signature** button along the bottom.
 
+The text of a signature can be up to 20000 characters.
+
 If your administrator has turned off user-managed signatures for your domain, you'll see a grey **Personal Signatures Disabled** notice instead of the editor, and the Personal Signature item is also hidden from the sidebar. See "What this page does NOT do" below for what that means.
 
 ## Creating your first signature

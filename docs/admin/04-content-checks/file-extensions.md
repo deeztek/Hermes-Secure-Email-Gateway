@@ -110,7 +110,7 @@ entry it checks:
 - The extension starts with `.`
 - The extension matches `^[.][a-zA-Z0-9\-\.\_]+$` (alphanumeric, dash,
   period, underscore — nothing else)
-- The description is non-blank (required)
+- The description is non-blank (required), up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks
 - No row with the same `file` already exists in the `EXT` /
   `EXT-HIGH` type space (a `.docm` cannot exist as both Standard
   and High Risk)

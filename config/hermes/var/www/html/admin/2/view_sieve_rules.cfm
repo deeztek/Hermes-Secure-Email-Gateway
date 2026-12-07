@@ -104,7 +104,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Error</h4>
-    Rule name cannot be blank.
+    Rule name cannot be blank, longer than 255 characters, or contain &lt; &gt; &quot; ` $ \ or line breaks.
   </div>
 <cfelseif m EQ 11>
   <div class="alert alert-danger alert-dismissible">
@@ -237,7 +237,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                 <button type="button" class="btn btn-sm btn-primary" title="Edit" onclick="loadEditRuleModal(#id#)">
                   <i class="fas fa-edit"></i>
                 </button>
-                <button type="button" class="btn btn-sm btn-danger" title="Delete" onclick="confirmDeleteRule(#id#, '#JSStringFormat(rule_name)#')">
+                <button type="button" class="btn btn-sm btn-danger" title="Delete" onclick="confirmDeleteRule(#id#, '#EncodeForJavaScript(rule_name)#')">
                   <i class="fas fa-trash"></i>
                 </button>
               <cfelse>

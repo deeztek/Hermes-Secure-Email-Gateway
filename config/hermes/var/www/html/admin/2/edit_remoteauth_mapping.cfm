@@ -88,12 +88,16 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
 <!--- HANDLE UPDATE ACTION --->
 <cfif action EQ "update_mapping">
+    <cfinclude template="./inc/remoteauth_mapping_validate.cfm">
+    <cfif Len(raMapError)>
+        <cfset errorMessage = raMapError>
+    </cfif>
     <cftry>
         <!--- TLS settings are now global, not per-mapping --->
         <!--- Resolve rather than refuse: the STARTTLS control no longer exists
              on the RemoteAuth page, so telling the admin to go and change it
              would be a dead end. --->
-        <cfif val(form.use_ldaps) EQ 1>
+        <cfif val(form.use_ldaps) EQ 1 AND NOT Len(raMapError)>
             <cfquery name="starttlsOn" datasource="hermes">
                 SELECT setting_value FROM remoteauth_settings WHERE setting_name = 'tls_starttls'
             </cfquery>
@@ -212,7 +216,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <div class="alert alert-danger alert-dismissible">
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         <h4><i class="icon fa fa-ban"></i> Error!</h4>
-        <cfoutput>#errorMessage#</cfoutput>
+        <cfoutput>#EncodeForHTML(errorMessage)#</cfoutput>
     </div>
 </cfif>
 
@@ -245,14 +249,14 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
             <div class="mb-3">
                 <label class="form-label">Domain Name <span class="text-danger">*</span></label>
-                <input type="text" name="domain_name" class="form-control" value="<cfoutput>#getMapping.domain_name#</cfoutput>" required>
+                <input type="text" name="domain_name" class="form-control" value="<cfoutput>#EncodeForHTMLAttribute(getMapping.domain_name)#</cfoutput>" required>
                 <small class="text-muted">The domain identifier for this mapping (e.g., example)</small>
             </div>
             <div class="row">
                 <div class="col-md-6">
                     <div class="mb-3">
                         <label class="form-label">Server Address <span class="text-danger">*</span></label>
-                        <input type="text" name="server_address" class="form-control" value="<cfoutput>#getMapping.server_address#</cfoutput>" required>
+                        <input type="text" name="server_address" class="form-control" value="<cfoutput>#EncodeForHTMLAttribute(getMapping.server_address)#</cfoutput>" required>
                         <small class="text-muted">Hostname or IP address of the remote LDAP server</small>
                     </div>
                 </div>
@@ -267,14 +271,14 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                     </div>
                     <div class="mb-3">
                         <label class="form-label">Server Port</label>
-                        <input type="number" name="server_port" id="edit_server_port" class="form-control" value="<cfoutput>#getMapping.server_port#</cfoutput>" min="1" max="65535">
+                        <input type="number" name="server_port" id="edit_server_port" class="form-control" value="<cfoutput>#EncodeForHTMLAttribute(getMapping.server_port)#</cfoutput>" min="1" max="65535">
                         <small class="text-muted">LDAP port (389 for standard, 636 for LDAPS)</small>
                     </div>
                 </div>
             </div>
             <div class="mb-3">
                 <label class="form-label">Remote DN Pattern <span class="text-danger">*</span></label>
-                <input type="text" name="remote_dn_pattern" class="form-control" value="<cfoutput>#getMapping.remote_dn_pattern#</cfoutput>" required>
+                <input type="text" name="remote_dn_pattern" class="form-control" value="<cfoutput>#EncodeForHTMLAttribute(getMapping.remote_dn_pattern)#</cfoutput>" required>
                 <small class="text-muted">
                     The DN pattern must match your directory user naming convention. Placeholders: <code>{username}</code>, <code>{firstname}</code>, <code>{lastname}</code>, <code>{email}</code><br>
                     <strong>AD (display name as CN):</strong> <code>cn={firstname} {lastname},ou=Users,dc=example,dc=com</code><br>
@@ -286,7 +290,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
             </div>
             <div class="mb-3">
                 <label class="form-label">Description</label>
-                <input type="text" name="description" class="form-control" value="<cfoutput>#getMapping.description#</cfoutput>">
+                <input type="text" name="description" class="form-control" value="<cfoutput>#EncodeForHTMLAttribute(getMapping.description)#</cfoutput>">
                 <small class="text-muted">Optional description for this mapping</small>
             </div>
             <div class="row">
@@ -333,7 +337,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
                 <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
             </div>
             <div class="modal-body">
-                <p>Are you sure you want to delete the domain mapping "<cfoutput><strong>#getMapping.domain_name#</strong></cfoutput>"?</p>
+                <p>Are you sure you want to delete the domain mapping "<cfoutput><strong>#EncodeForHTML(getMapping.domain_name)#</strong></cfoutput>"?</p>
                 <p>This action cannot be undone.</p>
             </div>
             <div class="modal-footer">

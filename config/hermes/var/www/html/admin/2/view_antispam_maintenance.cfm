@@ -94,6 +94,18 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <h4><i class="icon fa fa-ban"></i> Invalid Spam Subject Tag</h4>
     <p class="mb-0">Spam subject tag cannot be empty.</p>
   </div>
+<cfelseif m EQ 17>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"></button>
+    <h4><i class="icon fa fa-ban"></i> Invalid Spam Subject Tag</h4>
+    <p class="mb-0">The spam subject tag can be up to 64 characters and cannot contain quotes, backslashes, line breaks or any of these characters: <code>$ &lt; &gt; `</code></p>
+  </div>
+<cfelseif m EQ 18>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"></button>
+    <h4><i class="icon fa fa-ban"></i> Invalid Final Destiny</h4>
+    <p class="mb-0">Each final destiny must be Discard or Bounce.</p>
+  </div>
 <cfelseif m EQ 3>
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true"></button>

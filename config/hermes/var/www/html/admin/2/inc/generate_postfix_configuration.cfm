@@ -184,6 +184,30 @@ timeout="10" />
      the directive is disabled. --->
 <cfset bodyMilterTrustedNetworks = "">
 
+<!--- The Docker network's gateway is never trusted. Docker's userland proxy
+     forwards connections that reach a published port in ways it cannot NAT
+     (IPv6 to the host is the usual case) from the gateway address, which is
+     inside Hermes' own subnet. Trusting the whole subnet would let such an
+     outside client relay. It goes first, as "!address": Postfix, Amavis and
+     the body milter all take the first match. The gateway is this
+     container's default route, so a non-default IPV4SUBNET is covered; the
+     fallback is the default subnet's. --->
+<cfset dockerGateway = "172.16.32.1">
+<cftry>
+    <cffile action="read" file="/proc/net/route" variable="procRoute">
+    <cfloop list="#procRoute#" index="routeLine" delimiters="#chr(10)#">
+        <cfset routeCols = ListToArray(Trim(routeLine), " #chr(9)#")>
+        <cfif ArrayLen(routeCols) GTE 3 AND routeCols[2] EQ "00000000" AND REFind("^[0-9A-Fa-f]{8}$", routeCols[3])>
+            <!--- Little-endian hex, e.g. 0120 10AC = 172.16.32.1 --->
+            <cfset gwHex = routeCols[3]>
+            <cfset dockerGateway = InputBaseN(Mid(gwHex, 7, 2), 16) & "." & InputBaseN(Mid(gwHex, 5, 2), 16) & "."
+                                 & InputBaseN(Mid(gwHex, 3, 2), 16) & "." & InputBaseN(Mid(gwHex, 1, 2), 16)>
+            <cfbreak>
+        </cfif>
+    </cfloop>
+<cfcatch type="any"></cfcatch>
+</cftry>
+
 <cfloop query="getparents">
 
   <!---
@@ -221,14 +245,16 @@ timeout="10" />
   </cfquery>
 
 
+    <cfset directiveValue = ValueList(getchildren.parameter, ", ")>
+    <cfif getparents.parameter EQ "mynetworks">
+        <cfset directiveValue = "!" & dockerGateway & (Len(directiveValue) ? ", " & directiveValue : "")>
+        <cfset bodyMilterTrustedNetworks = "!" & dockerGateway & "," & ValueList(getchildren.parameter, ",")>
+    </cfif>
+
     <cffile action = "append"
     file = "/opt/hermes/tmp/#customtrans3#_postconf.sh"
-    output = '/usr/sbin/postconf -e "#getparents.parameter# = #ValueList(getchildren.parameter,", ")#"'
+    output = '/usr/sbin/postconf -e "#getparents.parameter# = #directiveValue#"'
     addNewLine = "yes">
-
-    <cfif getparents.parameter EQ "mynetworks">
-        <cfset bodyMilterTrustedNetworks = ValueList(getchildren.parameter, ",")>
-    </cfif>
 
     </cfloop>
 
@@ -475,11 +501,12 @@ select parameter, parent_name, description, child, editable, enabled, conf_file 
   ORDER BY order1 ASC
 </cfquery>
 
-<!--- Write new mynetworks file --->
+<!--- Write new mynetworks file. The Docker gateway comes first, negated
+     (see dockerGateway above); Amavis IP lookups take the first match. --->
 <cffile action = "write"
 file = "/etc/amavis/mynetworks"
-output = ""
-addnewline="no">
+output = "!#dockerGateway#"
+addnewline="yes">
 
 <!--- One network per line. A literal row contributes one entry; an expanded alias
      contributes several as a comma list, so split rather than writing a comma-joined

@@ -214,7 +214,7 @@ header, but rules built around it should not be considered reliable.
 
 | What breaks | What happens |
 |---|---|
-| Rule name blank or > 255 chars | `session.m = 10`, no DB write |
+| Rule name blank, > 255 chars, or contains `<` `>` `"` `` ` `` `$` `\` or a line break | `session.m = 10`, no DB write |
 | Zero conditions (or all conditions blank) | `session.m = 11` |
 | Zero actions (or all actions blank) | `session.m = 12` |
 | `size` value fails the `^\d+\s*[KMGkmg]?[Bb]?$` regex | `session.m = 13` |

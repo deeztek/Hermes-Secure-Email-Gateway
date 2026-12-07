@@ -163,11 +163,11 @@ save, and the cascade always runs to completion.
 | **Domain Name** | (empty) | Trimmed, lower-cased, validated by the email-trick. Uniqueness checked against `domains.domain` — duplicates rejected with error 12. Stored as-is on the row. |
 | **Delivery Method** | `SMTP (Recommended)` | `smtp` forwards via the destination address; `discard` writes `discard:Discard Email Silently` into the transport row and accepts mail only to drop it. Useful for honeypot or sunset domains. |
 | **Recipient Delivery** | `VERIFY (Recommended)` | `VERIFY` = ask the destination server whether each recipient exists and refuse unknown ones at SMTP time; see [Recipient Delivery: VERIFY](#recipient-delivery-verify). `""` = SPECIFIED: only addresses listed under [Relay Recipients](relay-recipients.md) are accepted; everything else is rejected at SMTP time with `relay_recipient_maps`. `OK` = ANY (Catch-all): accept any recipient at the domain. Unknown recipients are then accepted and bounced later, which sends backscatter to forged senders. |
-| **Destination Address** | `smtp.<domain>` (placeholder) | FQDN or IP of the downstream MX/smarthost. Lower-cased. Required when method = `smtp`. |
-| **Port** | `25` | Free-text but validated as integer. No range cap on this page (vs. Relay Host's explicit 1–65535) but Postfix will reject out-of-range. |
+| **Destination Address** | `smtp.<domain>` (placeholder) | Host name or IPv4 address of the downstream MX/smarthost (letters, digits, dots and hyphens). Lower-cased. Required when method = `smtp`. |
+| **Port** | `25` | A number from 1 to 65535. |
 | **MX Lookup** | `NO` | `NO` writes a bracketed transport `smtp:[host]:port` (Postfix skips MX, connects directly). `YES` writes unbracketed `smtp:host:port` (Postfix resolves MX records). MX mode is **automatically forced off** when Auth = YES, because authenticated submission with MX rotation rarely makes sense. |
 | **Auth** | `NO` | When `YES`, the username/password and Enforce TLS fields reveal. |
-| **Destination Username / Password** | (empty) | Required when Auth = YES. Encrypted with `/opt/hermes/keys/hermes.key` before write. On Edit, blank password keeps the existing ciphertext. |
+| **Destination Username / Password** | (empty) | Required when Auth = YES. The username cannot contain spaces, colons, line breaks or any of `<` `>` `"` `` ` `` `$` `\`; the password cannot contain line breaks or other control characters. Encrypted with `/opt/hermes/keys/hermes.key` before write. On Edit, blank password keeps the existing ciphertext. |
 | **Enforce TLS** | checked | When Auth = YES, auto-inserts a `tls_policies` row with `method=encrypt` and `description='Auto-added: domain requires authentication'`. Manages itself on subsequent edits — turning either off deletes the auto-added row but leaves manually-added TLS policies alone. |
 
 ### Domains table

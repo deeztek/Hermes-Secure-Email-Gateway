@@ -110,7 +110,8 @@ Rows from the `dmarc_domains` table (`id`, `domain`, `note`,
 `type`) write to `/etc/opendmarc/whitelist.domains`. OpenDMARC reads
 that file via `DomainWhitelistFile` and bypasses DMARC evaluation
 entirely for any matching From: domain — no alignment check, no
-policy enforcement, no failure report. Use for trusted senders with
+policy enforcement, no failure report. Entries must be domains; the note is
+up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks. Use for trusted senders with
 known broken DMARC, partner domains that forward through aggregators
 that strip headers, or legacy mailing lists.
 

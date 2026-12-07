@@ -107,6 +107,10 @@ For `backtosender`, two extra fields are configurable per recipient:
 | Password Age (minutes) | 15-240 | How long the random password is valid |
 | Password Length | 16-bit / 20-bit | Bit-strength of the generated random password |
 
+Passwords must be typed the same in both boxes (the comparison is
+case-sensitive) and cannot contain line breaks, tabs or other control
+characters.
+
 ## Bulk vs single create
 
 The **Create External Recipient** page (`view_create_ext_recipient.cfm`)
@@ -117,7 +121,7 @@ exposes a Single / Bulk toggle:
 | **Single** | PDF, S/MIME, PGP (all three modes available) | One-off precise configuration including S/MIME / PGP recipients that need a cert/key uploaded afterward |
 | **Bulk** | **PDF only** (Mandatory or By Subject) | Mass-onboard a list of external addresses, one per line; the UI auto-hides S/MIME and PGP because those protocols need per-recipient cert/key material that has no bulk equivalent |
 
-The bulk path validates and skips per-row (invalid format / internal
+Addresses can use letters, digits and `. _ % + -` before the `@`. The bulk path validates and skips per-row (invalid format / internal
 domain / already-exists rows are reported but do not abort the batch);
 session variables `bulk_created`, `bulk_skipped`, `bulk_failed` feed a
 partial-success alert on return.
@@ -160,6 +164,19 @@ The action column varies by what the recipient is configured for:
 | **Reset PDF Password** | `fa-file-pdf` (yellow) | Admin row, `pdf = 1` AND `pdf_mode = static` | Opens modal; auto-generates a 16-char mixed-case-alphanumeric password client-side via `generatePassword(16)`; submits to `inc/reset_pdf_password.cfm` |
 | **Reset Portal Password** | `fa-lock` (grey) | Admin row, `pdf = 1` AND `pdf_mode = random` | Opens modal; same 16-char generator; submits to `inc/reset_portal_password.cfm` (two-step: encode via `--encode-password`, then set `user.portal.password`) |
 | **Delete Recipient** | `fa-trash-alt` (red) | Every row | Confirms, then submits to `delete_recipient` handler |
+
+Password resets and deletes only accept an address listed on the page.
+
+Uploads on the sub-pages:
+
+| Upload | Accepts |
+|---|---|
+| S/MIME certificate (**Add S/MIME Certificate**, import) | A `.pfx` or `.p12` file of up to 1 MB |
+| PGP keyring (**Add PGP Keyring**, import) | A `.asc`, `.gpg`, `.key` or `.pgp` file of up to 1 MB |
+
+When creating a certificate or keyring, Validity, Key Length (Key Size)
+and Algorithm must be chosen from the lists, and passwords or passphrases
+follow the same rules as above. A keyring's Real Name is up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks.
 
 The Cert Expiry column derives from a batch join of
 `cm_certificates_email + cm_certificates`, picking the **earliest**

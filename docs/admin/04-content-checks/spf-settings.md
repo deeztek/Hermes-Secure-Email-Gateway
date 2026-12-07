@@ -137,6 +137,8 @@ Per-row bypass list written to four `Whitelist` directives in
 | Domain Name | `Domain_Whitelist` | The envelope `MAIL FROM` domain | Senders with broken `~all` records whose mail you still need to receive |
 | PTR Domain | `Domain_Whitelist_PTR` | The reverse-DNS (PTR) domain of the connecting IP | Hosts whose forward DNS is unstable but whose reverse DNS is well-controlled |
 
+Host and domain entries must be host names. The note is up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks.
+
 Entries are stored in the `spf_bypass` table
 (`entry`, `entry_type`, `entry_note`). The save handler joins all
 enabled rows of each type with commas and substitutes them into the

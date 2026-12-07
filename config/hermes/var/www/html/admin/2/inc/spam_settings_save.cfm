@@ -13,6 +13,23 @@ then immediately updates Amavis/SpamAssassin config and restarts services.
   <cfset saveError = true>
 </cfif>
 
+<!--- The subject tag is written into Amavis' Perl config as a single-quoted
+      string, and the destinies as bare Perl constants. Tag: up to 64
+      characters, no quotes, backslashes, $ < > or control characters.
+      Destinies: the two options the form offers. --->
+<cfif NOT saveError AND (Len(Trim(form.sa_spam_subject_tag)) GT 64 OR REFind("['""`$\\<>\x00-\x1F\x7F]", Trim(form.sa_spam_subject_tag)) GT 0)>
+  <cfset session.m = 17>
+  <cfset saveError = true>
+</cfif>
+<cfif NOT saveError>
+  <cfloop list="final_virus_destiny,final_banned_destiny,final_spam_destiny,final_bad_header_destiny" index="destinyField">
+    <cfif StructKeyExists(form, destinyField) AND NOT ListFind("D_DISCARD,D_BOUNCE", form[destinyField])>
+      <cfset session.m = 18>
+      <cfset saveError = true>
+    </cfif>
+  </cfloop>
+</cfif>
+
 <!--- Validate Bayes auto-learn thresholds if auto-learn is enabled --->
 <cfif NOT saveError AND StructKeyExists(form, "bayes_auto_learn") AND form.bayes_auto_learn EQ "1">
   <!--- Spam threshold: must be numeric and > 0 --->

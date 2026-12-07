@@ -46,6 +46,19 @@ Form fields:
     </cfif>
 </cfif>
 
+<!--- Checked whether or not the reply is on: the subject goes into the
+     reply's Subject header and the Sieve script, the body into the reply.
+     Line breaks and tabs are allowed in the body only. --->
+<cfinclude template="../../../admin/2/inc/unsafe_text_chars.cfm">
+<cfif Len(trim(form.vacation_subject)) GT 255 OR REFind(unsafeTextRegex, trim(form.vacation_subject)) GT 0>
+    <cfset session.m = 16>
+    <cflocation url="#displayUrl#" addtoken="no">
+</cfif>
+<cfif Len(form.vacation_body) GT 10000 OR REFind("[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", form.vacation_body) GT 0>
+    <cfset session.m = 17>
+    <cflocation url="#displayUrl#" addtoken="no">
+</cfif>
+
 <!--- Datetime values come from <input type="datetime-local"> as
      "yyyy-MM-ddTHH:mm". We accept that and the older "yyyy-MM-dd" form
      for backwards compat, normalize to "yyyy-mm-dd HH:nn:ss" for storage,

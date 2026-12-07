@@ -96,15 +96,26 @@ Allows administrators to reset a user's password from the admin panel.
 <cfset ldapUsername = getRequest.ldap_username>
 
 <!--- Generate Argon2 password hash --->
+<!--- Through an owner-only temporary file (-T), never the command line:
+     see generate_ldap_password.cfm. --->
+<cfset resetPwFile = "/opt/hermes/tmp/" & LCase(BinaryEncode(BinaryDecode(GenerateSecretKey("AES", 128), "base64"), "hex")) & "_pw.txt">
 <cftry>
+    <cfset FileWrite(resetPwFile, "", "utf-8")>
+    <cfset FileSetAccessMode(resetPwFile, "600")>
+    <cfset FileWrite(resetPwFile, form.new_password, "utf-8")> <!--- cmdline-ok: password written to a mode 600 temp file, only its name reaches slappasswd -T --->
     <cfexecute name="/usr/local/bin/docker"
-        arguments="exec hermes_ldap slappasswd -o module-load=argon2.la -h {ARGON2} -s #form.new_password#"
+        arguments="exec hermes_ldap slappasswd -o module-load=argon2.la -h {ARGON2} -T #resetPwFile#"
         variable="ldapPassword"
         timeout="60">
     </cfexecute>
+    <cftry><cfif FileExists(resetPwFile)><cfset FileDelete(resetPwFile)></cfif><cfcatch type="any"></cfcatch></cftry>
     <cfset ldapPassword = TRIM(ldapPassword)>
+    <cfif REFind("^\{ARGON2\}\$argon2(id|i|d)\$v=[0-9]+\$m=[0-9]+,t=[0-9]+,p=[0-9]+\$[A-Za-z0-9+/]+\$[A-Za-z0-9+/]+$", ldapPassword) EQ 0>
+        <cfthrow message="unexpected slappasswd output">
+    </cfif>
 
 <cfcatch type="any">
+    <cftry><cfif FileExists(resetPwFile)><cfset FileDelete(resetPwFile)></cfif><cfcatch type="any"></cfcatch></cftry>
     <cfset session.message = "Error generating password hash: #cfcatch.message#">
     <cfset session.messageType = "danger">
     <cflocation url="view_password_reset_requests.cfm" addtoken="no">

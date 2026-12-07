@@ -18,6 +18,24 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     along with Hermes Secure Email Gateway Community Edition.  If not, see <https://www.gnu.org/licenses/agpl.html>.
 --->
 
+<!---
+Inputs: theKeyringName (the uploaded file's name in /opt/hermes/tmp, a
+name made by the caller), form.keytype, form.password1 (private keys).
+Both go into generated shell scripts, so they are checked here. The
+password is single-quoted for the shell (Replace, not REReplace, so a
+backslash or dollar sign is never a back-reference).
+--->
+<cfparam name="form.password1" default="">
+<cfif REFind("^[A-Za-z0-9_][A-Za-z0-9._-]*$", theKeyringName) EQ 0
+    OR Find("..", theKeyringName) GT 0
+    OR REFind("[\x00-\x1F\x7F]", form.password1) GT 0>
+  <cfset m="Import Recipient Keyring: invalid key file name or password">
+  <cfinclude template="error.cfm">
+  <cfabort>
+</cfif>
+<cfset keyPasswordQuoted = "'" & Replace(form.password1, "'", "'\''", "ALL") & "'">
+
+
    <cfif #form.keytype# is "public">
     
     <!--- IMPORT PUBLIC KEY INTO DJIGZO STARTS HERE --->
@@ -26,7 +44,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     
     <cffile action = "write"
         file = "/opt/hermes/tmp/#customtrans3#_import_pgp_public_key.sh"
-        output = "#REReplace("#temp#","THE-FILE","#theKeyringName#","ALL")#" addnewline="no">
+        output = "#Replace(temp, "THE-FILE", theKeyringName, "ALL")#" addnewline="no">
     
     <cfexecute name = "/bin/chmod"
     arguments="+x /opt/hermes/tmp/#customtrans3#_import_pgp_public_key.sh"
@@ -90,13 +108,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     
     <cffile action = "write"
         file = "/opt/hermes/tmp/#customtrans3#_import_pgp_private_key.sh"
-        output = "#REReplace("#temp#","THE-FILE","#theKeyringName#","ALL")#" addnewline="no">
+        output = "#Replace(temp, "THE-FILE", theKeyringName, "ALL")#" addnewline="no">
         
     <cffile action="read" file="/opt/hermes/tmp/#customtrans3#_import_pgp_private_key.sh" variable="temp">
     
     <cffile action = "write"
         file = "/opt/hermes/tmp/#customtrans3#_import_pgp_private_key.sh"
-        output = "#REReplace("#temp#","THE-PASSWORD","#form.password1#","ALL")#" addnewline="no">
+        output = "#Replace(temp, "THE-PASSWORD", keyPasswordQuoted, "ALL")#" addnewline="no">
     
     <cfexecute name = "/bin/chmod"
     arguments="+x /opt/hermes/tmp/#customtrans3#_import_pgp_private_key.sh"
@@ -250,7 +268,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     
     <cffile action = "write"
         file = "/opt/hermes/tmp/#customtrans3#_import_pgp_key_gnupg.sh"
-        output = "#REReplace("#temp#","THE-FILE","#theKeyringName#","ALL")#" addnewline="no">
+        output = "#Replace(temp, "THE-FILE", theKeyringName, "ALL")#" addnewline="no">
     
     <cfexecute name = "/bin/chmod"
     arguments="+x /opt/hermes/tmp/#customtrans3#_import_pgp_key_gnupg.sh"

@@ -153,6 +153,10 @@ steps.
 Without an active key, Mode is forced to `v` (verify only) regardless
 of the saved Mode setting.
 
+An imported key must be a single PEM RSA private key of up to 16 KB,
+with nothing else in the field. The AuthservID setting is either empty
+or a host name.
+
 ## Troubleshooting
 
 | Symptom | Likely cause |

@@ -25,6 +25,7 @@ Requires: get_network_block_allow.cfm, normalizeIP function, ipv4_pattern
 <cfset entryText = Replace(entryText, Chr(13), Chr(10), "ALL")>
 <cfset lines = ListToArray(entryText, Chr(10))>
 
+<cfinclude template="unsafe_text_chars.cfm">
 <cfloop array="#lines#" index="line">
   <cfset line = trim(line)>
   <cfif line is ""><cfcontinue></cfif>
@@ -36,6 +37,13 @@ Requires: get_network_block_allow.cfm, normalizeIP function, ipv4_pattern
   <cfelse>
     <cfset entryAddress = line>
     <cfset entryNote = line>
+  </cfif>
+
+  <!--- The note after the address is free text shown in the console --->
+  <cfif REFind(unsafeTextRegex, entryNote) GT 0 OR Len(entryNote) GT 255>
+    <cfset entries_skipped = entries_skipped + 1>
+    <cfset entry_errors = entry_errors & "Note not allowed (more than 255 characters or one of " & encodeForHTML(unsafeTextShown) & "): " & encodeForHTML(entryAddress) & "<br>">
+    <cfcontinue>
   </cfif>
 
   <cfset isNetwork = Find("/", entryAddress) GT 0>

@@ -65,7 +65,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       <cfset tempemail="bob@#domain#">
       <cfset ip_pattern = "^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)(?:\/\d{1,2})?$">
 
-      <cfif IsValid("email", tempemail) AND NOT REFind(ip_pattern, domain)>
+      <cfif (Len(domain) LTE 253 AND REFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", domain) GT 0) AND NOT REFind(ip_pattern, domain)>
     
           <!--- CHECK IF DOMAIN EXISTS --->
         <cfoutput>
@@ -83,12 +83,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     insert into dkim_bypass
     (entry, note, applied, action)
     values
-    ('#domain#', '#form.note#', '1', 'NONE')
+    (<cfqueryparam cfsqltype="cf_sql_varchar" value="#domain#">, <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.note#">, '1', 'NONE')
     </cfquery>
     </cfoutput>
 
     <cfset session.success=#session.success#+1>
-    <cfset session.success_entry="#session.success_entry# #domain#<br>">
+    <cfset session.success_entry="#session.success_entry# #EncodeForHTML(domain)#<br>">
           
         
         
@@ -96,7 +96,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
        
           <cfset session.errormessage=3>
           <cfset session.exists=#session.exists#+1>
-          <cfset session.exists_entry="#session.exists_entry# #domain#<br>">
+          <cfset session.exists_entry="#session.exists_entry# #EncodeForHTML(domain)#<br>">
         
            <!--- /CFIF #checkentry.recordcount# --->
           </cfif>
@@ -106,7 +106,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
         <cfset session.errormessage=3>
         <cfset session.invalid=#session.invalid#+1>
-        <cfset session.invalid_entry="#session.invalid_entry# #domain# (Whitelisted Domain entries must be domain names, not IP addresses)<br>">
+        <cfset session.invalid_entry="#session.invalid_entry# #EncodeForHTML(domain)# (Whitelisted Domain entries must be domain names, not IP addresses)<br>">
 
          <!--- /CFIF IsValid AND NOT IP --->
         </cfif>

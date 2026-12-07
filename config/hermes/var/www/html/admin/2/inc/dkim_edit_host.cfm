@@ -23,8 +23,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfquery name="updatehost" datasource="hermes">
     update dkim_trusted_hosts
     set
-    host = '#form.entry#',
-    note = '#form.note#'
+    host = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.entry#">,
+    note = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.note#">
     where id = <cfqueryparam value = #form.id# CFSQLType = "CF_SQL_INTEGER"> 
     </cfquery>
 

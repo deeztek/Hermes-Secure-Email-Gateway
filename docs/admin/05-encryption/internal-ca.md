@@ -56,7 +56,9 @@ validity (1-5 years; 5 years recommended). Hermes:
 
 For organizations that already have a private CA (commercial issuer,
 internal PKI, prior Hermes install). Operator uploads the **CA cert**
-(PEM) and the **CA private key** (PEM, unencrypted). Hermes:
+(PEM) and the **CA private key** (PEM, unencrypted). Each file must be PEM and
+at most 64 KB, and the CA name must not match an existing CA's folder (for
+example `My CA` and `MyCA`). Hermes:
 
 1. Lands the files at `/opt/hermes/CA/<sanitized-cn>/root_ca/certs/cacert.pem`
    and `.../private/cakey.pem`.

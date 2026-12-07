@@ -38,8 +38,6 @@ Updates encryption settings for a mailbox user:
     <cflocation url="view_mailboxes.cfm" addtoken="no">
 </cfif>
 
-<cfset recipient = trim(form.recipient_email)>
-
 <!--- VERIFY MAILBOX EXISTS --->
 <cfquery name="getMailbox" datasource="hermes">
     SELECT m.id, m.username FROM mailboxes m
@@ -49,6 +47,15 @@ Updates encryption settings for a mailbox user:
     <cfset session.m = 21>
     <cflocation url="view_mailboxes.cfm" addtoken="no">
 </cfif>
+
+<!--- The address must be this mailbox's own: it goes into Ciphermail
+     scripts and the certificate/keyring generation queue. --->
+<cfif CompareNoCase(trim(form.recipient_email), getMailbox.username) NEQ 0
+    OR REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]{2,}$", getMailbox.username) EQ 0>
+    <cfset session.m = 21>
+    <cflocation url="view_mailboxes.cfm" addtoken="no">
+</cfif>
+<cfset recipient = getMailbox.username>
 
 <!--- VALIDATE FORM FIELDS --->
 <cfparam name="form.pdf_enabled" default="2">
@@ -87,6 +94,17 @@ Updates encryption settings for a mailbox user:
 
 <!--- VALIDATE PGP OPTIONS --->
 <cfparam name="form.pgp_encryption" default="2048">
+
+<!--- These go into the generation scripts (schedule/process_cert_queue.cfm) --->
+<cfif (form.ca NEQ "" AND NOT IsValid("integer", form.ca))
+    OR NOT ListFind("365,730,1095,1460,1825", form.validity)
+    OR NOT ListFind("2048,4096", form.cert_encryption)
+    OR NOT ListFindNoCase("sha256,sha512", form.cert_algorithm)
+    OR NOT ListFind("2048,4096", form.pgp_encryption)>
+    <cfset m="Edit Mailbox Encryption: invalid certificate or keyring option">
+    <cfinclude template="error.cfm">
+    <cfabort>
+</cfif>
 
 <!--- SET VARIABLES FOR DJIGZO INCLUDE (reuses relay recipient handler) --->
 <cfset show_pdf_enabled = form.pdf_enabled>

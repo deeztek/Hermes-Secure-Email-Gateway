@@ -356,7 +356,7 @@ select * from recipient_certificates where user_id = <cfqueryparam value = #url.
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
     <h4><i class="icon fa fa-ban"></i> Oops!</h4>
-    <cfoutput>The .p12/.pfx file you selected was not accepted (Error Code: #m#)</cfoutput>
+    <cfoutput>The .p12/.pfx file you selected was not accepted. It must be a .pfx or .p12 file of at most 1 MB (Error Code: #m#)</cfoutput>
   </div>
 
   <cfset session.m = 0>
@@ -517,6 +517,19 @@ select * from recipient_certificates where user_id = <cfqueryparam value = #url.
     <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
     <h4><i class="icon fa fa-ban"></i> Oops!</h4>
     <cfoutput>There was a problem fetching the .pfx certificate file (Error Code: #m#)</cfoutput>
+  </div>
+
+  <cfset session.m = 0>
+
+</cfif>
+
+
+<cfif #m# is "18">
+
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+    <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+    <cfoutput>The password cannot contain line breaks, tabs or other control characters (Error Code: #m#)</cfoutput>
   </div>
 
   <cfset session.m = 0>
@@ -1097,6 +1110,13 @@ select * from recipient_certificates where user_id = <cfqueryparam value = #url.
 
 
  
+  <cfelseif REFind("[\x00-\x1F\x7F]", form.password1) GT 0>
+
+  <cfset session.m = 18>
+  <cfoutput>
+  <cflocation url="view_recipient_certificates.cfm?type=#url.type#&id=#form.recipient_id#" addtoken="no">
+  </cfoutput>
+
   <cfelse>
   
   <cfset password1=#form.password1#>
@@ -1144,7 +1164,7 @@ select * from recipient_certificates where user_id = <cfqueryparam value = #url.
 <cfelseif #url.type# is "2">
 
   <cfquery name="getrecipient" datasource="hermes">
-    select id, email from external_recipients as recipient where id = <cfqueryparam value = #form.recipient_id# CFSQLType = "CF_SQL_INTEGER">
+    select id, email as recipient from external_recipients where id = <cfqueryparam value = #form.recipient_id# CFSQLType = "CF_SQL_INTEGER">
     </cfquery>
     
   <!--- /CFIF url.type is --->
@@ -1210,6 +1230,14 @@ select * from recipient_certificates where user_id = <cfqueryparam value = #url.
 
       <cfset step=0>
       <cfset session.m = 1>
+      <cfoutput>
+        <cflocation url="view_recipient_certificates.cfm?type=#url.type#&id=#form.recipient_id#" addtoken="no">
+        </cfoutput>
+
+    <cfelseif REFind("[\x00-\x1F\x7F]", form.password1) GT 0>
+
+      <cfset step=0>
+      <cfset session.m = 18>
       <cfoutput>
         <cflocation url="view_recipient_certificates.cfm?type=#url.type#&id=#form.recipient_id#" addtoken="no">
         </cfoutput>
@@ -1281,7 +1309,7 @@ select * from recipient_certificates where user_id = <cfqueryparam value = #url.
     <cfelseif #url.type# is "2">
     
       <cfquery name="getrecipient" datasource="hermes">
-        select id, email from external_recipients as recipient where id = <cfqueryparam value = #form.recipient_id# CFSQLType = "CF_SQL_INTEGER">
+        select id, email as recipient from external_recipients where id = <cfqueryparam value = #form.recipient_id# CFSQLType = "CF_SQL_INTEGER">
         </cfquery>
         
       <!--- /CFIF url.type is --->
@@ -1319,10 +1347,17 @@ select * from recipient_certificates where user_id = <cfqueryparam value = #url.
       <cffile action="upload"
          fileField="fileUpload"
          destination="/opt/hermes/tmp"
-         nameconflict="makeunique">
+         nameconflict="makeunique"
+         accept=".pfx,.p12" strict="false">
          
     <cfset OriginalFileName = #cffile.serverFile# />
-    <cfset theCertificateName = rereplace(OriginalFileName, "[^A-Za-z0-9._]+", "", "all")>
+    <!--- The file name goes into the import script: use one made here,
+         never the browser's. At most 1 MB. --->
+    <cfif cffile.fileSize GT 1048576>
+      <cfset FileDelete("/opt/hermes/tmp/#OriginalFileName#")>
+      <cfthrow message="not accepted: larger than 1 MB">
+    </cfif>
+    <cfset theCertificateName = "rcpt_" & LCase(Replace(CreateUUID(), "-", "", "ALL")) & ".pfx">
 
     <cffile action="rename" 
     source="/opt/hermes/tmp/#OriginalFileName#" 

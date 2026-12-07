@@ -626,6 +626,9 @@ credential). Everything else is the same work in the same order.
                  <cfqueryparam value="#form.cert_algorithm#" cfsqltype="cf_sql_varchar">,
                  <cfqueryparam value="#generatedPassword#" cfsqltype="cf_sql_varchar">)
             </cfquery>
+            <!--- view_mailboxes.cfm shows "queued for background generation"
+                 in the Add Mailbox success message from this. --->
+            <cfif provisionMode EQ "create"><cfset session.smimeQueued = 1></cfif>
         </cfif>
     </cfif>
 </cfif>
@@ -659,6 +662,7 @@ credential). Everything else is the same work in the same order.
                  <cfqueryparam value="#pgpNameReal#" cfsqltype="cf_sql_varchar">,
                  <cfqueryparam value="#generatedPassword#" cfsqltype="cf_sql_varchar">)
             </cfquery>
+            <cfif provisionMode EQ "create"><cfset session.pgpQueued = 1></cfif>
         </cfif>
     </cfif>
 </cfif>

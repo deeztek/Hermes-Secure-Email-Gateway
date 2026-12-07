@@ -74,6 +74,19 @@ function generatePassword() {
     <!--- Generate unique temp file ID --->
     <cfset customtrans3 = generateTempId()>
 
+    <!--- Queued values go into generated shell scripts and a gpg batch
+         file. The forms validate them; rows queued before that, or edited
+         in the database, are refused here (the job is marked failed). --->
+    <cfif REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]{2,}$", recipient_email) EQ 0
+        OR REFind("^[A-Za-z0-9]+$", password) EQ 0
+        OR (job_type is "smime" AND (NOT ListFind("365,730,1095,1460,1825", validity)
+                                     OR NOT ListFind("2048,4096", encryption)
+                                     OR NOT ListFindNoCase("sha1,sha256,sha512", algorithm)))
+        OR (job_type is "pgp" AND (NOT ListFind("2048,4096", pgp_key_length)
+                                   OR REFind("[<>""`$\\\x00-\x1F\x7F]", pgp_name_real) GT 0))>
+        <cfthrow message="Queued job has an invalid value (address, password, validity, key size, algorithm or name)">
+    </cfif>
+
     <!--- ============================================================ --->
     <!--- S/MIME CERTIFICATE GENERATION --->
     <!--- ============================================================ --->

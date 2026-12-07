@@ -68,7 +68,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <!--- CHECK IF VALID FQDN --->
       <cfset tempemail="bob@#host#">
     
-      <cfif IsValid("email", tempemail) OR REFind(ip_cidr,host) GT 0 OR REFind(network_cidr,host) GT 0>
+      <cfif (Len(host) LTE 253 AND REFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", host) GT 0) OR REFind(ip_cidr,host) GT 0 OR REFind(network_cidr,host) GT 0>
     
           <!--- CHECK IF HOST EXISTS --->
         <cfoutput>
@@ -86,12 +86,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     insert into dkim_trusted_hosts
     (host, note, applied, action)
     values
-    ('#host#', '#form.note#', '1', 'NONE')
+    (<cfqueryparam cfsqltype="cf_sql_varchar" value="#host#">, <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.note#">, '1', 'NONE')
     </cfquery>
     </cfoutput>
 
     <cfset session.success=#session.success#+1>
-    <cfset session.success_entry="#session.success_entry# #host#<br>">
+    <cfset session.success_entry="#session.success_entry# #EncodeForHTML(host)#<br>">
               
         
         <cfelseif #checkentry.recordcount# GTE 1>
@@ -99,7 +99,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <cfset step=0>
           <cfset session.errormessage=3>
           <cfset session.exists=#session.exists#+1>
-          <cfset session.exists_entry="#session.exists_entry# #host#<br>">
+          <cfset session.exists_entry="#session.exists_entry# #EncodeForHTML(host)#<br>">
         
            <!--- /CFIF #checkentry.recordcount# --->
           </cfif>
@@ -109,7 +109,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
 <cfset session.errormessage=3>
 <cfset session.invalid=#session.invalid#+1>
-<cfset session.invalid_entry="#session.invalid_entry# #host#<br>">
+<cfset session.invalid_entry="#session.invalid_entry# #EncodeForHTML(host)#<br>">
 
 <!--- /CFIF IsValid("email", host) --->
 </cfif>

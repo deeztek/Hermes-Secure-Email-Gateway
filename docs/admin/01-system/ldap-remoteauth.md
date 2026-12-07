@@ -137,6 +137,16 @@ Common patterns the in-page help surfaces:
 | AD (sAMAccountName as CN) | `cn={username},ou=Users,dc=example,dc=com` |
 | OpenLDAP / FreeIPA | `uid={username},ou=People,dc=example,dc=com` |
 
+Mapping fields are checked on save:
+
+| Field | Accepts |
+|---|---|
+| Domain Name | A domain name, for example `domain.tld` |
+| Server Address | A host name or IPv4 address, or an IPv6 address in square brackets. No `ldap://` and no port |
+| Port | A number from 1 to 65535 |
+| Remote DN Pattern | Must contain `=`, up to 512 characters, and cannot contain `<` `>` `"` `` ` `` `$` `\` or line breaks. A DN that needs a backslash escape, such as `cn=Smith\, John`, cannot be used; use a pattern based on `{username}` or `{email}` instead |
+| Description | Up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks |
+
 The pattern must match the upstream's actual naming convention **exactly**. A wrong pattern produces `ldap_bind: Invalid DN syntax` or `Invalid credentials` at login time; use the **Test** button before saving to confirm.
 
 ## The local stub entry
@@ -400,9 +410,10 @@ directories can carry different private authorities.
 
 ### Format
 
-**Base-64 encoded X.509 (PEM).** The file begins with `-----BEGIN CERTIFICATE-----`.
-DER is not accepted, and the failure appears at connection time rather than on
-upload, as a TLS error that does not obviously say "wrong format".
+**Base-64 encoded X.509 (PEM).** The file begins with `-----BEGIN CERTIFICATE-----`,
+and can be at most 1 MB. A file that is not PEM (for example DER) is refused on
+upload and nothing is saved. The same applies to a client certificate and client
+key (`-----BEGIN ... PRIVATE KEY-----`).
 
 Check a file before uploading:
 

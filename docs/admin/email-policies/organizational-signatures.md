@@ -17,7 +17,7 @@ The milter never decides which one to apply at message time. The CFML resolver p
 
 ## Department names — single source of truth
 
-Departments are defined once on the **mailbox edit form** (Email Server > Mailboxes > Edit Options > Personal Information > Department), as free-text values typed by the admin. There is no separate "Departments" table; a department exists as soon as one mailbox is in it.
+Departments are defined once on the **mailbox edit form** (Email Server > Mailboxes > Edit Options > Personal Information > Department), as free-text values typed by the admin (up to 100 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks). There is no separate "Departments" table; a department exists as soon as one mailbox is in it.
 
 The Org Sig form's Department field is a **strict dropdown sourced from the distinct `mailboxes.department` values for the selected domain.** This means:
 

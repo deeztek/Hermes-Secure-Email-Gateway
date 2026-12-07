@@ -80,10 +80,10 @@ The hostname or IP nginx terminates TLS on for `/admin`, `/users`,
 `/nc`, `/portal` (Ciphermail), and every other console-served path.
 Accepts:
 
-- **IPv4** — validated against the standard dotted-quad regex
-- **IPv6** — validated against the bracketed/colon form
-- **FQDN** — validated by the email-trick (`IsValid("email",
-  "bob@<host>")`)
+- **IPv4** - digits and dots only, validated against the standard dotted-quad regex
+- **IPv6** - validated against the bracketed/colon form
+- **FQDN** - a host name: letters, digits and hyphens in dot-separated
+  labels, for example `mail2.domain.tld`. Upper case is accepted.
 
 `edit_console_settings.cfm` trims whitespace and strips any trailing
 zone-file dots (`mail.example.com.` becomes `mail.example.com`) before

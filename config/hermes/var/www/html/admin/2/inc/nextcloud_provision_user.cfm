@@ -45,6 +45,10 @@ Sets after execution:
 <cfparam name="ncProvisionEmail" default="">
 <cfparam name="ncProvisionPassword" default="">
 <cfparam name="ncProvisionAuthType" default="">
+<!--- Names come from forms and from the database (including rows saved
+     before unsafe_text_chars.cfm existed); strip what this file cannot hold. --->
+<cfinclude template="unsafe_text_chars.cfm">
+<cfif IsDefined("ncProvisionDisplayName")><cfset ncProvisionDisplayName = REReplace(ncProvisionDisplayName, unsafeTextRegex, "", "ALL")></cfif>
 
 <!--- Infer auth type from password if caller didn't specify --->
 <cfif ncProvisionAuthType EQ "">

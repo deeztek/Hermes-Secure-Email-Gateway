@@ -65,7 +65,8 @@ example: `127.0.0.2` for SBL, `127.0.0.3` for the CSS sub-list,
 match a subset of those codes with the
 `<hostname>=127.x.x.x` syntax (and `=127.0.0.[N..M]` /
 `=127.0.0.[N;M;O]` for ranges and unions). This lets an admin assign
-a different weight to each sub-list:
+a different weight to each sub-list. An entry must be a host name,
+optionally followed by one such reply filter; anything else is refused:
 
 ```
 zen.spamhaus.org=127.0.0.2        weight 3   (SBL — moderate confidence)

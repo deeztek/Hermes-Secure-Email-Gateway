@@ -102,7 +102,7 @@ source — and the postfix directives they write to are distinct.
 A textarea for bulk entry — one per line, `IP_or_Network [Note]`. The
 note is everything after the first space on each line; the IP/CIDR is
 everything before it. If a line has no space, the entry is its own
-note.
+note. A note is up to 255 characters, without `<` `>` `"` `` ` `` `$` `\` or line breaks.
 
 Validation runs per line:
 

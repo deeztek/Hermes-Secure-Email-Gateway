@@ -172,6 +172,18 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <h4><i class="icon fa fa-ban"></i> Error</h4>
     Last Name is required for this RemoteAuth domain (DN pattern uses <code>{lastname}</code>).
   </div>
+<cfelseif m EQ 19>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    Display Name, First Name and Last Name cannot contain these characters: <code>&lt; &gt; &quot; ` $ \</code> or line breaks. Apostrophes, ampersands and accented letters are fine.
+  </div>
+<cfelseif m EQ 20>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    The Timezone is not valid. Choose one from the list.
+  </div>
 <cfelseif m EQ 99>
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>

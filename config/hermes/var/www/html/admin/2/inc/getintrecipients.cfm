@@ -18,7 +18,16 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     along with Hermes Secure Email Gateway Community Edition.  If not, see <https://www.gnu.org/licenses/agpl.html>.
 --->
 
+<cfparam name="form.request" default="">
+<cfparam name="form.search" default="">
+<cfparam name="form.id" default="">
 <cfif #form.request# is "1">
+
+    <!--- Search text: address characters only, at most 254 --->
+    <cfif Len(form.search) GT 254 OR REFind("[^A-Za-z0-9@._+\-]", form.search) GT 0>
+        <cfoutput>[]</cfoutput>
+        <cfabort>
+    </cfif>
        
 
     <!--- LIMIT added because the caller now fetches on FOCUS as well as on
@@ -61,8 +70,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 </cfif>
 
 <cfelseif #form.request# is "2">
+    <cfif NOT IsValid("integer", form.id)>
+        <cfoutput>[]</cfoutput>
+        <cfabort>
+    </cfif>
     <cfquery name = "getcertificates" datasource="hermes">
-        select * from system_certificates where id like binary '#form.id#'
+        select * from system_certificates where id = <cfqueryparam value="#form.id#" cfsqltype="cf_sql_integer">
         </cfquery>
 
 <cfif #getcertificates.recordcount# GTE 1>

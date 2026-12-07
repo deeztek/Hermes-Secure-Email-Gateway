@@ -48,17 +48,11 @@ cascade. Filename / dispatcher renaming is a future cleanup.)
     <cflocation url="view_mailboxes.cfm" addtoken="no">
 </cfif>
 
-<!--- VALIDATE RECIPIENT EMAIL --->
-<cfif NOT StructKeyExists(form, "recipient_email") OR trim(form.recipient_email) EQ "">
-    <cfset session.m = 20>
-    <cflocation url="view_mailboxes.cfm" addtoken="no">
-</cfif>
-
-<cfset recipientEmail = trim(form.recipient_email)>
-
 <!--- VERIFY MAILBOX EXISTS --->
 <cfquery name="getMailbox" datasource="hermes">
-    SELECT m.id, m.username FROM mailboxes m
+    SELECT m.id, m.username, COALESCE(us.ldap_username, '') AS ldap_username
+    FROM mailboxes m
+    LEFT JOIN user_settings us ON us.email = m.username
     WHERE m.id = <cfqueryparam value="#form.mailbox_id#" cfsqltype="cf_sql_integer">
 </cfquery>
 <cfif getMailbox.recordcount LT 1>
@@ -66,11 +60,15 @@ cascade. Filename / dispatcher renaming is a future cleanup.)
     <cflocation url="view_mailboxes.cfm" addtoken="no">
 </cfif>
 
-<!--- GET LDAP USERNAME (for Authelia CLI calls) --->
-<cfparam name="form.ldap_username" default="">
-<cfset ldapUsername = form.ldap_username>
-<cfif ldapUsername EQ "">
-    <cfset ldapUsername = LCase(recipientEmail)>
+<!--- The account comes from the mailbox row, never from the form: the
+     recipient_email and ldap_username fields the modal posts are not used.
+     The name goes onto the Authelia command line and into an LDIF, so it
+     must be a plain address (no spaces or line breaks). --->
+<cfset recipientEmail = LCase(Trim(getMailbox.username))>
+<cfset ldapUsername = Len(Trim(getMailbox.ldap_username)) ? LCase(Trim(getMailbox.ldap_username)) : recipientEmail>
+<cfif REFind("^[a-z0-9._%+@-]{1,254}$", ldapUsername) EQ 0>
+    <cfset session.m = 20>
+    <cflocation url="view_mailboxes.cfm" addtoken="no">
 </cfif>
 
 <!--- DELETE TOTP DEVICES via Authelia CLI. Failure is non-critical

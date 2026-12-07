@@ -23,8 +23,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfquery name="updatedomain" datasource="hermes">
     update dmarc_domains
     set
-    domain = '#form.domain#',
-    note = '#form.note#'
+    domain = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.domain#">,
+    note = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.note#">
     where id = <cfqueryparam value = #form.id# CFSQLType = "CF_SQL_INTEGER"> 
     </cfquery>
 

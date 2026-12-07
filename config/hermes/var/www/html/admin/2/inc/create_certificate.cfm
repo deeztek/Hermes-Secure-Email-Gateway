@@ -18,11 +18,32 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     along with Hermes Secure Email Gateway Community Edition.  If not, see <https://www.gnu.org/licenses/agpl.html>.
 --->
 
+<!---
+Inputs: recipient, password1, form.recipient_id, form.validity,
+form.encryption, form.algorithm, getcadetails, url.type.
+The callers validate these for the user; they are checked again here
+because every one of them is written into a generated shell script.
+The password is single-quoted for the shell (Replace, not REReplace, so a
+backslash or dollar sign in it is never read as a back-reference).
+--->
+<cfif NOT IsValid("integer", form.recipient_id)
+    OR NOT ListFind("365,730,1095,1460,1825", form.validity)
+    OR NOT ListFind("2048,4096", form.encryption)
+    OR NOT ListFind("sha1,sha256,sha512", form.algorithm)
+    OR REFind("^[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z0-9-]{2,}$", recipient) EQ 0
+    OR REFind("^[A-Za-z0-9._-]+$", getcadetails.ca_directory) EQ 0
+    OR REFind("[\x00-\x1F\x7F]", password1) GT 0>
+  <cfset m="Create Recipient Certificate: invalid certificate parameters">
+  <cfinclude template="error.cfm">
+  <cfabort>
+</cfif>
+<cfset certPasswordQuoted = "'" & Replace(password1, "'", "'\''", "ALL") & "'">
+
 <cfinclude template="generate_customtrans.cfm">
 
 <!--- GET ANY EXISTING CERTIFICATES FROM DJIGZO --->
 <cfquery name="getdjigzocertificates" datasource="djigzo">
-select * from cm_certificates_email where cm_email='#recipient#'
+select * from cm_certificates_email where cm_email=<cfqueryparam value="#recipient#" cfsqltype="cf_sql_varchar">
 </cfquery>
 
 <!--- IF CERTIFICATES EXIST DUMP THEM INTO THE TEMP_TABLE FOR LATER COMPARISON --->
@@ -35,7 +56,7 @@ select * from cm_certificates_email where cm_email='#recipient#'
   insert into temp_table 
   (session_id, djigzo_certificate_id, recipient_id)
   values
-  ('#customtrans3#', '#cm_certificates_id#', '#form.recipient_id#')
+  (<cfqueryparam value="#customtrans3#" cfsqltype="cf_sql_varchar">, <cfqueryparam value="#cm_certificates_id#" cfsqltype="cf_sql_varchar">, <cfqueryparam value="#form.recipient_id#" cfsqltype="cf_sql_integer">)
   </cfquery>
   </cfoutput>
   
@@ -61,43 +82,43 @@ select * from cm_certificates_email where cm_email='#recipient#'
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh"
-    output = "#REReplace("#temp#","CA-DIRECTORY","#getcadetails.ca_directory#","ALL")#" addnewline="no">
+    output = "#Replace(temp, "CA-DIRECTORY", getcadetails.ca_directory, "ALL")#" addnewline="no">
 
 <cffile action="read" file="/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh" variable="temp">
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh"
-    output = "#REReplace("#temp#","THE-RECIPIENT","#recipient#","ALL")#" addnewline="no">
+    output = "#Replace(temp, "THE-RECIPIENT", recipient, "ALL")#" addnewline="no">
     
 <cffile action="read" file="/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh" variable="temp">
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh"
-    output = "#REReplace("#temp#","THE-ENCRYPTION","#form.encryption#","ALL")#" addnewline="no">
+    output = "#Replace(temp, "THE-ENCRYPTION", form.encryption, "ALL")#" addnewline="no">
     
 <cffile action="read" file="/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh" variable="temp">
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh"
-    output = "#REReplace("#temp#","THE-ALGORITHM","#form.algorithm#","ALL")#" addnewline="no">
+    output = "#Replace(temp, "THE-ALGORITHM", form.algorithm, "ALL")#" addnewline="no">
     
 <cffile action="read" file="/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh" variable="temp">
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh"
-    output = "#REReplace("#temp#","THE-VALIDITY","#form.validity#","ALL")#" addnewline="no">
+    output = "#Replace(temp, "THE-VALIDITY", form.validity, "ALL")#" addnewline="no">
     
 <cffile action="read" file="/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh" variable="temp">
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh"
-    output = "#REReplace("#temp#","THE-PASSWORD","#password1#","ALL")#" addnewline="no">
+    output = "#Replace(temp, "THE-PASSWORD", certPasswordQuoted, "ALL")#" addnewline="no">
     
 <cffile action="read" file="/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh" variable="temp">
 
 <cffile action = "write"
     file = "/opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh"
-    output = "#REReplace("#temp#","RCPT-NAME","#rcpt_name#_#customtrans3#","ALL")#" addnewline="no">
+    output = "#Replace(temp, "RCPT-NAME", rcpt_name & "_" & customtrans3, "ALL")#" addnewline="no">
 
 <cfexecute name = "/bin/chmod"
 arguments="+x /opt/hermes/tmp/#customtrans3#_create_smime_certficate.sh"
@@ -129,7 +150,7 @@ arguments="-inputformat none">
 
 <!--- GET RECIPIENT CERTIFICATES FROM DJIGZO WHICH SHOULD INCLUDE THE NEW CERTIFICATE THAT WAS JUST ADDED --->
 <cfquery name="getdjigzocertificates2" datasource="djigzo">
-  select * from cm_certificates_email where cm_email='#recipient#'
+  select * from cm_certificates_email where cm_email=<cfqueryparam value="#recipient#" cfsqltype="cf_sql_varchar">
   </cfquery>
 
 <!--- IF NO CERTIFICATES EXIST THAT MEANS THERE WAS A PROBLEM ADDING THE CERTIFICATE TO DJIGZO SO THROW ERROR --->
@@ -146,8 +167,8 @@ arguments="-inputformat none">
   <cfloop query="getdjigzocertificates2">
   
   <cfquery name="exists" datasource="hermes">
-  select djigzo_certificate_id, recipient_id, session_id from temp_table where session_id='#customtrans3#' 
-  and recipient_id='#form.recipient_id#' and djigzo_certificate_id='#cm_certificates_id#'
+  select djigzo_certificate_id, recipient_id, session_id from temp_table where session_id=<cfqueryparam value="#customtrans3#" cfsqltype="cf_sql_varchar">
+  and recipient_id=<cfqueryparam value="#form.recipient_id#" cfsqltype="cf_sql_integer"> and djigzo_certificate_id=<cfqueryparam value="#cm_certificates_id#" cfsqltype="cf_sql_varchar">
   </cfquery>
   
   <!--- IF DOES NOT EXIST THEN THIS IS THE NEW CERTIFICATE SO GET THUMBPRINT AND CERTIFICATE ID IN ORDER TO INSERT INTO DJIGZO CERTIFICATE TRUST LIST TABLES (CM_CTL, CM_CTL_CM_NAME_VALUES) AND HERMES RECIPIENT_CERTIFICATES OR EXTERNAL_RECIPIENT_CERTIFICATES TABLES LATER  --->
@@ -214,7 +235,7 @@ arguments="-inputformat none">
     insert into recipient_certificates
     (user_id, ca_id, validity, encryption, algorithm, smime_certificate_key, smime_certificate_request, smime_certificate_name, pfx_certificate_name, smime_certificate_password, smime_certificate_expiration, serial, thumbprint, djigzo_certificate_id)
     values
-    ('#form.recipient_id#', '#ca#', '#validity#', '#encryption#', '#algorithm#', '#rcpt_name#_#customtrans3#_key.pem', '#rcpt_name#_#customtrans3#.csr', '#rcpt_name#_#customtrans3#_cert.pem', '#rcpt_name#_#customtrans3#.pfx', '#encryptedPassword#', '#certexpires#', '#currentserial#', '#thumbprint#', '#djigzo_certificate_id#')
+    (<cfqueryparam value="#form.recipient_id#" cfsqltype="cf_sql_integer">, <cfqueryparam value="#ca#" cfsqltype="cf_sql_integer">, <cfqueryparam value="#validity#" cfsqltype="cf_sql_varchar">, <cfqueryparam value="#encryption#" cfsqltype="cf_sql_varchar">, <cfqueryparam value="#algorithm#" cfsqltype="cf_sql_varchar">, '#rcpt_name#_#customtrans3#_key.pem', '#rcpt_name#_#customtrans3#.csr', '#rcpt_name#_#customtrans3#_cert.pem', '#rcpt_name#_#customtrans3#.pfx', '#encryptedPassword#', '#certexpires#', '#currentserial#', '#thumbprint#', '#djigzo_certificate_id#')
     </cfquery>
 
 <!--- IF URL.TYPE IS 2 THEN EXTERNAL RECIPIENT --->
@@ -224,7 +245,7 @@ arguments="-inputformat none">
     insert into recipient_certificates
     (user_id, ca_id, validity, encryption, algorithm, smime_certificate_key, smime_certificate_request, smime_certificate_name, pfx_certificate_name, smime_certificate_password, smime_certificate_expiration, serial, thumbprint, djigzo_certificate_id, external)
     values
-    ('#form.recipient_id#', '#ca#', '#validity#', '#encryption#', '#algorithm#', '#rcpt_name#_#customtrans3#_key.pem', '#rcpt_name#_#customtrans3#.csr', '#rcpt_name#_#customtrans3#_cert.pem', '#rcpt_name#_#customtrans3#.pfx', '#encryptedPassword#', '#certexpires#', '#currentserial#', '#thumbprint#', '#djigzo_certificate_id#', '1')
+    (<cfqueryparam value="#form.recipient_id#" cfsqltype="cf_sql_integer">, <cfqueryparam value="#ca#" cfsqltype="cf_sql_integer">, <cfqueryparam value="#validity#" cfsqltype="cf_sql_varchar">, <cfqueryparam value="#encryption#" cfsqltype="cf_sql_varchar">, <cfqueryparam value="#algorithm#" cfsqltype="cf_sql_varchar">, '#rcpt_name#_#customtrans3#_key.pem', '#rcpt_name#_#customtrans3#.csr', '#rcpt_name#_#customtrans3#_cert.pem', '#rcpt_name#_#customtrans3#.pfx', '#encryptedPassword#', '#certexpires#', '#currentserial#', '#thumbprint#', '#djigzo_certificate_id#', '1')
     </cfquery>
     
     <!--- /CFIF URL.TYPE IS "1" OR "2" --->

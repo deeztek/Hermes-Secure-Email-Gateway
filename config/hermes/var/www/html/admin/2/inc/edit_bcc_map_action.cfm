@@ -41,6 +41,14 @@ Updates BCC target, enabled status, and description. Address and type are immuta
 <!--- VALIDATE DESCRIPTION --->
 <cfparam name="form.edit_description" default="">
 
+<!--- Free text shown in the console --->
+<cfinclude template="./unsafe_text_chars.cfm">
+<cfif REFind(unsafeTextRegex, form.edit_description) GT 0 OR Len(Trim(form.edit_description)) GT 255>
+    <cfset session.m = 15>
+    <cflocation url="view_bcc_maps.cfm" addtoken="no">
+</cfif>
+
+
 <!--- UPDATE --->
 <cfquery datasource="hermes">
     UPDATE bcc_maps

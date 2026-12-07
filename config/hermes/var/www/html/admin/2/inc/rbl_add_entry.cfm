@@ -19,14 +19,16 @@ Scopes by parent_name = postscreen_dnsbl_sites; no id lookup needed.
 <cfset rblType = "block">
 <cfif StructKeyExists(form, "rbl_type")><cfset rblType = form.rbl_type></cfif>
 
-<!--- Validate hostname portion only (strip optional Postfix return-code filter: hostname=127.x.x.x) --->
+<!--- The whole entry goes into postscreen_dnsbl_sites in main.cf: a host
+     name, optionally followed by a Postfix reply filter (=127.0.0.2,
+     =127.0.0.[2..11], =127.0.0.[2;4]). Nothing else. --->
 <cfset eqPos = Find("=", rblHost)>
 <cfif eqPos GT 0>
   <cfset hostPart = Left(rblHost, eqPos - 1)>
 <cfelse>
   <cfset hostPart = rblHost>
 </cfif>
-<cfif NOT IsValid("email", "test@" & hostPart)>
+<cfif NOT (IsValid("email", "test@" & hostPart) AND Len(rblHost) LTE 255 AND REFind("^[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?(\.[A-Za-z0-9]([A-Za-z0-9-]*[A-Za-z0-9])?)+(=[0-9.\[\];]+)?$", rblHost) GT 0)>
   <cfset session.m = 11>
   <cflocation url="view_rbl_configuration.cfm" addtoken="no">
 </cfif>

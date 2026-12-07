@@ -234,25 +234,30 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
  
       <cfif NOT StructKeyExists(form, "duo_self_enrollment")>
-      
         <cfset m="Edit Authentication Settings: form.duo_self_enrollment does not exist when form.duo_disable is false">
         <cfinclude template="error.cfm">
         <cfabort>
-
-        <cfif #form.duo_self_enrollment# is "true" OR #form.duo_self_enrollment# is "false">
-  
-        <cfelse>
-    
-          <cfset m="Edit Authentication Settings: form.duo_self_enrollment is not true or false">
-          <cfinclude template="error.cfm">
-          <cfabort>
-    
-       <!--- /CFIF #form.duo_self_enrollment# is "true" OR #form.duo_self_enrollment# is "false" --->
       </cfif>
-      
-          <!--- /CFIF StructKeyExists(form, "duo_self_enrollment") --->
-        </cfif>
+      <cfif form.duo_self_enrollment is not "true" AND form.duo_self_enrollment is not "false">
+        <cfset m="Edit Authentication Settings: form.duo_self_enrollment is not true or false">
+        <cfinclude template="error.cfm">
+        <cfabort>
+      </cfif>
 
+      <!--- The keys are written to Authelia secret files, one line each. Duo
+           integration and secret keys are letters and digits only. --->
+      <cfif StructKeyExists(form, "duo_integration_key") AND trim(form.duo_integration_key) is not ""
+            AND REFind("^[A-Za-z0-9]{10,64}$", trim(form.duo_integration_key)) EQ 0>
+        <cfset m="Edit Authentication Settings: the Duo Integration Key can only contain letters and numbers">
+        <cfinclude template="error.cfm">
+        <cfabort>
+      </cfif>
+      <cfif StructKeyExists(form, "duo_secret_key") AND trim(form.duo_secret_key) is not ""
+            AND REFind("^[A-Za-z0-9]{10,128}$", trim(form.duo_secret_key)) EQ 0>
+        <cfset m="Edit Authentication Settings: the Duo Secret Key can only contain letters and numbers">
+        <cfinclude template="error.cfm">
+        <cfabort>
+      </cfif>
 
   <!--- /CFIF #form.duo_disable# is "false" --->
     </cfif>

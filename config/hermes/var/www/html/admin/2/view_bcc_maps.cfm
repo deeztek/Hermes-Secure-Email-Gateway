@@ -124,6 +124,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <h4><i class="icon fa fa-ban"></i> Error</h4>
     A BCC map entry with this address and type already exists.
   </div>
+<cfelseif m EQ 15>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    <cfinclude template="./inc/unsafe_text_chars.cfm">
+    The Description cannot be longer than 255 characters or contain line breaks or any of these characters: <cfoutput>#EncodeForHTML(unsafeTextShown)#</cfoutput>
+  </div>
 <cfelseif m EQ 20>
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>

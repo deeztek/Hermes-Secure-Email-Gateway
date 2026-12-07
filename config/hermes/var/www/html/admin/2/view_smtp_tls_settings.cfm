@@ -152,6 +152,14 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     The domain you are attempting to edit already exists.
   </div>
 </cfif>
+<cfif m is "40">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    <cfinclude template="./inc/unsafe_text_chars.cfm">
+    The Note cannot be longer than 255 characters or contain line breaks or any of these characters: <cfoutput>#EncodeForHTML(unsafeTextShown)#</cfoutput>
+  </div>
+</cfif>
 <cfif m is "20">
   <div class="alert alert-danger alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>

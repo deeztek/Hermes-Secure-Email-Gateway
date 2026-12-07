@@ -16,14 +16,25 @@ Expects: form.id, form.entry, form.note, form.entry_type ("domain" or "host")
   <cflocation url="view_dkim_settings.cfm" addtoken="no">
 </cfif>
 
+<!--- Note: free text shown in the console --->
+<cfinclude template="./unsafe_text_chars.cfm">
+<cfparam name="form.note" default="">
+<cfif REFind(unsafeTextRegex, form.note) GT 0 OR Len(trim(form.note)) GT 255>
+  <cfset session.m = 21>
+  <cflocation url="view_dkim_settings.cfm" addtoken="no">
+</cfif>
+
+<!--- Entries are written into the OpenDKIM tables: host names (letters,
+     digits, dots, hyphens), or for hosts also an IP address or network. --->
+<cfset form.entry = LCase(trim(form.entry))>
+
 <!--- IP/Network validation regex (for hosts) --->
 <cfset network_cidr = "^(([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])\.){3}([0-9]|[1-9][0-9]|1[0-9]{2}|2[0-4][0-9]|25[0-5])(\/(3[0-2]|[1-2][0-9]|[0-9]))$">
 <cfset ip_cidr = "^(?:(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)\.){3}(?:25[0-5]|2[0-4][0-9]|[01]?[0-9][0-9]?)$">
 
 <cfif form.entry_type is "domain">
   <!--- Validate domain format --->
-  <cfset tempemail = "bob@#form.entry#">
-  <cfif NOT IsValid("email", tempemail)>
+  <cfif Len(form.entry) GT 253 OR REFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", form.entry) EQ 0>
     <cfset session.m = 17>
     <cflocation url="view_dkim_settings.cfm" addtoken="no">
   </cfif>
@@ -44,8 +55,7 @@ Expects: form.id, form.entry, form.note, form.entry_type ("domain" or "host")
 
 <cfelseif form.entry_type is "host">
   <!--- Validate host format (domain, IP, or CIDR) --->
-  <cfset tempemail = "bob@#form.entry#">
-  <cfif NOT (IsValid("email", tempemail) OR REFind(ip_cidr, form.entry) GT 0 OR REFind(network_cidr, form.entry) GT 0)>
+  <cfif NOT ((Len(form.entry) LTE 253 AND REFind("^[a-z0-9]([a-z0-9-]*[a-z0-9])?(\.[a-z0-9]([a-z0-9-]*[a-z0-9])?)+$", form.entry) GT 0) OR REFind(ip_cidr, form.entry) GT 0 OR REFind(network_cidr, form.entry) GT 0)>
     <cfset session.m = 17>
     <cflocation url="view_dkim_settings.cfm" addtoken="no">
   </cfif>

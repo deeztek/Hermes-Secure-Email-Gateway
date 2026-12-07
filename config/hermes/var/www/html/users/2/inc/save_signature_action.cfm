@@ -52,6 +52,14 @@ we reject it instead of trusting the form action exposed by the page.
 
 <cfset enabledFlag = (form.enabled EQ "1") ? 1 : 0>
 
+<!--- The plain-text signature: up to 20000 characters, line breaks and tabs
+     allowed, no other control characters. --->
+<cfif Len(form.body_text) GT 20000 OR REFind("[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]", form.body_text) GT 0>
+    <cfset session.signature_msg = "<strong>Save failed.</strong> The plain-text signature can be at most 20000 characters and cannot contain control characters other than line breaks and tabs.">
+    <cfset session.signature_msg_type = "danger">
+    <cflocation url="../view_signature.cfm" addtoken="no">
+</cfif>
+
 <!--- #230-style image validation. Quill embeds pasted/uploaded images
      as base64 inline data: URLs in body_html. Enforce safety limits
      BEFORE the DB write so a user who pastes a 10 MB PNG (or a SVG

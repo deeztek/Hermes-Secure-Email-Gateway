@@ -46,6 +46,19 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <cfsetting requesttimeout="3600">
 
 <cfparam name="form.welcome_message" default="">
+<!--- The optional message: plain text up to 4000 characters, line breaks
+     allowed; the shared unsafe characters and other control characters are
+     refused. Nothing is sent when it fails; the result box says why (the
+     page shows this result instead of a numbered message). --->
+<cfinclude template="./unsafe_text_chars.cfm">
+<cfif Len(Trim(form.welcome_message)) GT 4000
+      OR REFind(unsafeTextRegex, REReplace(form.welcome_message, "[\r\n]", "", "ALL")) GT 0>
+    <cfset session.portalAccountsResult = {
+        "mode": portalMode, "total": 0, "created": 0, "existed": 0, "emailed": 0, "failed": 1,
+        "failedList": "nothing was sent, because the Message can be at most 4000 characters and cannot contain these characters: " & unsafeTextShown & " or tabs"
+    }>
+    <cflocation url="view_internal_recipients.cfm" addtoken="no">
+</cfif>
 <cfset portalExtraMessage = Left(Trim(form.welcome_message), 4000)>
 <cfset portalSendWelcome = (portalMode EQ "resend")
        OR (StructKeyExists(form, "send_welcome") AND form.send_welcome EQ "1")>

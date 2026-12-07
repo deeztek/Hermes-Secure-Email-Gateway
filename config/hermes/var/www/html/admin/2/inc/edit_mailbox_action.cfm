@@ -58,6 +58,13 @@ Does NOT change: email address (immutable), domain, auth_type, encryption settin
 <cfif editDisplayName EQ "">
     <cfset editDisplayName = ListFirst(getMailbox.username, "@")>
 </cfif>
+<!--- See unsafe_text_chars.cfm. Checked again for the Personal Information
+     fields below. --->
+<cfinclude template="unsafe_text_chars.cfm">
+<cfif REFind(unsafeTextRegex, editDisplayName) GT 0>
+    <cfset session.m = 84>
+    <cflocation url="view_mailboxes.cfm" addtoken="no">
+</cfif>
 
 <!--- VALIDATE QUOTA --->
 <cfparam name="form.edit_quota_gb" default="5">
@@ -134,6 +141,13 @@ Does NOT change: email address (immutable), domain, auth_type, encryption settin
     <cfset editPhone      = Left(Trim(form.edit_phone),      64)>
     <cfset editMobile     = Left(Trim(form.edit_mobile),     64)>
     <cfset editDepartment = Left(Trim(form.edit_department), 64)>
+    <!--- These fill organisational signature placeholders. --->
+    <cfloop list="#editFirstName#|#editLastName#|#editTitle#|#editPhone#|#editMobile#|#editDepartment#" delimiters="|" index="editPersonalValue">
+        <cfif REFind(unsafeTextRegex, editPersonalValue) GT 0>
+            <cfset session.m = 84>
+            <cflocation url="view_mailboxes.cfm" addtoken="no">
+        </cfif>
+    </cfloop>
 </cfif>
 
 <!--- VALIDATE 2FA ENFORCEMENT (#225) --->
@@ -186,6 +200,13 @@ Does NOT change: email address (immutable), domain, auth_type, encryption settin
 
 <!--- UPDATE USER_SETTINGS TABLE --->
 <cfparam name="form.edit_timezone" default="">
+<!--- The timezone must be one the dropdown offers (Java's zone IDs): it is
+     shown in the user portal and used by the vacation Sieve script. --->
+<cfif trim(form.edit_timezone) NEQ ""
+      AND NOT CreateObject("java", "java.time.ZoneId").getAvailableZoneIds().contains(JavaCast("string", trim(form.edit_timezone)))>
+    <cfset session.m = 85>
+    <cflocation url="view_mailboxes.cfm" addtoken="no">
+</cfif>
 <cfquery datasource="hermes">
     UPDATE user_settings
     SET report_enabled = <cfqueryparam value="#form.edit_reports#" cfsqltype="cf_sql_varchar">,

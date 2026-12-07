@@ -72,6 +72,11 @@ Dispatches to the appropriate action based on form.action:
         <cfset session.m = 15>
         <cflocation url="view_shared_mailboxes.cfm" addtoken="no">
     </cfif>
+    <cfinclude template="unsafe_text_chars.cfm">
+    <cfif REFind(unsafeTextRegex, displayName) GT 0>
+        <cfset session.m = 16>
+        <cflocation url="view_shared_mailboxes.cfm" addtoken="no">
+    </cfif>
 
     <!--- LOOK UP THE DOMAIN --->
     <cfquery name="getDomain" datasource="hermes">
@@ -1052,7 +1057,9 @@ Dispatches to the appropriate action based on form.action:
         <cfset ownerUser = getAllDelegateOwners.owner_username>
         <cftry>
             <cfinclude template="sync_mailbox_delegate_acl.cfm">
-            <cfset delegateSyncedCount = delegateSyncedCount + 1>
+            <cfif dlgSyncOk>
+                <cfset delegateSyncedCount = delegateSyncedCount + 1>
+            </cfif>
         <cfcatch type="any"></cfcatch>
         </cftry>
     </cfloop>

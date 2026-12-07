@@ -21,13 +21,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <cfif #url.type# is "1">
 
 <cfquery name="getinfo" datasource="hermes">
-select * from recipients where id='#getkeys.user_id#'
+select * from recipients where id=<cfqueryparam value="#getkeys.user_id#" cfsqltype="cf_sql_varchar">
 </cfquery>
 
 <cfelseif #url.type# is "2">
 
 <cfquery name="getinfo" datasource="hermes">
-select * from external_recipients where id='#getkeys.user_id#'
+select * from external_recipients where id=<cfqueryparam value="#getkeys.user_id#" cfsqltype="cf_sql_varchar">
 </cfquery>
 
 <!--- /CFIF #url.type# is "1"/"2" --->
@@ -54,30 +54,30 @@ select * from external_recipients where id='#getkeys.user_id#'
     <cfif #thekeytype# is "master">
     
     <cfquery name="getkeystoredetails" datasource="hermes">
-    select id, pgp_fingerprint, pgp_fingerprint_sha256, djigzo_keystore_id from recipient_keystores where id  = '#form.keyring_id#'
+    select id, pgp_fingerprint, pgp_fingerprint_sha256, djigzo_keystore_id from recipient_keystores where id  = <cfqueryparam value="#form.keyring_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <cfquery name="getchildren" datasource="hermes">
-    select id, pgp_fingerprint,  pgp_fingerprint_sha256, djigzo_keystore_id from recipient_keystores where parent  = '#getkeystoredetails.id#'
+    select id, pgp_fingerprint,  pgp_fingerprint_sha256, djigzo_keystore_id from recipient_keystores where parent  = <cfqueryparam value="#getkeystoredetails.id#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <cfloop query="getchildren">
     
     <cfquery name="getchildkeystoredetails" datasource="hermes">
-    select id, pgp_fingerprint,  pgp_fingerprint_sha256, djigzo_keystore_id from recipient_keystores where id  = '#id#'
+    select id, pgp_fingerprint,  pgp_fingerprint_sha256, djigzo_keystore_id from recipient_keystores where id  = <cfqueryparam value="#id#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <cfquery name="getpgpcmid" datasource="djigzo">
-    select cm_id from cm_pgp_trust_list where cm_fingerprint = '#getchildkeystoredetails.pgp_fingerprint_sha256#'
+    select cm_id from cm_pgp_trust_list where cm_fingerprint = <cfqueryparam value="#getchildkeystoredetails.pgp_fingerprint_sha256#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfif getpgpcmid.recordcount GTE 1>
     <cfquery name="deletepgpnamevalues" datasource="djigzo">
-    delete from cm_pgp_trust_list_cm_name_values where cm_pgp_trust_list = '#getpgpcmid.cm_id#'
+    delete from cm_pgp_trust_list_cm_name_values where cm_pgp_trust_list = <cfqueryparam value="#getpgpcmid.cm_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deletetrustlist" datasource="djigzo">
-    delete from cm_pgp_trust_list where cm_fingerprint = '#getchildkeystoredetails.pgp_fingerprint_sha256#'
+    delete from cm_pgp_trust_list where cm_fingerprint = <cfqueryparam value="#getchildkeystoredetails.pgp_fingerprint_sha256#" cfsqltype="cf_sql_varchar">
     </cfquery>
     </cfif>
 
@@ -86,34 +86,34 @@ select * from external_recipients where id='#getkeys.user_id#'
     </cfquery>
 
     <cfquery name="deletecmkeyringuserid" datasource="djigzo">
-    delete from cm_keyring_userid where cm_keyring_id = '#getchildkeystoredetails.djigzo_keystore_id#'
+    delete from cm_keyring_userid where cm_keyring_id = <cfqueryparam value="#getchildkeystoredetails.djigzo_keystore_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deletecmkeyringemail" datasource="djigzo">
-    delete from cm_keyring_email where cm_keyring_id = '#getchildkeystoredetails.djigzo_keystore_id#'
+    delete from cm_keyring_email where cm_keyring_id = <cfqueryparam value="#getchildkeystoredetails.djigzo_keystore_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deletecmkeyring" datasource="djigzo">
-    delete from cm_keyring where cm_id = '#getchildkeystoredetails.djigzo_keystore_id#'
+    delete from cm_keyring where cm_id = <cfqueryparam value="#getchildkeystoredetails.djigzo_keystore_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deleterecipientkeystore" datasource="hermes">
-    delete from recipient_keystores where pgp_fingerprint_sha256 = '#getchildkeystoredetails.pgp_fingerprint_sha256#'
+    delete from recipient_keystores where pgp_fingerprint_sha256 = <cfqueryparam value="#getchildkeystoredetails.pgp_fingerprint_sha256#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     </cfloop>
     
     <cfquery name="getpgpcmid" datasource="djigzo">
-    select cm_id from cm_pgp_trust_list where cm_fingerprint = '#getkeystoredetails.pgp_fingerprint_sha256#'
+    select cm_id from cm_pgp_trust_list where cm_fingerprint = <cfqueryparam value="#getkeystoredetails.pgp_fingerprint_sha256#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfif getpgpcmid.recordcount GTE 1>
     <cfquery name="deletepgpnamevalues" datasource="djigzo">
-    delete from cm_pgp_trust_list_cm_name_values where cm_pgp_trust_list = '#getpgpcmid.cm_id#'
+    delete from cm_pgp_trust_list_cm_name_values where cm_pgp_trust_list = <cfqueryparam value="#getpgpcmid.cm_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deletetrustlist" datasource="djigzo">
-    delete from cm_pgp_trust_list where cm_fingerprint = '#getkeystoredetails.pgp_fingerprint_sha256#'
+    delete from cm_pgp_trust_list where cm_fingerprint = <cfqueryparam value="#getkeystoredetails.pgp_fingerprint_sha256#" cfsqltype="cf_sql_varchar">
     </cfquery>
     </cfif>
 
@@ -122,19 +122,19 @@ select * from external_recipients where id='#getkeys.user_id#'
     </cfquery>
 
     <cfquery name="deletecmkeyringuserid" datasource="djigzo">
-    delete from cm_keyring_userid where cm_keyring_id = '#getkeystoredetails.djigzo_keystore_id#'
+    delete from cm_keyring_userid where cm_keyring_id = <cfqueryparam value="#getkeystoredetails.djigzo_keystore_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deletecmkeyringemail" datasource="djigzo">
-    delete from cm_keyring_email where cm_keyring_id = '#getkeystoredetails.djigzo_keystore_id#'
+    delete from cm_keyring_email where cm_keyring_id = <cfqueryparam value="#getkeystoredetails.djigzo_keystore_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deletecmkeyring" datasource="djigzo">
-    delete from cm_keyring where cm_id = '#getkeystoredetails.djigzo_keystore_id#'
+    delete from cm_keyring where cm_id = <cfqueryparam value="#getkeystoredetails.djigzo_keystore_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deleterecipientkeystore" datasource="hermes">
-    delete from recipient_keystores where pgp_fingerprint_sha256 = '#getkeystoredetails.pgp_fingerprint_sha256#'
+    delete from recipient_keystores where pgp_fingerprint_sha256 = <cfqueryparam value="#getkeystoredetails.pgp_fingerprint_sha256#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <!-- DELETE FROM GNUPG STARTS HERE -->
@@ -200,20 +200,20 @@ select * from external_recipients where id='#getkeys.user_id#'
     <cfelseif #thekeytype# is "sub">
     
     <cfquery name="getkeystoredetails" datasource="hermes">
-    select id, pgp_fingerprint, pgp_fingerprint_sha256, djigzo_keystore_id from recipient_keystores where id  = '#form.keyring_id#'
+    select id, pgp_fingerprint, pgp_fingerprint_sha256, djigzo_keystore_id from recipient_keystores where id  = <cfqueryparam value="#form.keyring_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
     
     <cfquery name="getpgpcmid" datasource="djigzo">
-    select cm_id from cm_pgp_trust_list where cm_fingerprint = '#getkeystoredetails.pgp_fingerprint_sha256#'
+    select cm_id from cm_pgp_trust_list where cm_fingerprint = <cfqueryparam value="#getkeystoredetails.pgp_fingerprint_sha256#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfif getpgpcmid.recordcount GTE 1>
     <cfquery name="deletepgpnamevalues" datasource="djigzo">
-    delete from cm_pgp_trust_list_cm_name_values where cm_pgp_trust_list = '#getpgpcmid.cm_id#'
+    delete from cm_pgp_trust_list_cm_name_values where cm_pgp_trust_list = <cfqueryparam value="#getpgpcmid.cm_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deletetrustlist" datasource="djigzo">
-    delete from cm_pgp_trust_list where cm_fingerprint = '#getkeystoredetails.pgp_fingerprint_sha256#'
+    delete from cm_pgp_trust_list where cm_fingerprint = <cfqueryparam value="#getkeystoredetails.pgp_fingerprint_sha256#" cfsqltype="cf_sql_varchar">
     </cfquery>
     </cfif>
 
@@ -222,19 +222,19 @@ select * from external_recipients where id='#getkeys.user_id#'
     </cfquery>
 
     <cfquery name="deletecmkeyringuserid" datasource="djigzo">
-    delete from cm_keyring_userid where cm_keyring_id = '#getkeystoredetails.djigzo_keystore_id#'
+    delete from cm_keyring_userid where cm_keyring_id = <cfqueryparam value="#getkeystoredetails.djigzo_keystore_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deletecmkeyringemail" datasource="djigzo">
-    delete from cm_keyring_email where cm_keyring_id = '#getkeystoredetails.djigzo_keystore_id#'
+    delete from cm_keyring_email where cm_keyring_id = <cfqueryparam value="#getkeystoredetails.djigzo_keystore_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deletecmkeyring" datasource="djigzo">
-    delete from cm_keyring where cm_id = '#getkeystoredetails.djigzo_keystore_id#'
+    delete from cm_keyring where cm_id = <cfqueryparam value="#getkeystoredetails.djigzo_keystore_id#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <cfquery name="deleterecipientkeystore" datasource="hermes">
-    delete from recipient_keystores where pgp_fingerprint_sha256 = '#getkeystoredetails.pgp_fingerprint_sha256#'
+    delete from recipient_keystores where pgp_fingerprint_sha256 = <cfqueryparam value="#getkeystoredetails.pgp_fingerprint_sha256#" cfsqltype="cf_sql_varchar">
     </cfquery>
 
     <!-- SINCE THERE IS NO WAY TO DELETE SUB KEY FROM GNUPG WITHOUT INTERACTIVE PROMPTS, WE DON'T DELETE FROM GNUPG FOR A SUB KEY -->

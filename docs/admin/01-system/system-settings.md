@@ -213,6 +213,10 @@ providers are supported:
 | **hCaptcha** | Site key + secret key. Privacy-focused reCAPTCHA alternative. |
 | **Cloudflare Turnstile** | Site key + secret key. Usually invisible — no user interaction in the happy path. |
 
+> **Important:** site keys and secret keys can only contain letters,
+> digits, hyphens and underscores, 10 to 100 characters. Paste them
+> exactly as the provider shows them, without spaces.
+
 `save_captcha` POSTs validate that the provider is one of the four
 allowed values and that the matching pair of keys is non-empty when a
 non-builtin provider is selected. All seven values are written on

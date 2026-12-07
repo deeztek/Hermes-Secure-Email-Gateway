@@ -49,7 +49,8 @@ be imported from this page.
    - **Keep syncing until stopped** repeats at the **Sync Interval**, so mail
      that arrives before your cutover is copied too.
 9. Check **Exclude Folders**, with one folder per line. The Gmail folders listed
-   by default hold copies of mail in other folders.
+   by default hold copies of mail in other folders. The list can be up to 4000
+   characters, with no tabs or other control characters.
 10. To copy calendars and contacts as well, tick **Also import calendars &
     contacts** and fill in the fields below it. See
     [Import calendars and contacts](#import-calendars-and-contacts).
@@ -75,7 +76,7 @@ seconds. On an edit, blank password fields use the stored passwords.
 | **Mail** in red, login refused | Check the **Source Username** and **Source Password** |
 | **Mail** in red, any other error | Check the host, port and encryption, and that Hermes can reach the source (see Troubleshooting below) |
 | **Calendars and contacts: Logged in. Found ...** | Followed by the list of calendars and address books. Tick the ones to import |
-| **Calendars and contacts** in red | The reason is shown: a refused login, nothing found at the **DAV Server URL**, or no Nextcloud account for the mailbox |
+| **Calendars and contacts** in red | The reason is shown: a refused login, nothing found at the **DAV Server URL**, no Nextcloud account for the mailbox, or one of the refusals in [Which servers the import connects to](#which-servers-the-import-connects-to) |
 
 Changing a field clears the result. Ticking a calendar or address book does
 not.
@@ -114,6 +115,26 @@ What is copied:
   user's default one in Nextcloud. Others are created with the same name.
 - An event or contact already in Nextcloud is not copied again, so repeated
   runs only add what is new.
+
+### Which servers the import connects to
+
+The import only connects to the server in **DAV Server URL** and, if set,
+**Contacts URL (if different)**. The login is sent only there.
+
+- A `/.well-known/caldav` or `/.well-known/carddav` address may send the
+  import on to another server, as the standard allows. That server is then
+  used too.
+- Any other redirect, or a link in the source server's answers, that points
+  at a different server stops the import with **The DAV server sent the
+  import to another server**. Enter the address of the server that actually
+  holds the calendars, for example the full DAV path.
+- Addresses on the Hermes server itself (its containers and loopback) and
+  link-local addresses are refused with **... an address the import does
+  not connect to**. Servers on your own network (private addresses) are
+  fine.
+- A single answer from the source larger than 64 MB is refused. When that
+  answer holds a whole calendar or address book at once, the import falls
+  back to fetching its entries one by one.
 
 The **Calendars & Contacts** column under **Recent Runs** shows how many
 events and contacts were added, were already there or failed. If the mail was

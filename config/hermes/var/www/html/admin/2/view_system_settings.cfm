@@ -284,6 +284,16 @@ a, a:hover{
         </cfcase>
     </cfswitch>
 
+    <!--- Every stored key, used or not, must look like a provider key:
+         site keys are written into the public forgot-password page. --->
+    <cfloop list="recaptcha_site_key,recaptcha_secret_key,hcaptcha_site_key,hcaptcha_secret_key,turnstile_site_key,turnstile_secret_key" index="ckField">
+        <cfparam name="form.#ckField#" default="">
+        <cfif Len(Trim(form[ckField])) AND NOT REFind("^[A-Za-z0-9_-]{10,100}$", Trim(form[ckField]))>
+            <cfset session.m = 37>
+            <cflocation url="view_system_settings.cfm" addtoken="no">
+        </cfif>
+    </cfloop>
+
     <!--- UPDATE CAPTCHA PROVIDER --->
     <cfquery datasource="hermes">
         UPDATE system_settings SET value = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.captcha_provider#">
@@ -564,6 +574,15 @@ a, a:hover{
     <cfset session.m = 0>
 </cfif>
 
+<cfif m EQ "37">
+    <div class="alert alert-danger alert-dismissible">
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+        <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+        CAPTCHA Site Keys and Secret Keys can only contain letters, digits, hyphens and underscores (10 to 100 characters)
+    </div>
+    <cfset session.m = 0>
+</cfif>
+
 <cfif m EQ "30">
     <div class="alert alert-danger alert-dismissible">
         <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
@@ -833,13 +852,13 @@ a, a:hover{
                 <div class="mb-3">
                     <label class="form-label"><strong>Site Key</strong></label>
                     <cfoutput>
-                    <input type="text" class="form-control" name="recaptcha_site_key" value="#recaptcha_site_key#" placeholder="Enter your reCAPTCHA Site Key">
+                    <input type="text" class="form-control" name="recaptcha_site_key" value="#EncodeForHTMLAttribute(recaptcha_site_key)#" placeholder="Enter your reCAPTCHA Site Key">
                     </cfoutput>
                 </div>
                 <div class="mb-3">
                     <label class="form-label"><strong>Secret Key</strong></label>
                     <cfoutput>
-                    <input type="password" class="form-control" name="recaptcha_secret_key" value="#recaptcha_secret_key#" placeholder="Enter your reCAPTCHA Secret Key">
+                    <input type="password" class="form-control" name="recaptcha_secret_key" value="#EncodeForHTMLAttribute(recaptcha_secret_key)#" placeholder="Enter your reCAPTCHA Secret Key">
                     </cfoutput>
                 </div>
             </div>
@@ -853,13 +872,13 @@ a, a:hover{
                 <div class="mb-3">
                     <label class="form-label"><strong>Site Key</strong></label>
                     <cfoutput>
-                    <input type="text" class="form-control" name="hcaptcha_site_key" value="#hcaptcha_site_key#" placeholder="Enter your hCaptcha Site Key">
+                    <input type="text" class="form-control" name="hcaptcha_site_key" value="#EncodeForHTMLAttribute(hcaptcha_site_key)#" placeholder="Enter your hCaptcha Site Key">
                     </cfoutput>
                 </div>
                 <div class="mb-3">
                     <label class="form-label"><strong>Secret Key</strong></label>
                     <cfoutput>
-                    <input type="password" class="form-control" name="hcaptcha_secret_key" value="#hcaptcha_secret_key#" placeholder="Enter your hCaptcha Secret Key">
+                    <input type="password" class="form-control" name="hcaptcha_secret_key" value="#EncodeForHTMLAttribute(hcaptcha_secret_key)#" placeholder="Enter your hCaptcha Secret Key">
                     </cfoutput>
                 </div>
             </div>
@@ -873,13 +892,13 @@ a, a:hover{
                 <div class="mb-3">
                     <label class="form-label"><strong>Site Key</strong></label>
                     <cfoutput>
-                    <input type="text" class="form-control" name="turnstile_site_key" value="#turnstile_site_key#" placeholder="Enter your Turnstile Site Key">
+                    <input type="text" class="form-control" name="turnstile_site_key" value="#EncodeForHTMLAttribute(turnstile_site_key)#" placeholder="Enter your Turnstile Site Key">
                     </cfoutput>
                 </div>
                 <div class="mb-3">
                     <label class="form-label"><strong>Secret Key</strong></label>
                     <cfoutput>
-                    <input type="password" class="form-control" name="turnstile_secret_key" value="#turnstile_secret_key#" placeholder="Enter your Turnstile Secret Key">
+                    <input type="password" class="form-control" name="turnstile_secret_key" value="#EncodeForHTMLAttribute(turnstile_secret_key)#" placeholder="Enter your Turnstile Secret Key">
                     </cfoutput>
                 </div>
             </div>

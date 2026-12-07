@@ -40,6 +40,13 @@ Expects: form.edit_id, form.domain, form.note
 
 <!--- Update domain --->
 <cfparam name="form.note" default="">
+<!--- Free text shown in the console --->
+<cfinclude template="./unsafe_text_chars.cfm">
+<cfif REFind(unsafeTextRegex, form.note) GT 0 OR Len(Trim(form.note)) GT 255>
+    <cfset session.m = 40>
+    <cflocation url="view_smtp_tls_settings.cfm" addtoken="no">
+</cfif>
+
 <cfquery datasource="hermes">
   UPDATE tls_policies
   SET domain = <cfqueryparam cfsqltype="cf_sql_varchar" value="#form.domain#">,

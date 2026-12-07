@@ -14,6 +14,14 @@ Expects: form.entry_type ("domain" or "host"), form.entries (textarea, one per l
   <cflocation url="view_dkim_settings.cfm" addtoken="no">
 </cfif>
 
+<!--- Note: free text shown in the console --->
+<cfinclude template="./unsafe_text_chars.cfm">
+<cfparam name="form.note" default="">
+<cfif REFind(unsafeTextRegex, form.note) GT 0 OR Len(trim(form.note)) GT 255>
+  <cfset session.m = 21>
+  <cflocation url="view_dkim_settings.cfm" addtoken="no">
+</cfif>
+
 <cfif form.entry_type is "domain">
   <!--- Map entries field to domain field expected by dkim_add_domains.cfm --->
   <cfset form.domain = form.entries>

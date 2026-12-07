@@ -8,9 +8,11 @@ This file is part of Hermes Secure Email Gateway Community Edition. [AGPLv3]
       /opt/hermes/arc/keys/, inserts into arc_sign. Mirrors dkim_import_key.cfm. --->
 
 <cfset keysDir = "/opt/hermes/arc/keys">
-<cfset selectorName = form.import_selector>
+<!--- import_selector and import_private_key are the trimmed, validated
+      values set by view_arc_settings.cfm (the raw form values are not). --->
+<cfset selectorName = import_selector>
 <cfset domainName = getdomain.domain>
-<cfset privateKeyContent = form.import_private_key>
+<cfset privateKeyContent = import_private_key>
 
 <cfset PrivateFileName = "#selectorName#_#domainName#.arc.private">
 <cfset PublicFileName = "#selectorName#_#domainName#.arc.txt">

@@ -98,6 +98,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <cfset entryText = Replace(entryText, Chr(13), Chr(10), "ALL")>
   <cfset lines = ListToArray(entryText, Chr(10))>
 
+  <cfinclude template="./inc/unsafe_text_chars.cfm">
   <cfloop array="#lines#" index="line">
     <cfset line = trim(line)>
     <cfif line is ""><cfcontinue></cfif>
@@ -130,6 +131,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfif entryDesc is "">
       <cfset entries_skipped = entries_skipped + 1>
       <cfset entry_errors = entry_errors & "Description required: " & encodeForHTML(entryExt) & "<br>">
+      <cfcontinue>
+    </cfif>
+
+    <!--- Description: free text shown in the console --->
+    <cfif REFind(unsafeTextRegex, entryDesc) GT 0 OR Len(entryDesc) GT 230>
+      <cfset entries_skipped = entries_skipped + 1>
+      <cfset entry_errors = entry_errors & "Description too long or contains one of " & encodeForHTML(unsafeTextShown) & ": " & encodeForHTML(entryExt) & "<br>">
       <cfcontinue>
     </cfif>
 

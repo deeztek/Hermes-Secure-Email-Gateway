@@ -37,16 +37,6 @@ Requires form variables:
 - pgp_encryption (if PGP)
 --->
 
-<!--- DEBUG: log form values at entry --->
-<cfscript>
-    fileWrite("/opt/hermes/tmp/nc_mail_debug_entry.log",
-        "ENTRY DEBUG " & Now() & chr(10) &
-        "form.nextcloud_enabled: [" & (structKeyExists(form, "nextcloud_enabled") ? form.nextcloud_enabled : "NOT SET") & "]" & chr(10) &
-        "form.password exists: [" & structKeyExists(form, "password") & "]" & chr(10) &
-        "form.password length: [" & (structKeyExists(form, "password") ? Len(form.password) : "N/A") & "]" & chr(10) &
-        "form.auth_type: [" & (structKeyExists(form, "auth_type") ? form.auth_type : "NOT SET") & "]" & chr(10),
-        "utf-8");
-</cfscript>
 
 <cfinclude template="generate_customtrans.cfm">
 
@@ -141,6 +131,20 @@ Requires form variables:
 <cfset displayName = trim(form.display_name)>
 <cfif displayName EQ "">
     <cfset displayName = cleanUsername>
+</cfif>
+<!--- The name goes into Nextcloud and LDAP scripts, pages and e-mails.
+     See unsafe_text_chars.cfm for the refused characters. --->
+<cfinclude template="unsafe_text_chars.cfm">
+<cfif REFind(unsafeTextRegex, displayName) GT 0>
+    <cfset session.m = 19>
+    <cflocation url="add_mailbox.cfm" addtoken="no">
+</cfif>
+
+<!--- VALIDATE TIMEZONE: one of Java's zone IDs, as the dropdown offers. --->
+<cfif StructKeyExists(form, "timezone") AND trim(form.timezone) NEQ ""
+      AND NOT CreateObject("java", "java.time.ZoneId").getAvailableZoneIds().contains(JavaCast("string", trim(form.timezone)))>
+    <cfset session.m = 20>
+    <cflocation url="add_mailbox.cfm" addtoken="no">
 </cfif>
 
 <!--- VALIDATE POLICY --->
@@ -262,6 +266,10 @@ Requires form variables:
             <cflocation url="add_mailbox.cfm" addtoken="no">
         </cfif>
         <cfset remoteFirstName = Trim(form.remote_first_name)>
+        <cfif REFind(unsafeTextRegex, remoteFirstName) GT 0>
+            <cfset session.m = 19>
+            <cflocation url="add_mailbox.cfm" addtoken="no">
+        </cfif>
     </cfif>
     <cfif FindNoCase("{lastname}", checkRemoteauthDomain.remote_dn_pattern) GT 0>
         <cfif Trim(form.remote_last_name) EQ "">
@@ -269,6 +277,10 @@ Requires form variables:
             <cflocation url="add_mailbox.cfm" addtoken="no">
         </cfif>
         <cfset remoteLastName = Trim(form.remote_last_name)>
+        <cfif REFind(unsafeTextRegex, remoteLastName) GT 0>
+            <cfset session.m = 19>
+            <cflocation url="add_mailbox.cfm" addtoken="no">
+        </cfif>
     </cfif>
 </cfif>
 

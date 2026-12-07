@@ -23,8 +23,8 @@ Below that, the **Settings** card has these fields:
 | Field | What it does |
 | --- | --- |
 | **Enable vacation auto-reply** | The master switch. When off, none of the other fields matter — no replies will be sent. |
-| **Subject** | The subject line of the reply that goes back to the sender. Required when enabled, up to 255 characters. |
-| **Message** | The body of the reply. Plain text only. Required when enabled. |
+| **Subject** | The subject line of the reply that goes back to the sender. Required when enabled, up to 255 characters. Cannot contain `<` `>` `"` `` ` `` `$` `\` or line breaks, even while the auto-reply is off. |
+| **Message** | The body of the reply. Plain text only. Required when enabled. Up to 10000 characters; line breaks and tabs are fine. |
 | **Reply only when message is addressed to** | Optional. A multi-select of your primary address plus any aliases. Empty means reply to any message that reaches you. Pick one or more to restrict the auto-reply to only fire when mail is sent *directly* to those addresses (so for example you can auto-reply when someone writes to `sales@` but not when you're just Cc'd on something else). |
 | **Start date and time** | Optional. The exact moment the auto-reply starts. If left empty, the auto-reply is active from the moment you save. |
 | **End date and time** | Optional. The exact moment the auto-reply stops. If left empty, the auto-reply stays active until you turn it off manually. |

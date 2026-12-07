@@ -91,6 +91,10 @@ in a config file used by a root doveadm command.
         OR NOT ListFind("once,repeat", theMode)
         OR (theMode EQ "repeat" AND (NOT REFind("^[0-9]{2,5}$", theInterval) OR Val(theInterval) LT 15))>
     <cfset miErr = 12>
+  <!--- One folder per line; line breaks are the separator, any other
+       control character is refused. --->
+  <cfelseif Len(theExcludes) GT 4000 OR REFind("[\x00-\x09\x0B\x0C\x0E-\x1F\x7F]", theExcludes)>
+    <cfset miErr = 18>
   </cfif>
 </cfif>
 
