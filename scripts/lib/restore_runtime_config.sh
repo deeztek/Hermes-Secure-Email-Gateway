@@ -94,6 +94,10 @@ restore_runtime_config() {
         if grep -qE '^(new file mode|deleted file mode|rename from|Binary files)' "$chunk"; then
             continue
         fi
+        # A mode-only entry (no content hunk) is not an admin edit: entrypoints
+        # chmod bind-mounted scripts on start (setup-clamav-sigs), and the
+        # container restores the mode itself. Nothing to carry over.
+        grep -q '^@@' "$chunk" || continue
         [[ -f "$root/$path" ]] || continue
 
         a_blob="$(awk '/^index / { split($2, h, "\\.\\."); print h[1]; exit }' "$chunk")"
