@@ -42,6 +42,10 @@ done < <(db "SELECT username FROM mailboxes WHERE nextcloud_enabled = 1 AND acti
 # given or sent to: a source server could otherwise point it at internal
 # pages. Test Connection against hermes_commandbox has to be refused before
 # any request is made.
+# The console creates the state directory as root before every run
+# (mail_import_test.cfm, schedule/mail_import.cfm); do the same, since a box
+# that has never imported does not have it yet.
+docker exec hermes_nextcloud sh -c 'mkdir -p /opt/hermes/tmp/dav_import && chown www-data:www-data /opt/hermes/tmp/dav_import && chmod 755 /opt/hermes/tmp/dav_import'
 tok="$(head -c16 /dev/urandom | od -An -tx1 | tr -d ' \n')"
 probe="$(printf 'CALDAV=http://hermes_commandbox:8888/\nCARDDAV=\nVERIFY=no\nTARGET=%s\nUSER=probe@domain.tld\nPASS=not-used\n' "$user" \
     | docker exec -i -u www-data hermes_nextcloud /bin/bash /opt/hermes/scripts/dav_import_run.sh test "$tok" 2>&1)"
