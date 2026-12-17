@@ -48,7 +48,7 @@ adjacent concerns live in sibling modules:
 | All Dovecot directives (compression, encryption, protocols, quota, connections, logging, sharing, TLS profile/ciphers) | `parameters2` rows where `module = 'dovecot'`, keyed by dotted names like `mail.compression_algorithm`, `quota.warning_critical`, `ssl.min_protocol` |
 | TLS certificate selection | `parameters2` row `module = 'certificates'`, `parameter = 'mail.certificate'`, value = `system_certificates.id` |
 | Nextcloud login-form mode | `parameters2` row `module = 'nextcloud'`, `parameter = 'oidc.auto_redirect'`, value = `auto_redirect` / `sso_only` / `full_form` (legacy `true`/`false` strings normalized on read) |
-| Mail encryption key pair | Files at `/opt/hermes/keys/ecprivkey.pem` and `/opt/hermes/keys/ecpubkey.pem` on the Docker host |
+| Mail encryption key pair | Files `ecprivkey.pem` and `ecpubkey.pem` in `config/hermes/opt/hermes/keys/` under the install folder on the Docker host (`/opt/hermes/keys/` inside `hermes_commandbox`, `/keys/` inside `hermes_dovecot`) |
 | Live Dovecot config | `/etc/dovecot/dovecot.conf` (regenerated from `/opt/hermes/templates/dovecot.conf` on every save) |
 
 `parameters2` is keyed by the `module + parameter` pair. The action
@@ -76,10 +76,10 @@ form submit  ──► email_server_settings_action.cfm
                        │     - verify system_certificates row exists
                        │     - UPDATE/INSERT parameters2 (mail.certificate)
                        │
-                       │  4. Mail encryption key generation (if enabled
-                       │     AND keys missing OR zero-byte)
+                       │  4. Mail encryption keys (generate if enabled
+                       │     and there are none; repair if present)
                        │     - cfinclude generate_mail_crypt_keys.cfm
-                       │     - openssl ecparam + ec via docker exec
+                       │     - runs scripts/mail_crypt_keys.sh
                        │     - writes /opt/hermes/keys/ecprivkey.pem
                        │             /opt/hermes/keys/ecpubkey.pem
                        │
@@ -214,19 +214,19 @@ Docker host. **This is irreversible-ish — back up the keys.**
 
 | Field | Behavior |
 |---|---|
-| **Encryption at Rest** | Disabled (default) / Enabled. Saving with Enabled and no key pair triggers `generate_mail_crypt_keys.cfm`, which runs `openssl ecparam` + `openssl ec` via `docker exec hermes_dovecot` to write `/opt/hermes/keys/ecprivkey.pem` and `ecpubkey.pem`. |
+| **Encryption at Rest** | Disabled (default) / Enabled. Saving with Enabled and no key pair triggers `generate_mail_crypt_keys.cfm`, which runs `/opt/hermes/scripts/mail_crypt_keys.sh` to write `ecprivkey.pem` and `ecpubkey.pem`. An existing private key is never replaced. If the keys cannot be created, encryption stays off and the page shows why. |
 | **Elliptic Curve** | `prime256v1` / `secp384r1` / `secp521r1`. Selectable only when no keys exist yet — once keys are generated the field is rendered as a read-only display because changing curves with mismatched keys would render existing encrypted mail unreadable. |
 | **Algorithm** | Always `AES-256-GCM`. Not configurable. |
-| **Key Status** | Badge: `Keys Present` (green), `Keys Empty` (red — files exist but zero-byte from a failed previous attempt; delete from the host to regenerate), or `No Keys` (gray — auto-generated on enable). |
+| **Key Status** | Badge: `Keys Present` (green) or `No Keys` (gray, generated when you enable encryption). An install that never enabled encryption has two empty placeholder files, which count as no keys. |
 
 > **Operational consequence.** Only newly delivered mail is encrypted.
 > Disabling encryption later does not affect existing encrypted
 > messages — they remain readable as long as the keys are present.
 > If the keys are lost there is no recovery mechanism; encrypted mail
 > becomes permanently unreadable. The two PEM files belong in every
-> system backup. The system-backup script collects `/opt/hermes/keys/`
-> automatically, but operators running off-Hermes backup tooling must
-> include this directory explicitly.
+> system backup. The Hermes system backup
+> includes them. If you back up with another tool, include
+> `config/hermes/opt/hermes/keys/` under the install folder.
 
 ### Protocols & Connections — Protocols
 

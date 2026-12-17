@@ -218,7 +218,7 @@ Called from: email_server_settings_action.cfm (after saving form values)
 <cfset dovecotConf = REReplace(dovecotConf, "hermes_crypt_write_algorithm_line", cryptWriteLine, "ALL")>
 
 <!--- crypt_global_public_key_file directive: only emit when a real key
-     is present. The host path is an empty placeholder on fresh installs
+     is present. The file is an empty placeholder on fresh installs
      (install_hermes_docker.sh touches the file so docker compose doesn't
      auto-create a directory at the bind-mount source). Dovecot would
      fatal-error on an empty key, so check for the PEM BEGIN marker.

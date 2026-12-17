@@ -690,10 +690,40 @@ restore_tier() {
     #   - dbase/, ldap/data/, mail_filter/data/clamav/ in the data tier
     #     (backup excludes them; tar -x can't delete what it doesn't see)
     #   - install-logs/, .git/ in the config tier (same rationale)
+    local key_dir="${HERMES_ROOT}/config/hermes/opt/hermes/keys" key_keep=""
+    if [[ "$tier" == "config" && -s "${key_dir}/ecprivkey.pem" ]]; then
+        key_keep="pre-restore-$(date +%Y%m%d%H%M%S)"
+        cp -p "${key_dir}/ecprivkey.pem" "${key_dir}/ecprivkey.pem.${key_keep}" \
+            || fatal "Could not keep a copy of the mailbox encryption key."
+        if [[ -s "${key_dir}/ecpubkey.pem" ]]; then
+            cp -p "${key_dir}/ecpubkey.pem" "${key_dir}/ecpubkey.pem.${key_keep}" \
+                || fatal "Could not keep a copy of the mailbox encryption key."
+        fi
+    fi
     start_heartbeat "${tier}: extract" "" 60
     tar -xzf "$src_archive" -C "$dest" 2>>"$LOG_FILE" \
         || { stop_heartbeat; fatal "Failed to extract ${archive} to ${dest}."; }
     stop_heartbeat
+    if [[ -n "$key_keep" ]]; then reconcile_mail_crypt_key "$key_dir" "$key_keep"; fi
+}
+
+# A backup taken before mailbox encryption was turned on holds empty key files,
+# and one from another install holds another key. Mail already encrypted on this
+# host needs this host's key, so never let the restore destroy it (#413).
+reconcile_mail_crypt_key() {
+    local key_dir="$1" keep="$2" f
+    if cmp -s "${key_dir}/ecprivkey.pem" "${key_dir}/ecprivkey.pem.${keep}"; then
+        rm -f "${key_dir:?}/ecprivkey.pem.${keep:?}" "${key_dir:?}/ecpubkey.pem.${keep:?}"
+    elif [[ ! -s "${key_dir}/ecprivkey.pem" ]]; then
+        for f in ecprivkey.pem ecpubkey.pem; do
+            if [[ -f "${key_dir}/${f}.${keep}" ]]; then mv -f "${key_dir}/${f}.${keep}" "${key_dir}/${f}"; fi
+        done
+        log "  config: the backup has no mailbox encryption key; this host's key was kept"
+    else
+        warn "  config: the backup's mailbox encryption key replaced a different one on this host."
+        warn "  The previous key is kept as ${key_dir}/ecprivkey.pem.${keep}."
+        warn "  Mail encrypted with it can only be read with that key. Keep the file."
+    fi
 }
 
 restore_tiers() {

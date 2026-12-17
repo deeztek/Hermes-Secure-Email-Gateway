@@ -478,7 +478,7 @@ A fresh install leaves several things deliberately empty. If you go looking unde
 | **MariaDB root has no password.** `docker exec hermes_db_server mariadb -u root` connects with no credentials | `root@localhost` uses the **`unix_socket`** plugin, so it only trusts a process already running as root inside the container. The password in `INSTALL_SUMMARY.txt` belongs to `root@'%'`, the remote entry, and port 3306 is not published to the host | Nothing. This is the intended design |
 | **The `migrations` table is empty** | It records one-time upgrade migrations. A fresh install has never upgraded, so there is nothing to record | Nothing |
 | **Bayes reports no data / no effect on scores** | It ships empty and stays inert until ~200 spam + 200 ham are learned | [Train it](#antispam-settings-pyzor--razor--bayes-all-topologies) |
-| **`ecprivkey.pem` and `ecpubkey.pem` are empty files** | Mailbox encryption is off by default. The placeholder files exist only so Docker doesn't create directories in their place | Enable it under Email Server → Settings, which generates the real keypair. **Back the keys up**: losing them makes encrypted mail permanently unreadable |
+| **`ecprivkey.pem` and `ecpubkey.pem` are empty files** | Mailbox encryption is off by default. The placeholder files exist only so Docker doesn't create directories in their place | Enable it under Email Server → Settings, which generates the real key pair. The files are in `config/hermes/opt/hermes/keys/` under the install folder and are part of the Hermes system backup. **Back the keys up**: losing them makes encrypted mail permanently unreadable |
 
 ### Nextcloud login needs the console FQDN and a real certificate first
 

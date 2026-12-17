@@ -837,8 +837,8 @@ services:
       - ./config/dovecot-2.4/scripts:/scripts
       - ./config/certbot/conf:/etc/letsencrypt
       - ./config/hermes/opt/hermes/ssl:/opt/hermes/ssl
-      - /opt/hermes/keys/ecprivkey.pem:/keys/ecprivkey.pem
-      - /opt/hermes/keys/ecpubkey.pem:/keys/ecpubkey.pem
+      - ./config/hermes/opt/hermes/keys/ecprivkey.pem:/keys/ecprivkey.pem
+      - ./config/hermes/opt/hermes/keys/ecpubkey.pem:/keys/ecpubkey.pem
       - dovecot_mail:/srv/mail
       - dovecot_sieve:/srv/sieve
       - dovecot_logs:/logs

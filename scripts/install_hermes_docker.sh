@@ -2811,8 +2811,9 @@ generate_self_signed_cert() {
 # ============================================================================
 # DOVECOT MAIL-CRYPT KEY PLACEHOLDERS
 # ============================================================================
-# docker-compose bind-mounts /opt/hermes/keys/ec{pub,priv}key.pem as individual
-# files into hermes_dovecot. On a fresh install these files don't exist, so
+# docker-compose bind-mounts config/hermes/opt/hermes/keys/ec{pub,priv}key.pem as
+# individual files into hermes_dovecot: the same files the admin console writes
+# and the backup collects (#413). On a fresh install these files don't exist, so
 # Docker auto-creates EMPTY DIRECTORIES at those host paths and Dovecot dies
 # with "Is a directory" reading the key. Touch empty placeholder files so the
 # bind mounts resolve as files. BOTH mail_crypt key directives are emitted only
@@ -2832,7 +2833,7 @@ generate_self_signed_cert() {
 ensure_dovecot_key_placeholders() {
     header "Ensuring Dovecot Mail-Crypt Key Placeholders"
 
-    local keys_dir="/opt/hermes/keys"
+    local keys_dir="${HERMES_ROOT}/config/hermes/opt/hermes/keys"
     local privkey="${keys_dir}/ecprivkey.pem"
     local pubkey="${keys_dir}/ecpubkey.pem"
 
@@ -2844,7 +2845,7 @@ ensure_dovecot_key_placeholders() {
     [[ -d "$pubkey"  ]] && rmdir "$pubkey"  2>/dev/null
 
     if [[ ! -f "$privkey" ]]; then
-        touch "$privkey"
+        ( umask 077; touch "$privkey" )
         log "  + ${privkey} (empty placeholder)"
     else
         log "  = ${privkey} already exists (kept)"

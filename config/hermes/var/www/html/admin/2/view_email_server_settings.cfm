@@ -543,21 +543,19 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <!--- ENCRYPTION AT REST SECTION --->
     <h5><i class="fas fa-lock"></i> Encryption at Rest</h5>
 
-    <!--- Check if encryption keys exist --->
+    <!--- Check if encryption keys exist. Empty files are the placeholders of an
+         install that never enabled encryption: the same as no keys. --->
     <cfset privKeyPath = "/opt/hermes/keys/ecprivkey.pem">
     <cfset pubKeyPath = "/opt/hermes/keys/ecpubkey.pem">
     <cfset keysExist = false>
-    <cfset keysEmpty = false>
     <cfif FileExists(privKeyPath) AND FileExists(pubKeyPath)>
         <cfif FileInfo(privKeyPath).size GT 0 AND FileInfo(pubKeyPath).size GT 0>
             <cfset keysExist = true>
-        <cfelse>
-            <cfset keysEmpty = true>
         </cfif>
     </cfif>
 
     <div class="alert alert-warning">
-      <i class="icon fas fa-exclamation-triangle"></i> <strong>Important:</strong> When enabled, only <strong>newly delivered</strong> mail is encrypted. Existing messages remain unencrypted but fully readable. Disabling encryption later does not affect existing encrypted mail -- it remains readable as long as the keys are present. Once keys are generated, they cannot be regenerated from this page.<br><br><strong>Back up your encryption keys.</strong> The key pair is stored on the Docker host at <code>/opt/hermes/keys/ecprivkey.pem</code> and <code>ecpubkey.pem</code>. If these files are lost, all encrypted mail becomes <strong>permanently unreadable</strong>. There is no recovery mechanism. Include these files in your system backup.
+      <i class="icon fas fa-exclamation-triangle"></i> <strong>Important:</strong> When enabled, only <strong>newly delivered</strong> mail is encrypted. Existing messages remain unencrypted but fully readable. Disabling encryption later does not affect existing encrypted mail -- it remains readable as long as the keys are present. Once keys are generated, they cannot be regenerated from this page.<br><br><strong>Back up your encryption keys.</strong> The key pair is stored on the Docker host in the Hermes install folder, as <code>config/hermes/opt/hermes/keys/ecprivkey.pem</code> and <code>ecpubkey.pem</code>. If these files are lost, all encrypted mail becomes <strong>permanently unreadable</strong>. There is no recovery mechanism. The Hermes system backup includes them; if you back up with another tool, include them there.
     </div>
 
     <div class="row">
@@ -613,11 +611,6 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <cfif keysExist>
           <div class="form-control-plaintext">
             <span class="badge bg-success"><i class="fas fa-check-circle"></i> Keys Present</span>
-          </div>
-          <cfelseif keysEmpty>
-          <div class="form-control-plaintext">
-            <span class="badge bg-danger"><i class="fas fa-exclamation-circle"></i> Keys Empty</span>
-            <small class="d-block text-danger mt-1">Key files exist but are empty. Delete from Docker host and re-enable to regenerate.</small>
           </div>
           <cfelse>
           <div class="form-control-plaintext">

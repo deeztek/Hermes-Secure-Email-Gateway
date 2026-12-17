@@ -2,70 +2,43 @@
 <!---
 Hermes Secure Email Gateway Copyright Dionyssios Edwards 2011-2026. All Rights Reserved.
 
-GENERATE MAIL ENCRYPTION KEYS
-Generates an EC key pair for Dovecot mail-crypt (encryption at rest).
-The key pair is written to /opt/hermes/keys/ which is volume-mounted
-into the Dovecot container at /keys/.
+MAIL ENCRYPTION KEYS
+Puts the EC key pair for Dovecot mail-crypt (encryption at rest) in order.
+The work is done by /opt/hermes/scripts/mail_crypt_keys.sh, which the upgrade
+also uses. The pair lives in /opt/hermes/keys/ (on the Docker host:
+config/hermes/opt/hermes/keys/ in the install folder) and is mounted into the
+Dovecot container at /keys/. (#413)
 
-Only generates keys if they do NOT already exist. Once generated,
-keys should never be regenerated from the UI — existing encrypted
-mail would become unreadable without the original private key.
+An existing private key is never replaced by a different one: mail encrypted
+with it would become unreadable.
 
-Called from: email_server_settings_action.cfm (when encryption is
-enabled and keys don't exist yet)
+Input:  keyMode  "generate" (make a pair if there is none) or "repair"
+        keyCurve one of prime256v1, secp384r1, secp521r1 (checked by the
+                 caller and again by the script)
+Output: keyGenResult "success" or "error"; keyGenError has the reason
+
+Called from: email_server_settings_action.cfm
 --->
 
 <cfparam name="keyCurve" default="prime256v1">
+<cfparam name="keyMode" default="repair">
 
-<cfset keyDir = "/opt/hermes/keys">
-<cfset privKeyPath = keyDir & "/ecprivkey.pem">
-<cfset pubKeyPath = keyDir & "/ecpubkey.pem">
-
-<!--- Safety check: NEVER overwrite existing valid keys.
-     Empty files (0 bytes) are treated as missing — they indicate a
-     failed previous generation attempt and should be regenerated. --->
-<cfset privKeyValid = FileExists(privKeyPath) AND FileInfo(privKeyPath).size GT 0>
-<cfset pubKeyValid = FileExists(pubKeyPath) AND FileInfo(pubKeyPath).size GT 0>
-<cfif privKeyValid AND pubKeyValid>
-    <cfset keyGenResult = "exists">
-<cfelse>
-    <cfset keyGenResult = "">
-
-    <!--- Generate EC private key --->
-    <cftry>
-        <cfexecute name="/usr/bin/openssl"
-            arguments="ecparam -name #keyCurve# -genkey -noout -out #privKeyPath#"
-            variable="genPrivResult"
-            errorVariable="genPrivError"
-            timeout="30" />
-
-        <!--- Extract public key from private key --->
-        <cfexecute name="/usr/bin/openssl"
-            arguments="pkey -in #privKeyPath# -pubout -out #pubKeyPath#"
-            variable="genPubResult"
-            errorVariable="genPubError"
-            timeout="30" />
-
-        <!--- Set secure permissions --->
-        <cfexecute name="/bin/chmod"
-            arguments="600 #privKeyPath#"
-            timeout="10" />
-        <cfexecute name="/bin/chmod"
-            arguments="644 #pubKeyPath#"
-            timeout="10" />
-
+<cfset keyGenResult = "error">
+<cfset keyGenError = "The key script did not finish.">
+<cftry>
+    <!--- exit 0 and 2>&1: Lucee throws on a non-zero exit with stderr output,
+         which would hide the reason the script prints --->
+    <cfset keyCmd = '/bin/bash /opt/hermes/scripts/mail_crypt_keys.sh "$1" /opt/hermes/keys "$2" 2>&1; exit 0'>
+    <cfexecute name="/bin/sh"
+        arguments="#['-c', keyCmd, 'mail_crypt_keys', keyMode, keyCurve]#"
+        variable="keyOut" timeout="30" />
+    <cfif REFind("RESULT=(generated|repaired|ok|none)", keyOut) GT 0>
         <cfset keyGenResult = "success">
-
-    <cfcatch type="any">
-        <!--- Clean up partial files on failure --->
-        <cfif FileExists(privKeyPath)>
-            <cffile action="delete" file="#privKeyPath#">
-        </cfif>
-        <cfif FileExists(pubKeyPath)>
-            <cffile action="delete" file="#pubKeyPath#">
-        </cfif>
-        <cfset keyGenResult = "error">
-        <cfset keyGenError = cfcatch.message>
-    </cfcatch>
-    </cftry>
-</cfif>
+        <cfset keyGenError = "">
+    <cfelseif Find("RESULT=error", keyOut) GT 0>
+        <cfset keyGenError = Trim(Replace(keyOut, "RESULT=error", ""))>
+    </cfif>
+<cfcatch type="any">
+    <cfset keyGenError = cfcatch.message>
+</cfcatch>
+</cftry>

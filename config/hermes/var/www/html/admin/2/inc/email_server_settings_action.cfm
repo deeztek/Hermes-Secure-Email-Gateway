@@ -182,28 +182,21 @@ dovecot.conf from template and reloads Dovecot.
 </cfif>
 
 <!--- ================================================================== --->
-<!--- MAIL ENCRYPTION KEY GENERATION (if enabling and keys don't exist)   --->
+<!--- MAIL ENCRYPTION KEYS (generate when enabling, repair if present)    --->
 <!--- ================================================================== --->
-<cfif form.mail_encryption EQ "yes">
-    <!--- Generate keys if missing or empty (0 bytes = failed previous attempt) --->
-    <cfset needKeys = NOT FileExists("/opt/hermes/keys/ecprivkey.pem")
-                   OR NOT FileExists("/opt/hermes/keys/ecpubkey.pem")
-                   OR (FileExists("/opt/hermes/keys/ecprivkey.pem") AND FileInfo("/opt/hermes/keys/ecprivkey.pem").size EQ 0)
-                   OR (FileExists("/opt/hermes/keys/ecpubkey.pem") AND FileInfo("/opt/hermes/keys/ecpubkey.pem").size EQ 0)>
-    <cfif needKeys>
-        <cftry>
-            <cfset keyCurve = form.encryption_curve>
-            <cfinclude template="generate_mail_crypt_keys.cfm">
-            <cfif keyGenResult EQ "error">
-                <cfset saveError = true>
-                <cfset ArrayAppend(saveErrors, "Encryption Key Generation: " & keyGenError)>
-            </cfif>
-        <cfcatch type="any">
-            <cfset saveError = true>
-            <cfset ArrayAppend(saveErrors, "Encryption Key Generation: " & cfcatch.message)>
-        </cfcatch>
-        </cftry>
-    </cfif>
+<!--- The curve is passed to the key generator, so it is checked here, before use --->
+<cfset validCurves = "prime256v1,secp384r1,secp521r1">
+<cfif NOT ListFind(validCurves, form.encryption_curve)>
+    <cfset form.encryption_curve = "prime256v1">
+</cfif>
+<cfset mailCryptKeysOk = true>
+<cfset keyCurve = form.encryption_curve>
+<cfset keyMode = (form.mail_encryption EQ "yes") ? "generate" : "repair">
+<cfinclude template="generate_mail_crypt_keys.cfm">
+<cfif keyGenResult EQ "error">
+    <cfset mailCryptKeysOk = false>
+    <cfset saveError = true>
+    <cfset ArrayAppend(saveErrors, "Encryption keys: " & keyGenError)>
 </cfif>
 
 <!--- ================================================================== --->
@@ -213,14 +206,10 @@ dovecot.conf from template and reloads Dovecot.
 
 <!--- Whitelist-validate select fields --->
 <cfset validAlgorithms = "lz4,zstd,zlib">
-<cfset validCurves = "prime256v1,secp384r1,secp521r1">
 <cfset validTlsVersions = "TLSv1.2,TLSv1.3">
 
 <cfif NOT ListFindNoCase(validAlgorithms, form.compression_algorithm)>
     <cfset form.compression_algorithm = "lz4">
-</cfif>
-<cfif NOT ListFindNoCase(validCurves, form.encryption_curve)>
-    <cfset form.encryption_curve = "prime256v1">
 </cfif>
 <cfif NOT ListFindNoCase(validTlsVersions, form.ssl_min_protocol)>
     <cfset form.ssl_min_protocol = "TLSv1.2">
@@ -254,7 +243,11 @@ dovecot.conf from template and reloads Dovecot.
 <cfset dovSettings['mail.compression'] = form.mail_compression>
 <cfset dovSettings['mail.compression_algorithm'] = form.compression_algorithm>
 <cfset dovSettings['mail.compression_level'] = form.compression_level>
-<cfset dovSettings['mail.encryption'] = form.mail_encryption>
+<!--- Without a usable key pair the stored on/off state stays as it was: turning
+     encryption on with no key makes Dovecot refuse every delivery --->
+<cfif mailCryptKeysOk>
+    <cfset dovSettings['mail.encryption'] = form.mail_encryption>
+</cfif>
 <cfset dovSettings['mail.encryption_curve'] = form.encryption_curve>
 <cfset dovSettings['protocol.imap'] = form.protocol_imap>
 <cfset dovSettings['protocol.pop3'] = form.protocol_pop3>
