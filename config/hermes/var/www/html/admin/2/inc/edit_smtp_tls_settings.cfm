@@ -29,16 +29,15 @@ You should have received a copy of the Hermes Secure Email Gateway Pro Edition L
 update parameters set parameter = '#form.tlsmode#' where parent_name = 'smtpd_tls_security_level' and child='1' and enabled='1' 
 </cfquery>
 
-<!--- PARENT ID NO LONGER USED
-<cfquery name="smtp_tls_security_level_id" datasource="hermes">
-  select id from parameters where parameter='smtp_tls_security_level' and enabled='1'
-  </cfquery>
---->
-
-  <cfquery name="update" datasource="hermes">
-  update parameters set parameter = '#form.tlsmode#' where parent_name = 'smtp_tls_security_level' and child='1' and enabled='1' 
-  </cfquery>
-
+<!--- The mode applies to incoming and outgoing mail. While a relay host is enabled,
+     outgoing mail uses the level set on the Relay Host page instead. --->
+<cfquery name="getRelayHostState" datasource="hermes">
+select enabled from parameters where parameter = 'relayhost' and child = '2'
+</cfquery>
+<cfif Val(getRelayHostState.enabled) NEQ 1>
+  <cfset outboundTlsMode = form.tlsmode>
+  <cfinclude template="./set_outbound_tls.cfm">
+</cfif>
 
 <cfset step=1>
 

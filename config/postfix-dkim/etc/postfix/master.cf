@@ -30,6 +30,7 @@ dnsblog   unix  -       -       n       -       0       dnsblog
 amavis unix - - - - 2 smtp
         -o smtp_data_done_timeout=1200
         -o smtp_send_xforward_command=yes
+        -o smtp_tls_security_level=none
 
 #127.0.0.1:10022 inet n - - - - smtpd
 #        -o content_filter= smtp:127.0.0.1:10025
@@ -131,6 +132,7 @@ djigzo    unix  -       -       n       -       4       smtp
             -o smtp_send_xforward_command=yes
             -o disable_dns_lookups=yes
             -o smtp_generic_maps=
+            -o smtp_tls_security_level=none
 # ==== PERL SPF POLICY BELOW THIS LINE. ENABLE IF YOU WISH TO USE
 #policy-spf  unix  -       n       n       -       -       spawn
 #     user=nobody argv=/usr/sbin/postfix-policyd-spf-perl

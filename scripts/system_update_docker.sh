@@ -1022,6 +1022,22 @@ phase2_update_containers() {
 # ---------------------------------------------------------------------------
 # Phase 3 — Apply per-release artifacts
 # ---------------------------------------------------------------------------
+# Short notes a release wants the operator to see: what the upgrade changes on
+# its own and where to change it back. Optional updates/v<DATE>/UPGRADE-NOTES.txt.
+# Shown before anything is changed and again in the summary. CURRENT_BUILD is
+# the build before the upgrade, so both calls list the same releases.
+show_upgrade_notes() {
+    local ver file shown=0
+    while IFS= read -r ver; do
+        file="${HERMES_ROOT}/updates/${ver}/UPGRADE-NOTES.txt"
+        [[ -n "$ver" && -f "$file" ]] || continue
+        (( shown )) || header "$1"
+        shown=1
+        log "${ver}:"
+        sed 's/^/    /' "$file" | tee -a "$LOG_FILE"
+    done <<< "$(find_pending_releases "$CURRENT_BUILD")"
+}
+
 phase3_apply_release_artifacts() {
     header "Phase 3 — Apply per-release artifacts"
 
@@ -1353,6 +1369,8 @@ summarize() {
         warn "Final build_no '${final_build}' does not match target tag '${TARGET_TAG}'."
         warn "Some release artifacts may have failed. Inspect $LOG_FILE."
     fi
+
+    show_upgrade_notes "Changed by this upgrade -- please review"
 }
 
 # ---------------------------------------------------------------------------
@@ -1487,6 +1505,7 @@ main() {
     phase1_pull_code
     restore_admin_config
     require_docker_engine
+    show_upgrade_notes "What this upgrade changes"
     phase2_update_containers
     phase3_apply_release_artifacts
     phase4_finalize

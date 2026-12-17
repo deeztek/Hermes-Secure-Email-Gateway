@@ -33,11 +33,6 @@ SELECT id FROM parameters WHERE parameter='smtp_sasl_auth_enable' AND child = '2
 SELECT id FROM parameters WHERE parameter='smtp_sasl_password_maps' AND child = '2'
 </cfquery>
 
-<!--- Get smtp_tls_security_level parent ID (outbound TLS for relay) --->
-<cfquery name="get_smtp_tls_security_level_id" datasource="hermes">
-SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = '2'
-</cfquery>
-
 <!--- Check if relay host is enabled or disabled --->
 <cfif StructKeyExists(form, "relay_enabled") AND form.relay_enabled is "1">
     <!--- RELAY HOST ENABLED --->
@@ -66,50 +61,8 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
     </cfquery>
 
     <!--- OUTBOUND TLS SETTING --->
-    <cfif get_smtp_tls_security_level_id.recordcount GT 0>
-        <cfif form.relayhost_tls_mode is not "">
-            <!--- TLS enabled - enable parent and set child value --->
-            <cfquery name="enabletlsparent" datasource="hermes">
-            UPDATE parameters
-            SET
-                enabled='1',
-                applied='2',
-                action='APPLY'
-            WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_tls_security_level_id.id#">
-            </cfquery>
-
-            <cfquery name="updatetlschild" datasource="hermes">
-            UPDATE parameters
-            SET
-                parameter=<cfqueryparam cfsqltype="cf_sql_varchar" value="#form.relayhost_tls_mode#">,
-                enabled='1',
-                applied='2',
-                action='APPLY'
-            WHERE parent_name='smtp_tls_security_level'
-            AND child='1'
-            </cfquery>
-        <cfelse>
-            <!--- TLS disabled - disable parent and child --->
-            <cfquery name="disabletlsparent" datasource="hermes">
-            UPDATE parameters
-            SET
-                enabled='0',
-                applied='2',
-                action='APPLY'
-            WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_tls_security_level_id.id#">
-            </cfquery>
-
-            <cfquery name="disabletlschild" datasource="hermes">
-            UPDATE parameters
-            SET
-                enabled='0',
-                applied='2',
-                action='APPLY'
-            WHERE parent_name='smtp_tls_security_level'
-            AND child='1'
-            </cfquery>
-        </cfif>
-    </cfif>
+    <cfset outboundTlsMode = form.relayhost_tls_mode>
+    <cfinclude template="set_outbound_tls.cfm">
 
     <!--- Check if authentication is required --->
     <cfif StructKeyExists(form, "relay_authenticate") AND form.relay_authenticate is "1">
@@ -353,27 +306,14 @@ SELECT id FROM parameters WHERE parameter='smtp_tls_security_level' AND child = 
     AND child='1'
     </cfquery>
 
-    <!--- Disable outbound TLS setting --->
-    <cfif get_smtp_tls_security_level_id.recordcount GT 0>
-        <cfquery name="disabletlsparent" datasource="hermes">
-        UPDATE parameters
-        SET
-            enabled='0',
-            applied='2',
-            action='APPLY'
-        WHERE id=<cfqueryparam cfsqltype="cf_sql_varchar" value="#get_smtp_tls_security_level_id.id#">
-        </cfquery>
-
-        <cfquery name="disabletlschild" datasource="hermes">
-        UPDATE parameters
-        SET
-            enabled='0',
-            applied='2',
-            action='APPLY'
-        WHERE parent_name='smtp_tls_security_level'
-        AND child='1'
-        </cfquery>
-    </cfif>
+    <!--- No relay host: outgoing mail follows SMTP TLS Mode again. Do not switch
+         it off here: it applies to all mail Hermes delivers itself. --->
+    <cfquery name="getSmtpTlsMode" datasource="hermes">
+    SELECT parameter FROM parameters
+     WHERE parent_name = 'smtpd_tls_security_level' AND child = '1' AND enabled = '1'
+    </cfquery>
+    <cfset outboundTlsMode = getSmtpTlsMode.parameter>
+    <cfinclude template="set_outbound_tls.cfm">
 
 <!--- /CFIF form.relay_enabled --->
 </cfif>

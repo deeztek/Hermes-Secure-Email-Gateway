@@ -128,12 +128,14 @@ SELECT parameter FROM parameters WHERE parent_name='smtp_sasl_auth_enable' AND c
 <!--- Get smtp_tls_security_level for outbound relay TLS --->
 <cfquery name="get_smtp_tls_security_level" datasource="hermes">
 SELECT id, enabled FROM parameters WHERE parameter='smtp_tls_security_level' AND child = '2'
+ORDER BY enabled DESC, id DESC LIMIT 1
 </cfquery>
 
 <!--- Get the TLS level value --->
 <cfif get_smtp_tls_security_level.recordcount GT 0>
     <cfquery name="get_smtp_tls_security_level_value" datasource="hermes">
     SELECT parameter FROM parameters WHERE parent_name='smtp_tls_security_level' AND child = '1'
+    ORDER BY enabled DESC, id DESC LIMIT 1
     </cfquery>
 
     <cfif get_smtp_tls_security_level.enabled is "1" AND get_smtp_tls_security_level_value.recordcount GT 0>

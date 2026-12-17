@@ -231,6 +231,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
               <option value="may" <cfif tls_mode is "may">selected</cfif>>Opportunistic TLS (Recommended)</option>
               <option value="encrypt" <cfif tls_mode is "encrypt">selected</cfif>>Mandatory TLS (NOT Recommended for Internet Facing Servers)</option>
             </select>
+            <small class="form-text text-muted">Applies to mail Hermes receives and sends. To require TLS for one destination, use Opportunistic TLS here and add the domain under TLS Policy Domains. A relay host has its own setting on the <a href="view_relay_host.cfm">Relay Host</a> page.</small>
           </div>
         </div>
       </div>
@@ -307,7 +308,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <div class="card-body">
 
     <div class="callout callout-warning mb-3">
-      <p class="mb-0"><i class="icon fas fa-exclamation-triangle"></i> Encryption for the domains listed below will not be in effect unless the <strong>SMTP TLS Mode</strong> is set to <strong>Opportunistic TLS</strong> and you have selected a valid <strong>SMTP TLS Certificate</strong> above.</p>
+      <p class="mb-0"><i class="icon fas fa-exclamation-triangle"></i> Mail to the domains listed below is sent <strong>only</strong> over TLS. If the mail server of a domain does not support TLS, mail to it is held in the queue and then returned to the sender.</p>
     </div>
 
     <!-- ADD DOMAIN FORM -->

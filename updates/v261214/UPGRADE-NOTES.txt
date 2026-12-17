@@ -1,0 +1,8 @@
+Outbound TLS: if outbound mail is sent without TLS today and no relay host is
+enabled, the upgrade sets it to Opportunistic and applies it to Postfix. Mail is
+encrypted when the other server offers TLS, and still delivered when it does not.
+To change it: admin console, System > SMTP TLS Settings, choose a mode and save.
+The mode applies to incoming and outgoing mail. To require TLS for single
+domains, keep Opportunistic and add them under TLS Policy Domains.
+With a relay host enabled nothing is changed: check Outbound TLS Mode on the
+Relay Host page.

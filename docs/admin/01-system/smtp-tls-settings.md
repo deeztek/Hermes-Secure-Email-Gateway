@@ -40,8 +40,22 @@ hostname for strict STARTTLS verifiers to accept the handshake.
 | **Opportunistic TLS** (`may`) — **Recommended** | `may` | Standard public-Internet config. STARTTLS is advertised; peers that support it use it, peers that don't fall back to cleartext |
 | **Mandatory TLS** (`encrypt`) — **NOT recommended for Internet-facing servers** | `encrypt` | Closed networks where every peer is known to support TLS. On the open Internet this **drops mail** from any sender that can't negotiate STARTTLS, which is a long tail of misconfigured small senders |
 
-The mode applies symmetrically to inbound (`smtpd_*`) and outbound
-(`smtp_*`). Both directive rows are written on save.
+The mode applies to mail Hermes receives (`smtpd_*`) and mail it sends
+(`smtp_*`). Most installs use **Opportunistic** and add the domains that
+require TLS under
+[TLS Policy Domains](#tls-policy-domains--per-destination-outbound-overrides).
+
+While a relay host is enabled, mail Hermes sends uses **Outbound TLS Mode**
+on the [Relay Host](../02-email-relay/relay-host.md) page instead.
+
+The internal hops to the mail filter and the encryption gateway are
+excluded in `master.cf`, so Mandatory does not affect them.
+
+To see the live outbound value:
+
+```bash
+docker exec hermes_postfix_dkim postconf smtp_tls_security_level
+```
 
 ## Selecting a certificate
 
@@ -160,8 +174,7 @@ UPDATE parameters
    AND child = '1'
    AND enabled = '1';
 
--- same for smtp_tls_security_level (outbound)
--- and smtpd_tls_cert_file, smtpd_tls_key_file, smtpd_tls_CAfile
+-- same for smtpd_tls_cert_file, smtpd_tls_key_file, smtpd_tls_CAfile
 --   (paths resolved from system_certificates.file_name + type)
 ```
 
@@ -262,7 +275,8 @@ managed somewhere else and link to the managing page.
 
 ```
 1. Validate form.tlsmode in ("", "may", "encrypt")
-2. UPDATE parameters value rows for smtpd_tls_security_level + smtp_tls_security_level
+2. UPDATE parameters value row for smtpd_tls_security_level
+   No relay host: set_outbound_tls.cfm stores the same mode in smtp_tls_security_level
 3. If tlsmode is not "" :
      a. Validate certificateno_1 exists in system_certificates
      b. Refuse if certificateno_1 = 1 (legacy bootstrap-id check)

@@ -2393,6 +2393,10 @@ generate_postfix_configs() {
             -e "s|^smtpd_tls_key_file = .*|smtpd_tls_key_file = /opt/hermes/ssl/bootstrap_hermes.key|" \
             -e "s|^smtpd_tls_CAfile = .*|smtpd_tls_CAfile = /opt/hermes/ssl/bootstrap_hermes.chain.pem|" \
             "$main_template" > "$main_target"
+        # Encrypt outbound mail when the other server offers it, from the first
+        # start. The console re-renders this from the parameters table. Not in
+        # the template: a relay host set to "No TLS" relies on it being absent.
+        printf '\nsmtp_tls_security_level = may\n' >> "$main_target"
         log "  + config/postfix-dkim/etc/postfix/main.cf"
     else
         error "Postfix canonical template missing: $main_template"

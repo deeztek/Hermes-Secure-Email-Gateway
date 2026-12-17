@@ -91,7 +91,8 @@ Master switch. When off, all the other fields are hidden, the
 `relayhost` parent is set `enabled=0`, the child value is wiped, and
 the SASL parent/child rows + `system_settings` credentials are cleared
 in the same save. Postfix is then re-rendered with `relayhost =` empty
-so the next outbound message attempts direct delivery again.
+so the next outbound message attempts direct delivery again. Outbound
+TLS follows SMTP TLS Mode on [SMTP TLS Settings](../01-system/smtp-tls-settings.md) again.
 
 ### Relay Host Address
 
@@ -127,7 +128,8 @@ common values:
 
 ### Outbound TLS Mode
 
-Maps directly to Postfix's `smtp_tls_security_level` for client
+Used while the relay host is enabled; without one, outbound TLS follows
+SMTP TLS Mode on SMTP TLS Settings. Maps directly to Postfix's `smtp_tls_security_level` for client
 connections (not to be confused with the `smtpd_tls_*` server-side
 settings configured under [SMTP TLS Settings](../01-system/smtp-tls-settings.md)).
 
