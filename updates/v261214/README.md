@@ -19,11 +19,11 @@ background jobs have enough memory for large mailboxes.
   Notifications), repeated once a day, and every 15 minutes from 95%. It
   also sends a Pushover alert when Pushover is set up.
   Before this release nothing warned about a disk filling up.
-- **System Notifications reorganized.** A Health Checks card now comes
-  first: both checks with their warning levels, current values, whether
+- **System Notifications reorganized.** Pushover settings come first, then a
+  new Health Checks card: both checks with their warning levels, current values, whether
   they are enabled in Scheduled Tasks, and their Pushover switches. It says
   that warnings are always e-mailed and links to Scheduled Tasks for
-  turning a check off. Pushover settings follow below.
+  turning a check off.
 - **Mail queue warning level.** The number of queued messages that
   triggers the Mail Queue Health Check (was fixed at 20) can be set under
   System Notifications.

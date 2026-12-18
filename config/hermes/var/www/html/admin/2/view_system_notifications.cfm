@@ -343,179 +343,6 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   </div>
 </cfif>
 
-<!--- HEALTH CHECKS: limits, current values, schedule state, Pushover switches --->
-<cfinclude template="./inc/get_health_check_settings.cfm">
-<cfinclude template="./inc/get_archive_cleanup_settings.cfm">
-
-<cfquery name="hcAdmin" datasource="hermes">
-SELECT value FROM system_settings WHERE parameter = 'admin_email'
-</cfquery>
-<cfquery name="hcJobs" datasource="hermes">
-SELECT job_name, active FROM ofelia_jobs
-WHERE job_name IN ('[job-exec "hermes-health-check-mailqueue"]', '[job-exec "hermes-health-check-disk"]')
-</cfquery>
-<cfset hcJobOn = {mailqueue: false, disk: false}>
-<cfloop query="hcJobs">
-  <cfif hcJobs.active EQ 1>
-    <cfif FindNoCase("mailqueue", hcJobs.job_name)><cfset hcJobOn.mailqueue = true><cfelse><cfset hcJobOn.disk = true></cfif>
-  </cfif>
-</cfloop>
-<cfset hcNotif = {}>
-<cfloop query="getNotifications">
-  <cfset hcNotif[getNotifications.name] = {id: getNotifications.id, on: getNotifications.is_enabled EQ 1}>
-</cfloop>
-<cfset hcPushoverReady = pushover_enabled EQ "1" AND Len(Trim(pushover_api_token)) AND Len(Trim(pushover_user_key))>
-
-<!--- Current mail queue size --->
-<cfset hcQueue = "">
-<cftry>
-  <cfexecute name="/opt/hermes/schedule/health_check_mailqueue.sh" variable="hcQueue" timeout="20" />
-  <cfset hcQueue = Trim(hcQueue)>
-  <cfcatch type="any"><cfset hcQueue = ""></cfcatch>
-</cftry>
-<cfif NOT REFind("^[0-9]{1,9}$", hcQueue)><cfset hcQueue = ""></cfif>
-
-<!--- Current disk usage, grouped by disk --->
-<cfset dsLabels = {system: "System disk", data: "Data", archive: "Archive", vmail: "Mailboxes (Vmail)", nextcloud: "Nextcloud"}>
-<cfset dsDisks = StructNew("ordered")>
-<cftry>
-  <cfset dsOut = "">
-  <cfexecute name="/opt/hermes/scripts/disk_space_check.sh" variable="dsOut" timeout="30" />
-  <cfloop list="#dsOut#" index="dsLine" delimiters="#chr(10)##chr(13)#">
-    <cfset dsParts = ListToArray(dsLine, "|", true)>
-    <cfif ArrayLen(dsParts) EQ 5 AND StructKeyExists(dsLabels, dsParts[1]) AND REFind("^[0-9]{1,3}$", dsParts[3])
-          AND REFind("^[0-9]{1,15}$", dsParts[4]) AND REFind("^[0-9]{1,15}$", dsParts[5])>
-      <cfif NOT StructKeyExists(dsDisks, dsParts[2])>
-        <cfset dsDisks[dsParts[2]] = {names: [], hasArchive: false, usage: Int(dsParts[3]), sizeKb: dsParts[4], availKb: dsParts[5]}>
-      </cfif>
-      <cfset ArrayAppend(dsDisks[dsParts[2]].names, dsLabels[dsParts[1]])>
-      <cfif dsParts[1] IS "archive"><cfset dsDisks[dsParts[2]].hasArchive = true></cfif>
-    </cfif>
-  </cfloop>
-  <cfcatch type="any"></cfcatch>
-</cftry>
-<cfquery name="dsLastAlert" datasource="hermes">
-SELECT MAX(last_alert) AS last_alert FROM disk_space_alerts WHERE disk <> '-error-'
-</cfquery>
-
-<!-- HEALTH CHECKS CARD -->
-<div class="card card-primary card-outline mb-4">
-  <div class="card-header">
-    <h3 class="card-title"><i class="fas fa-heart-pulse"></i> Health Checks</h3>
-  </div>
-  <div class="card-body">
-    <div class="callout callout-info mb-3">
-      <cfoutput>
-      <p class="mb-1"><i class="icon fas fa-info-circle"></i>
-        Both checks run every 15 minutes. Their warnings are <strong>always e-mailed</strong> to the Admin E-mail Address
-        (<cfif Len(Trim(hcAdmin.value))><strong>#encodeForHTML(hcAdmin.value)#</strong><cfelse><strong class="text-danger">not set</strong></cfif>,
-        change it under <a href="view_system_settings.cfm">System Settings</a>), whether or not Pushover is used.
-        When Pushover is set up below, a check whose Pushover switch is on also sends a push alert.</p>
-      <p class="mb-0">The switches here never stop a check. To turn a check off completely, disable it under
-        <a href="view_scheduled_tasks.cfm">Scheduled Tasks</a>.</p>
-      </cfoutput>
-    </div>
-
-    <form method="post" autocomplete="off">
-      <input type="hidden" name="action" value="save_health_checks">
-      <div class="table-responsive">
-      <table class="table align-middle mb-3">
-        <thead><tr><th>Check</th><th>Warn when</th><th>Now</th><th>Scheduled Task</th><th>Pushover</th></tr></thead>
-        <tbody>
-        <cfoutput>
-        <cfloop list="mailqueue,disk" index="hcKey">
-          <cfset hcName = (hcKey IS "mailqueue") ? "mailqueue_check" : "disk_space_check">
-          <tr>
-            <td>
-              <strong><cfif hcKey IS "mailqueue">Mail Queue<cfelse>Disk Space</cfif></strong><br>
-              <small class="text-muted"><cfif hcKey IS "mailqueue">Repeats every 15 minutes while it lasts<cfelse>Repeats once a day; every 15 minutes from 95%</cfif></small>
-            </td>
-            <td style="min-width:14rem;">
-              <div class="input-group input-group-sm">
-                <cfif hcKey IS "mailqueue">
-                  <span class="input-group-text">more than</span>
-                  <input type="number" class="form-control" name="mailqueue_alert_threshold" value="#mailqueueThreshold#" min="1" max="100000" step="1" required aria-label="Mail queue warning level">
-                  <span class="input-group-text">messages</span>
-                <cfelse>
-                  <span class="input-group-text">a disk is</span>
-                  <input type="number" class="form-control" name="disk_alert_threshold" value="#diskThreshold#" min="50" max="98" step="1" required aria-label="Disk warning level">
-                  <span class="input-group-text">% full</span>
-                </cfif>
-              </div>
-              <small class="text-muted"><cfif hcKey IS "mailqueue">1 to 100000, default 20<cfelse>50 to 98, default 85</cfif></small>
-            </td>
-            <td>
-              <cfif hcKey IS "mailqueue">
-                <cfif Len(hcQueue)><span class="<cfif hcQueue GT mailqueueThreshold>text-danger fw-bold</cfif>">#hcQueue# queued</span><cfelse><span class="text-danger">could not be read</span></cfif>
-              <cfelse>
-                See below
-              </cfif>
-            </td>
-            <td>
-              <cfif hcJobOn[hcKey]>
-                <span class="badge text-bg-success">Enabled</span>
-              <cfelse>
-                <a href="view_scheduled_tasks.cfm" class="badge text-bg-danger text-decoration-none">Disabled: no warnings</a>
-              </cfif>
-            </td>
-            <td>
-              <cfif NOT StructKeyExists(hcNotif, hcName)>
-                <span class="text-muted">n/a</span>
-              <cfelseif hcPushoverReady>
-                <span style="font-size:1.5rem; cursor:pointer;" title="Turn the Pushover alert on or off" onclick="toggleNotification(#hcNotif[hcName].id#, this);">
-                  <cfif hcNotif[hcName].on><i class="fas fa-toggle-on text-success"></i><cfelse><i class="fas fa-toggle-off text-secondary"></i></cfif>
-                </span>
-              <cfelse>
-                <span class="text-muted" style="font-size:1.5rem;" title="Set up Pushover below first"><i class="fas fa-toggle-off"></i></span>
-                <br><small class="text-muted">Set up Pushover below</small>
-              </cfif>
-            </td>
-          </tr>
-        </cfloop>
-        </cfoutput>
-        </tbody>
-      </table>
-      </div>
-
-      <h6 class="mt-2">Disks</h6>
-      <cfif StructIsEmpty(dsDisks)>
-        <p class="text-danger">The disks could not be measured.</p>
-      <cfelse>
-        <table class="table table-sm mb-2">
-          <thead><tr><th>Storage areas on this disk</th><th>Used</th><th>Free</th><th>Warns at</th></tr></thead>
-          <tbody>
-          <cfoutput>
-          <cfloop collection="#dsDisks#" item="dsFs">
-            <cfset dsDisk = dsDisks[dsFs]>
-            <cfset dsLimit = diskThreshold>
-            <cfif dsDisk.hasArchive><cfset dsLimit = Min(99, Max(diskThreshold, archiveStart + 2))></cfif>
-            <tr>
-              <td>#EncodeForHTML(ArrayToList(dsDisk.names, ", "))#</td>
-              <td><span class="<cfif dsDisk.usage GTE dsLimit>text-danger fw-bold</cfif>">#dsDisk.usage#%</span></td>
-              <td>#NumberFormat(dsDisk.availKb / 1048576, "0.0")# GB of #NumberFormat(dsDisk.sizeKb / 1048576, "0.0")# GB</td>
-              <td>#dsLimit#%<cfif dsLimit NEQ diskThreshold> *</cfif></td>
-            </tr>
-          </cfloop>
-          </cfoutput>
-          </tbody>
-        </table>
-        <cfoutput>
-        <p class="form-text mb-3">
-          * The disk holding the mail archive is kept below #archiveStart#% by Mail Archive Cleanup (<a href="view_system_settings.cfm">System Settings</a>),
-          which warns on its own if it cannot keep up. This check warns for that disk from 2 points above that level.
-          <cfif Len(dsLastAlert.last_alert)>Last disk warning: #DateTimeFormat(dsLastAlert.last_alert, "yyyy-mm-dd HH:nn")#.</cfif>
-        </p>
-        </cfoutput>
-      </cfif>
-
-      <button type="submit" class="btn btn-primary"
-        onclick="if(!this.form.reportValidity()){return false;}this.disabled=true;this.innerHTML='<i class=\'fas fa-spinner fa-spin\'></i> Saving...';this.form.submit();">
-        <i class="fas fa-save"></i> Save Limits
-      </button>
-    </form>
-  </div>
-</div>
-
 <!-- PUSHOVER SETTINGS CARD -->
 <div class="card card-primary card-outline mb-4">
   <div class="card-header">
@@ -589,6 +416,178 @@ SELECT MAX(last_alert) AS last_alert FROM disk_space_alerts WHERE disk <> '-erro
   </div>
 </div>
 
+<!--- HEALTH CHECKS: limits, current values, schedule state, Pushover switches --->
+<cfinclude template="./inc/get_health_check_settings.cfm">
+<cfinclude template="./inc/get_archive_cleanup_settings.cfm">
+
+<cfquery name="hcAdmin" datasource="hermes">
+SELECT value FROM system_settings WHERE parameter = 'admin_email'
+</cfquery>
+<cfquery name="hcJobs" datasource="hermes">
+SELECT job_name, active FROM ofelia_jobs
+WHERE job_name IN ('[job-exec "hermes-health-check-mailqueue"]', '[job-exec "hermes-health-check-disk"]')
+</cfquery>
+<cfset hcJobOn = {mailqueue: false, disk: false}>
+<cfloop query="hcJobs">
+  <cfif hcJobs.active EQ 1>
+    <cfif FindNoCase("mailqueue", hcJobs.job_name)><cfset hcJobOn.mailqueue = true><cfelse><cfset hcJobOn.disk = true></cfif>
+  </cfif>
+</cfloop>
+<cfset hcNotif = {}>
+<cfloop query="getNotifications">
+  <cfset hcNotif[getNotifications.name] = {id: getNotifications.id, on: getNotifications.is_enabled EQ 1}>
+</cfloop>
+<cfset hcPushoverReady = pushover_enabled EQ "1" AND Len(Trim(pushover_api_token)) AND Len(Trim(pushover_user_key))>
+
+<!--- Current mail queue size --->
+<cfset hcQueue = "">
+<cftry>
+  <cfexecute name="/opt/hermes/schedule/health_check_mailqueue.sh" variable="hcQueue" timeout="20" />
+  <cfset hcQueue = Trim(hcQueue)>
+  <cfcatch type="any"><cfset hcQueue = ""></cfcatch>
+</cftry>
+<cfif NOT REFind("^[0-9]{1,9}$", hcQueue)><cfset hcQueue = ""></cfif>
+
+<!--- Current disk usage, grouped by disk --->
+<cfset dsLabels = {system: "System disk", data: "Data", archive: "Archive", vmail: "Mailboxes (Vmail)", nextcloud: "Nextcloud"}>
+<cfset dsDisks = StructNew("ordered")>
+<cftry>
+  <cfset dsOut = "">
+  <cfexecute name="/opt/hermes/scripts/disk_space_check.sh" variable="dsOut" timeout="30" />
+  <cfloop list="#dsOut#" index="dsLine" delimiters="#chr(10)##chr(13)#">
+    <cfset dsParts = ListToArray(dsLine, "|", true)>
+    <cfif ArrayLen(dsParts) EQ 5 AND StructKeyExists(dsLabels, dsParts[1]) AND REFind("^[0-9]{1,3}$", dsParts[3])
+          AND REFind("^[0-9]{1,15}$", dsParts[4]) AND REFind("^[0-9]{1,15}$", dsParts[5])>
+      <cfif NOT StructKeyExists(dsDisks, dsParts[2])>
+        <cfset dsDisks[dsParts[2]] = {names: [], hasArchive: false, usage: Int(dsParts[3]), sizeKb: dsParts[4], availKb: dsParts[5]}>
+      </cfif>
+      <cfset ArrayAppend(dsDisks[dsParts[2]].names, dsLabels[dsParts[1]])>
+      <cfif dsParts[1] IS "archive"><cfset dsDisks[dsParts[2]].hasArchive = true></cfif>
+    </cfif>
+  </cfloop>
+  <cfcatch type="any"></cfcatch>
+</cftry>
+<cfquery name="dsLastAlert" datasource="hermes">
+SELECT MAX(last_alert) AS last_alert FROM disk_space_alerts WHERE disk <> '-error-'
+</cfquery>
+
+<!-- HEALTH CHECKS CARD -->
+<div class="card card-primary card-outline mb-4">
+  <div class="card-header">
+    <h3 class="card-title"><i class="fas fa-heart-pulse"></i> Health Checks</h3>
+  </div>
+  <div class="card-body">
+    <div class="callout callout-info mb-3">
+      <cfoutput>
+      <p class="mb-1"><i class="icon fas fa-info-circle"></i>
+        Both checks run every 15 minutes. Their warnings are <strong>always e-mailed</strong> to the Admin E-mail Address
+        (<cfif Len(Trim(hcAdmin.value))><strong>#encodeForHTML(hcAdmin.value)#</strong><cfelse><strong class="text-danger">not set</strong></cfif>,
+        change it under <a href="view_system_settings.cfm">System Settings</a>), whether or not Pushover is used.
+        When Pushover is set up above, a check whose Pushover switch is on also sends a push alert.</p>
+      <p class="mb-0">The switches here never stop a check. To turn a check off completely, disable it under
+        <a href="view_scheduled_tasks.cfm">Scheduled Tasks</a>.</p>
+      </cfoutput>
+    </div>
+
+    <form method="post" autocomplete="off">
+      <input type="hidden" name="action" value="save_health_checks">
+      <div class="table-responsive">
+      <table class="table align-middle mb-3">
+        <thead><tr><th>Check</th><th>Warn when</th><th>Now</th><th>Scheduled Task</th><th>Pushover</th></tr></thead>
+        <tbody>
+        <cfoutput>
+        <cfloop list="mailqueue,disk" index="hcKey">
+          <cfset hcName = (hcKey IS "mailqueue") ? "mailqueue_check" : "disk_space_check">
+          <tr>
+            <td>
+              <strong><cfif hcKey IS "mailqueue">Mail Queue<cfelse>Disk Space</cfif></strong><br>
+              <small class="text-muted"><cfif hcKey IS "mailqueue">Repeats every 15 minutes while it lasts<cfelse>Repeats once a day; every 15 minutes from 95%</cfif></small>
+            </td>
+            <td style="min-width:14rem;">
+              <div class="input-group input-group-sm">
+                <cfif hcKey IS "mailqueue">
+                  <span class="input-group-text">more than</span>
+                  <input type="number" class="form-control" name="mailqueue_alert_threshold" value="#mailqueueThreshold#" min="1" max="100000" step="1" required aria-label="Mail queue warning level">
+                  <span class="input-group-text">messages</span>
+                <cfelse>
+                  <span class="input-group-text">a disk is</span>
+                  <input type="number" class="form-control" name="disk_alert_threshold" value="#diskThreshold#" min="50" max="98" step="1" required aria-label="Disk warning level">
+                  <span class="input-group-text">% full</span>
+                </cfif>
+              </div>
+              <small class="text-muted"><cfif hcKey IS "mailqueue">1 to 100000, default 20<cfelse>50 to 98, default 85</cfif></small>
+            </td>
+            <td>
+              <cfif hcKey IS "mailqueue">
+                <cfif Len(hcQueue)><span class="<cfif hcQueue GT mailqueueThreshold>text-danger fw-bold</cfif>">#hcQueue# queued</span><cfelse><span class="text-danger">could not be read</span></cfif>
+              <cfelse>
+                See below
+              </cfif>
+            </td>
+            <td>
+              <cfif hcJobOn[hcKey]>
+                <span class="badge text-bg-success">Enabled</span>
+              <cfelse>
+                <a href="view_scheduled_tasks.cfm" class="badge text-bg-danger text-decoration-none">Disabled: no warnings</a>
+              </cfif>
+            </td>
+            <td>
+              <cfif NOT StructKeyExists(hcNotif, hcName)>
+                <span class="text-muted">n/a</span>
+              <cfelseif hcPushoverReady>
+                <span style="font-size:1.5rem; cursor:pointer;" title="Turn the Pushover alert on or off" onclick="toggleNotification(#hcNotif[hcName].id#, this);">
+                  <cfif hcNotif[hcName].on><i class="fas fa-toggle-on text-success"></i><cfelse><i class="fas fa-toggle-off text-secondary"></i></cfif>
+                </span>
+              <cfelse>
+                <span class="text-muted" style="font-size:1.5rem;" title="Set up Pushover above first"><i class="fas fa-toggle-off"></i></span>
+                <br><small class="text-muted">Set up Pushover above</small>
+              </cfif>
+            </td>
+          </tr>
+        </cfloop>
+        </cfoutput>
+        </tbody>
+      </table>
+      </div>
+
+      <h6 class="mt-2">Disks</h6>
+      <cfif StructIsEmpty(dsDisks)>
+        <p class="text-danger">The disks could not be measured.</p>
+      <cfelse>
+        <table class="table table-sm mb-2">
+          <thead><tr><th>Storage areas on this disk</th><th>Used</th><th>Free</th><th>Warns at</th></tr></thead>
+          <tbody>
+          <cfoutput>
+          <cfloop collection="#dsDisks#" item="dsFs">
+            <cfset dsDisk = dsDisks[dsFs]>
+            <cfset dsLimit = diskThreshold>
+            <cfif dsDisk.hasArchive><cfset dsLimit = Min(99, Max(diskThreshold, archiveStart + 2))></cfif>
+            <tr>
+              <td>#EncodeForHTML(ArrayToList(dsDisk.names, ", "))#</td>
+              <td><span class="<cfif dsDisk.usage GTE dsLimit>text-danger fw-bold</cfif>">#dsDisk.usage#%</span></td>
+              <td>#NumberFormat(dsDisk.availKb / 1048576, "0.0")# GB of #NumberFormat(dsDisk.sizeKb / 1048576, "0.0")# GB</td>
+              <td>#dsLimit#%<cfif dsLimit NEQ diskThreshold> *</cfif></td>
+            </tr>
+          </cfloop>
+          </cfoutput>
+          </tbody>
+        </table>
+        <cfoutput>
+        <p class="form-text mb-3">
+          * The disk holding the mail archive is kept below #archiveStart#% by Mail Archive Cleanup (<a href="view_system_settings.cfm">System Settings</a>),
+          which warns on its own if it cannot keep up. This check warns for that disk from 2 points above that level.
+          <cfif Len(dsLastAlert.last_alert)>Last disk warning: #DateTimeFormat(dsLastAlert.last_alert, "yyyy-mm-dd HH:nn")#.</cfif>
+        </p>
+        </cfoutput>
+      </cfif>
+
+      <button type="submit" class="btn btn-primary"
+        onclick="if(!this.form.reportValidity()){return false;}this.disabled=true;this.innerHTML='<i class=\'fas fa-spinner fa-spin\'></i> Saving...';this.form.submit();">
+        <i class="fas fa-save"></i> Save Limits
+      </button>
+    </form>
+  </div>
+</div>
 
       </div>
     </div>

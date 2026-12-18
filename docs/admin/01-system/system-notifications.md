@@ -64,7 +64,7 @@ rows:
 
 ## Layout
 
-The page has two cards: **Health Checks** first, then **Pushover**.
+The page has two cards: **Pushover** first (how warnings can be delivered besides e-mail), then **Health Checks**.
 
 ## Health Checks card
 
@@ -86,7 +86,7 @@ Below it, one row per check:
 | **Warn when** | The warning level (editable) |
 | **Now** | Messages queued now (red above the level); for disks, see the table below |
 | **Scheduled Task** | **Enabled**, or a red **Disabled: no warnings** badge linking to Scheduled Tasks |
-| **Pushover** | The check's Pushover switch. Greyed out with "Set up Pushover below" until Pushover is enabled with a token and key |
+| **Pushover** | The check's Pushover switch. Greyed out with "Set up Pushover above" until Pushover is enabled with a token and key |
 
 | Field | Default | Allowed | Setting |
 |---|---|---|---|
