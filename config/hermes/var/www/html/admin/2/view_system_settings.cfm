@@ -329,6 +329,11 @@ a, a:hover{
     <cfset session.m = 29>
     <cflocation url="view_system_settings.cfm" addtoken="no">
 
+<cfelseif action EQ "save_archive_cleanup">
+
+    <cfinclude template="./inc/edit_archive_cleanup_settings.cfm">
+    <cflocation url="view_system_settings.cfm" addtoken="no">
+
 <!--- /CFIF #action# --->
 </cfif>
 
@@ -637,6 +642,42 @@ a, a:hover{
     <cfset session.m = 0>
 </cfif>
 
+<cfif m EQ "38">
+    <div class="alert alert-success alert-dismissible">
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+        <h4><i class="icon fa fa-check"></i> Success!</h4>
+        Mail Archive Cleanup settings saved. They apply from the next hourly run
+    </div>
+    <cfset session.m = 0>
+</cfif>
+
+<cfif m EQ "39">
+    <div class="alert alert-danger alert-dismissible">
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+        <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+        Start at must be a whole number from 50 to 95
+    </div>
+    <cfset session.m = 0>
+</cfif>
+
+<cfif m EQ "40">
+    <div class="alert alert-danger alert-dismissible">
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+        <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+        Stop at must be a whole number from 40, and lower than Start at
+    </div>
+    <cfset session.m = 0>
+</cfif>
+
+<cfif m EQ "41">
+    <div class="alert alert-danger alert-dismissible">
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-hidden="true">&times;</button>
+        <h4><i class="icon fa fa-ban"></i> Oops!</h4>
+        Minimum age must be a whole number of days from 1 to 3650
+    </div>
+    <cfset session.m = 0>
+</cfif>
+
 <!--- ERROR MESSAGES END HERE --->
 
 <span>
@@ -907,6 +948,58 @@ a, a:hover{
                 <i class="fas fa-save me-1"></i> Save CAPTCHA Settings
             </button>
         </form>
+    </div>
+</div>
+
+<!--- MAIL ARCHIVE CLEANUP CARD --->
+<cfinclude template="./inc/get_archive_cleanup_settings.cfm">
+<cfinclude template="./inc/get_system_archive_filesystem_usage.cfm">
+<cfquery name="getLastArchiveCleanup" datasource="hermes">
+SELECT run_at, status, usage_before, usage_after, messages, bytes, oldest_kept, detail FROM archive_cleanup_log ORDER BY id DESC LIMIT 1
+</cfquery>
+<div class="card card-outline card-primary mb-4">
+    <div class="card-header">
+        <h3 class="card-title"><i class="fas fa-archive me-2"></i>Mail Archive Cleanup</h3>
+    </div>
+    <div class="card-body">
+        <div class="alert alert-info">
+            <p class="mb-0"><i class="icon fas fa-info-circle"></i>
+            Hermes keeps a copy of every message for Message History. When the archive disk gets too full, the oldest messages are <strong>permanently deleted</strong>, only as many as needed. The disk is checked every hour.
+            </p>
+        </div>
+        <cfoutput>
+        <p>Archive disk now: <strong>#EncodeForHTML(archiveusage)#% used</strong><br>
+        <cfif getLastArchiveCleanup.recordCount>
+            Last cleanup: #DateFormat(getLastArchiveCleanup.run_at, "yyyy-mm-dd")# #TimeFormat(getLastArchiveCleanup.run_at, "HH:mm")#<cfif getLastArchiveCleanup.status IS "error">, failed<cfelse>,
+            #NumberFormat(getLastArchiveCleanup.messages)# messages (#NumberFormat(getLastArchiveCleanup.bytes / 1073741824, "0.0")# GB) deleted,
+            #getLastArchiveCleanup.usage_before#% to #getLastArchiveCleanup.usage_after#%<cfif IsDate(getLastArchiveCleanup.oldest_kept)>, oldest message kept #DateFormat(getLastArchiveCleanup.oldest_kept, "yyyy-mm-dd")#</cfif></cfif>
+            <cfif getLastArchiveCleanup.status IS NOT "ok"><br><span class="text-danger"><i class="fas fa-exclamation-triangle"></i> #EncodeForHTML(getLastArchiveCleanup.detail)#</span></cfif>
+        <cfelse>
+            Last cleanup: none yet
+        </cfif>
+        </p>
+        <form name="archive_cleanup_settings" method="post" action="">
+            <input type="hidden" name="action" value="save_archive_cleanup">
+            <div class="row">
+                <div class="col-md-4 mb-3">
+                    <label class="form-label" for="archive_cleanup_start"><strong>Start at (% used)</strong></label>
+                    <input type="number" class="form-control" name="archive_cleanup_start" id="archive_cleanup_start" min="50" max="95" value="#archiveStart#" required>
+                    <small class="text-muted">Begin deleting when the disk reaches this level</small>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label" for="archive_cleanup_target"><strong>Stop at (% used)</strong></label>
+                    <input type="number" class="form-control" name="archive_cleanup_target" id="archive_cleanup_target" min="40" max="94" value="#archiveTarget#" required>
+                    <small class="text-muted">Must be lower than Start at</small>
+                </div>
+                <div class="col-md-4 mb-3">
+                    <label class="form-label" for="archive_cleanup_min_days"><strong>Minimum age (days)</strong></label>
+                    <input type="number" class="form-control" name="archive_cleanup_min_days" id="archive_cleanup_min_days" min="1" max="3650" value="#archiveMinDays#" required>
+                    <small class="text-muted">Newer mail is never deleted. If that leaves the disk too full, the administrator gets an e-mail</small>
+                </div>
+            </div>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-save me-1"></i> Save Archive Cleanup Settings</button>
+        </form>
+        </cfoutput>
     </div>
 </div>
 

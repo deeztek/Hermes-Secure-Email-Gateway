@@ -7,7 +7,7 @@ Admin path: **System > System Settings** (`view_system_settings.cfm`,
 `inc/update_telemetry.cfm`, `inc/invalidate_user_sessions.cfm`).
 
 This is the **catch-all configuration page** for the gateway's global
-identity. Three cards live here:
+identity. Four cards live here:
 
 1. **General Settings** — postmaster + admin e-mail addresses, server
    timezone, daily update check, telemetry, and the Pro Edition serial
@@ -15,7 +15,8 @@ identity. Three cards live here:
 2. **Bot Protection (CAPTCHA)** — chooses the CAPTCHA provider used on
    public-facing forms (Forgot Password, etc.) and stores the per-provider
    keys.
-3. **Session Management** — the "Force Logout All Users" red button.
+3. **Mail Archive Cleanup**: when to delete the oldest archived mail.
+4. **Session Management**: the "Force Logout All Users" red button.
 
 Pairs with [Console Settings](console-settings.md) (web-facing host /
 TLS cert) and [Server Setup](server-setup.md) (mail-side host identity)
@@ -46,6 +47,7 @@ straight `UPDATE … WHERE parameter = '<key>'`.
 | General | `accepted` | `1` | Legacy AGPL acceptance flag; not surfaced in the UI |
 | Release stamp | `version_no` | `Docker` | Sentinel that marks this as a Docker install |
 | Release stamp | `build_no` | `v260119` | Current release tag |
+| Archive cleanup | `archive_cleanup_start` / `archive_cleanup_target` / `archive_cleanup_min_days` | `90` / `85` / `30` | See [Mail Archive Cleanup](#mail-archive-cleanup) |
 | CAPTCHA | `captcha_provider` | `builtin` | One of `builtin`, `recaptcha`, `hcaptcha`, `turnstile` |
 | CAPTCHA | `recaptcha_site_key` / `recaptcha_secret_key` | empty | reCAPTCHA v2 |
 | CAPTCHA | `hcaptcha_site_key` / `hcaptcha_secret_key` | empty | hCaptcha |
@@ -230,6 +232,38 @@ admin switch providers back and forth without re-entering keys.
 > provider end-to-end on `/user-auth/forgot_password.cfm` after every
 > change.
 
+## Mail Archive Cleanup
+
+Hermes keeps a copy of every message, clean mail included, so that Message
+History can show, download and release it. The copies are on the Archive tier
+and grow with mail volume.
+
+Every hour Hermes checks how full the archive disk is. When it reaches
+**Start at**, the oldest messages are permanently deleted, files and Message
+History entries together, until the disk is down to **Stop at**. How many days
+of mail that is depends on your mail volume and disk size.
+
+| Field | Default | Allowed | Meaning |
+|---|---|---|---|
+| **Start at (% used)** | 90 | 50 to 95 | Begin deleting at this level |
+| **Stop at (% used)** | 85 | 40 to one below Start at | Stop once the disk is down to this level |
+| **Minimum age (days)** | 30 | 1 to 3650 | Newer mail is never deleted |
+
+If the disk stays above Start at because everything older than the minimum age
+is already gone, nothing more is deleted and the **Admin E-mail Address** gets a
+warning, at most once a day (also by Pushover when it is set up). This happens
+when the disk is too small for the minimum age, or when other data on the same
+disk fills it. A failed cleanup sends a warning too.
+
+The card shows the current disk usage and the last cleanup: how many messages
+were deleted and the date of the oldest one kept.
+
+**Important:** deleted mail cannot be recovered except from a backup. To keep
+more mail, add space to the Archive tier.
+
+The check is the `hermes-archive-cleanup` task in
+[Scheduled Tasks](scheduled-tasks.md). Mailboxes are not affected.
+
 ## Session Management — Force Logout All Users
 
 The red button at the bottom of the page flushes the **entire Authelia
@@ -276,6 +310,9 @@ to other admins immediately.
 | `config/hermes/var/www/html/admin/2/inc/add_serial_number.cfm` | Serial activation against `activate.hermesseg.io` |
 | `config/hermes/var/www/html/admin/2/inc/invalidate_user_sessions.cfm` | Force-logout call into Authelia |
 | `config/hermes/var/www/html/admin/2/inc/setsession.cfm` | Reads serial + edition at login; this page's read-only Pro Edition state comes from here |
+| `archive_cleanup_log` | One row per archive cleanup that deleted mail or failed |
+| `config/hermes/var/www/html/admin/2/inc/edit_archive_cleanup_settings.cfm` | Mail Archive Cleanup save handler |
+| `config/hermes/var/www/html/schedule/archive_cleanup.cfm` | The hourly cleanup; disk work in `config/hermes/opt/hermes/scripts/archive_cleanup.sh` |
 | `https://activate.hermesseg.io` | One-time serial activation endpoint |
 | `https://validate.hermesseg.io` | Per-login Pro Edition re-validation endpoint |
 

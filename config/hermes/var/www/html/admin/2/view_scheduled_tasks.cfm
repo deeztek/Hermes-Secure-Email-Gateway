@@ -410,7 +410,13 @@ do NOT write here — enable/disable/edit is future tier work.
       'hermes-quarantine-notify':
         'recipients will never be told about their quarantined mail',
       'hermes-message-cleanup':
-        'nothing will enforce the retention policy and the disk will fill, which defers all mail',
+        'old System Logs entries will never be deleted and the log database will grow until the disk is full, which defers all mail',
+      'hermes-archive-cleanup':
+        'archived mail will never be deleted and the archive disk will fill, which defers all mail',
+      'hermes-health-check-disk':
+        'nobody will be warned when a disk is filling up, and a full disk defers all mail',
+      'hermes-health-check-mailqueue':
+        'nobody will be warned when outbound mail stops being delivered and piles up in the queue',
       'hermes-service-log-rotate':
         'every service log in the stack will grow without limit and fill the disk, which defers all mail'
     };
@@ -420,11 +426,11 @@ do NOT write here — enable/disable/edit is future tier work.
       'hermes-update-check',
       'hermes-process-cert-queue',
       'hermes-quarantine-notify',
-      // Both of these exist to stop the disk filling up, and a full disk
-      // defers all mail. message_cleanup.cfm says so in its own header, that
-      // its disk-full protection "makes it a task an operator cannot safely
-      // disable", and it was missing from this list anyway.
+      // These exist to stop a disk filling up, and a full disk defers all mail.
       'hermes-message-cleanup',
+      'hermes-archive-cleanup',
+      'hermes-health-check-disk',
+      'hermes-health-check-mailqueue',
       // Same class again: no Hermes image runs cron, so nothing else bounds
       // any of the eight log volumes this one covers.
       'hermes-service-log-rotate'

@@ -1,25 +1,27 @@
 # System Notifications
 
 Admin path: **System > System Notifications** (`view_system_notifications.cfm`,
-`inc/ofelia_generate_config.cfm`, `schedule/health_check_mailqueue.cfm`).
+`schedule/health_check_mailqueue.cfm`, `schedule/health_check_disk.cfm`).
 
 This page configures **how the gateway tells the operator that
 something needs attention** when no admin is at the console. There are
 two delivery channels (Pushover and e-mail) and a per-event toggle
 list that decides which scheduled checks fire alerts on which channel.
 
-The page itself is small — one settings card, one toggle list — but
-its outputs land in three different places: a row in `system_settings`
-(Pushover credentials), `active` flags on rows in `ofelia_jobs` (which
-container-side scheduled jobs run), and a regenerated Ofelia config
-file (`config.ini` on `hermes_ofelia`).
+Both health checks (mail queue and disk space) always run and always
+e-mail the **Admin E-mail Address**. This page sets up Pushover, switches
+the Pushover copy of each check on or off, and sets the disk space
+threshold. Nothing on this page turns a check itself off; that is done
+under [Scheduled Tasks](scheduled-tasks.md), which asks for confirmation
+first. Up to v261130 the Pushover settings turned the mail queue check on
+and off, so installs without Pushover got no mail queue warning at all.
 
 ## What this page is — and isn't
 
 | Is | Isn't |
 |---|---|
 | The configuration page for **outbound** operator alerts: Pushover push notifications + e-mail to `admin_email` | The **on-screen** dashboard alerts under the navbar (those come from `inc/system_alerts.cfm` and render at every page load — they are not configurable here) |
-| A toggle list of which scheduled health checks send Pushover alerts when they fire | A free-form "send me this event" rule builder. The set of supported events is fixed and lives in the `pushover_notifications` table. |
+| A toggle list of which health checks also send a Pushover alert | A free-form "send me this event" rule builder. The set of supported events is fixed and lives in the `pushover_notifications` table. |
 | The owner of the Pushover API token + user/group key for the whole install | A per-user setting. There is one Pushover endpoint per gateway; use a **Pushover Group Key** if you need to fan out to multiple admins. |
 
 > **Dashboard alerts vs. notifications.** The yellow / red callout
@@ -39,9 +41,9 @@ file (`config.ini` on `hermes_ofelia`).
 | Pushover master toggle | `system_settings.pushover_enabled` | `0` |
 | Pushover API token (Application Token) | `system_settings.pushover_api_token` | empty |
 | Pushover user / group key | `system_settings.pushover_user_key` | empty |
-| Per-notification enable flag | `pushover_notifications.enabled` | `2` (disabled) — `1` = enabled |
-| Per-notification Ofelia binding | `pushover_notifications.ofelia_job_name` | seeded |
-| Ofelia job active flag | `ofelia_jobs.active` | per-job |
+| Pushover copy of each check | `pushover_notifications.enabled` | `1` (on); `2` = off |
+| Mail queue warning level | `system_settings.mailqueue_alert_threshold` | `20` |
+| Disk warning level | `system_settings.disk_alert_threshold` | `85` |
 | Admin destination address | `system_settings.admin_email` | `someone@otherdomain.tld` |
 | Notification `From:` envelope | `system_settings.postmaster` | `postmaster@domain.tld` |
 
@@ -49,28 +51,100 @@ The last two rows live on the [System Settings](system-settings.md)
 page, not here. This page **reads** them but does not write them — set
 those first, then come back here.
 
-`pushover_notifications` is the canonical registry of every alert that
-*can* be sent. Each row pairs a display name + description (shown in
-the toggle list) with an Ofelia job name that drives the actual check.
-The current seed has one row:
+`pushover_notifications` lists the checks that can send Pushover alerts,
+one row per check. Each row is only the Pushover switch for its check. The current seed has two
+rows:
 
-| `name` | `display_name` | `ofelia_job_name` | `category` |
+| `name` | `display_name` | `category` |
+|---|---|---|
+| `mailqueue_check` | Mail Queue Health Check | `health` |
+| `disk_space_check` | Disk Space Health Check | `health` |
+
+`ofelia_job_name` is an empty string on both and is no longer used.
+
+## Layout
+
+The page has two cards: **Health Checks** first, then **Pushover**.
+
+## Health Checks card
+
+A box at the top says how warnings are sent:
+
+- Both checks run every 15 minutes and **always e-mail** the Admin E-mail
+  Address (shown in the box; set under [System Settings](system-settings.md)),
+  whether or not Pushover is used.
+- When Pushover is set up, a check whose Pushover switch is on also sends a
+  push alert.
+- The switches on this page never stop a check. To turn a check off
+  completely, disable it under [Scheduled Tasks](scheduled-tasks.md).
+
+Below it, one row per check:
+
+| Column | Shows |
+|---|---|
+| **Check** | Mail Queue or Disk Space, and how often it repeats |
+| **Warn when** | The warning level (editable) |
+| **Now** | Messages queued now (red above the level); for disks, see the table below |
+| **Scheduled Task** | **Enabled**, or a red **Disabled: no warnings** badge linking to Scheduled Tasks |
+| **Pushover** | The check's Pushover switch. Greyed out with "Set up Pushover below" until Pushover is enabled with a token and key |
+
+| Field | Default | Allowed | Setting |
 |---|---|---|---|
-| `mailqueue_check` | Mail Queue Health Check | `[job-exec "hermes-health-check-mailqueue"]` | `health` |
+| Mail Queue: **more than N messages** | 20 | 1 to 100000 | `system_settings.mailqueue_alert_threshold` |
+| Disk Space: **a disk is N% full** | 85 | 50 to 98 | `system_settings.disk_alert_threshold` |
 
-New notification types are added by inserting a row in this table
-(plus the matching row in `ofelia_jobs`) — no code change to the page
-itself is needed.
+**Save Limits** saves both. A value outside the range is refused and
+nothing is saved.
 
-## Pushover Settings card
+### Mail queue
+
+The queue is counted with `postqueue -j` in `hermes_postfix_dkim`. Up to
+v261130 the count took every `mailq` line starting with a letter or
+digit, so an empty queue counted as 1. If the queue cannot be read, a
+"Mailqueue Check Error" mail is sent. While the queue is above the level,
+the warning repeats every 15 minutes.
+
+### Disks
+
+The **Disks** table lists each disk with the storage areas on it (system
+disk, Data, Archive, Vmail, Nextcloud), how full it is, the free space
+and the level it warns at. Areas that share a disk are shown and
+reported once. Storage areas that are not installed (for example
+Nextcloud when it is turned off) are left out.
+
+How often a full disk is reported again:
+
+| Disk usage | Repeats |
+|---|---|
+| Warning level to 94% | Once a day, sooner if it has grown 5 points since the last warning |
+| 95% and above | Every 15 minutes, like the mail queue check: mail is about to be deferred |
+
+If the warning level is 95 or higher, the every-15-minutes level is the
+warning level itself. Once a disk is back under it, the next crossing is
+reported straight away. If the disks cannot be measured, a "Disk Space
+Check Failed" warning is sent, at most once a day.
+
+The disk holding the mail archive is kept below the **Start at** level of
+[Mail Archive Cleanup](system-settings.md#mail-archive-cleanup), which
+warns on its own when it cannot keep up. For that disk this check warns
+only from 2 points above Start at (92% with the defaults), so the normal
+climb to Start at between two hourly cleanups does not raise an alarm.
+A higher warning level applies if set. Such a disk is marked `*`.
+
+## Pushover card
 
 Sets the per-install Pushover endpoint. Three fields:
 
 | Field | Validation in `save_pushover` |
 |---|---|
 | Pushover Notifications (Enabled / Disabled) | Must be `0` or `1` |
-| API Token (Application Token) | Required when enabled; must match `^[a-zA-Z0-9]{30}$` |
-| User / Group Key | Required when enabled; must match `^[a-zA-Z0-9]{30}$` |
+| API Token (Application Token) | Required when enabled (typed now or stored before); a typed value must match `^[a-zA-Z0-9]{30}$` |
+| User / Group Key | Same as the API Token |
+
+The stored token and key are never put into the page. Both fields are
+empty password fields; under each, **Current** shows asterisks and the
+last 4 characters. Leave a field blank to keep the stored value, or type
+a new one to replace it.
 
 Get the values from [pushover.net](https://pushover.net): create an
 **Application** to mint the API Token, and either use your own User
@@ -85,89 +159,31 @@ pair is good before relying on the channel for real alerts.
 
 ## Save flow
 
-```
-POST action=save_pushover
-   │
-   ▼
- Validate pushover_enabled in {0,1}
- If enabled, validate token + key length + alphanumeric pattern
-   │
-   ▼
- UPDATE system_settings SET value=<x> WHERE parameter IN
-   ('pushover_enabled','pushover_api_token','pushover_user_key')
-   │
-   ▼
- Sync ofelia_jobs.active per the rules below
-   │
-   ▼
- ofelia_generate_config.cfm  ──►  hermes_ofelia /config/config.ini
-                                 (Ofelia re-reads on file change)
-   │
-   ▼
- cflocation back to view_system_notifications.cfm with session.m=1
-```
+`action = save_pushover` validates the fields above, writes the three
+`pushover_*` rows in `system_settings` and redirects back with
+`session.m = 1`. It does not touch any scheduled task.
 
-The Ofelia sync rules are the moving part. The page wants two
-conditions to BOTH be true before a notification job actually runs:
+## Pushover switches
 
-1. The **per-notification** toggle in the Available Notifications list
-   is on (`pushover_notifications.enabled = 1`)
-2. The **master** Pushover toggle is on (`system_settings.pushover_enabled = 1`)
+Clicking a check's switch in the Pushover column POSTs
+`form_action = toggle_notification` with its `pushover_notifications`
+row ID. The handler flips `enabled` between `1` and `2` and redirects
+back with `session.m = 9`. The check keeps running and e-mailing either
+way.
 
-| Master toggle | Per-notification toggle | `ofelia_jobs.active` becomes |
+## How each check sends
+
+Both checks are Ofelia jobs in `hermes_commandbox` (`type = 'hermes'`),
+every 15 minutes, listed under [Scheduled Tasks](scheduled-tasks.md):
+
+| Job | Worker | Warns when |
 |---|---|---|
-| `1` (on) | `1` (on) | `1` (job runs on schedule) |
-| `1` (on) | `2` (off) | `2` (job dormant) |
-| `0` (off) | any | `2` (all `type='pushover'` jobs dormant) |
+| `hermes-health-check-mailqueue` | `schedule/health_check_mailqueue.cfm` | More messages in the Postfix queue than the warning level (default 20); repeats every run while it lasts |
+| `hermes-health-check-disk` | `schedule/health_check_disk.cfm` | A disk reaches the threshold; once a day, every run from 95% |
 
-So disabling the master Pushover toggle is a safe global kill switch
-— every individual notification job stops scheduling. Re-enabling
-restores only the per-notification rows that were previously on, not
-all of them.
-
-## Toggling a single notification
-
-The Available Notifications card renders one row per
-`pushover_notifications` entry, with a clickable toggle pill. Clicking
-the pill POSTs `form_action = toggle_notification` with the
-notification's row ID. The handler flips
-`pushover_notifications.enabled` between `1` and `2`, applies the same
-two-condition rule above to `ofelia_jobs.active`, regenerates the
-Ofelia config, and redirects back with `session.m = 9`.
-
-The card is **only rendered when the master Pushover toggle is on** —
-if Pushover is off there is nothing to toggle per-event, so the list
-is hidden.
-
-## Ofelia is the scheduler
-
-Hermes runs all of its recurring checks under [Ofelia](https://github.com/mcuadros/ofelia)
-in the `hermes_ofelia` container. The `ofelia_jobs` table holds the
-authoritative job definitions; `inc/ofelia_generate_config.cfm`
-re-renders `config.ini` from the table and Ofelia hot-reloads. The
-notification-side toggles on this page write `ofelia_jobs.active` for
-rows where `type = 'pushover'`; other Ofelia jobs (DKIM cron,
-certificate renewal, DMARC report processing, etc.) are managed by
-their own pages or by [Scheduled Tasks](scheduled-tasks.md).
-
-The seeded mailqueue job runs every 15 minutes:
-
-| Field | Value |
-|---|---|
-| `job_name` | `[job-exec "hermes-health-check-mailqueue"]` |
-| `schedule` | `@every 15m` |
-| `command` | `/usr/bin/curl --silent http://localhost:8888/schedule/health_check_mailqueue.cfm` |
-| `container` | `hermes_commandbox` |
-| `type` | `pushover` |
-
-The CFM target (`schedule/health_check_mailqueue.cfm`) is the real
-worker — Ofelia just curls it. The CFM reads
-`system_settings.pushover_*`, runs `health_check_mailqueue.sh` to
-count the Postfix queue, and on `count > 20` sends both a Pushover
-warning AND an e-mail to `admin_email`. The Pushover path is wrapped
-in `<cftry>` so a Pushover outage falls through to e-mail — both
-channels fire for the same event by design, so the admin gets the
-alert even if one channel is broken.
+Each worker e-mails `admin_email` and, when Pushover is set up and the
+check's switch is on, also sends a Pushover alert. The Pushover call is
+wrapped in `<cftry>`, so a Pushover outage does not stop the e-mail.
 
 ## E-mail delivery path
 
@@ -192,19 +208,14 @@ this port (it is not exposed to the world).
 
 ## Adding a new notification type
 
-The page is data-driven — adding a new alert requires no UI change.
-Three artefacts need to land together in a schema-update script:
-
-1. A new row in `pushover_notifications` (`name`, `display_name`,
-   `description`, `ofelia_job_name`, `category = 'health' | 'security' | ...`)
-2. A matching row in `ofelia_jobs` (`type = 'pushover'`,
-   pointing at the worker URL)
-3. The worker CFM under `config/hermes/var/www/html/schedule/` that
-   does the actual check and `cfhttp`-POSTs Pushover + `cfmail`s the
-   admin
-
-The Available Notifications card will pick up the new row at the next
-page load. The master/per-event toggle rules above apply automatically.
+1. Add the worker CFM under `config/hermes/var/www/html/schedule/`. It
+   always e-mails, and sends Pushover only when Pushover is set up and its
+   `pushover_notifications` row has `enabled = 1`.
+2. Add its job to `ofelia_jobs` (`type = 'hermes'`) in both
+   `hermes_install.sql` and the release's `schema_updates.sql`, and to
+   `config/ofelia/config.ini`.
+3. Add a `pushover_notifications` row (`ofelia_job_name = ''`) so it gets
+   a Pushover switch on this page.
 
 ## Pro-vs-Community
 
@@ -221,8 +232,7 @@ unmodified.
 |---|---|
 | Pushover credentials wrong | Save succeeds (no live validation), but Test Notification returns non-200; `session.m = 8` surfaces the API response in the error banner |
 | API Token / User Key format wrong (not 30 alphanumeric chars) | Save rejected (`session.m = 4` / `5`); no DB write |
-| Master Pushover toggle off | All `type='pushover'` Ofelia jobs flipped to `active = 2`; e-mail path still runs from `health_check_mailqueue.cfm` |
-| Ofelia config regen errors | The toggle save still commits to the DB; the `cftry` wrapper around `ofelia_generate_config.cfm` swallows the error. Re-save to retry. |
+| Master Pushover toggle off | No Pushover alerts; both checks keep running and e-mailing |
 | `admin_email` empty | `cfmail` will accept an empty `to=` and produce an undeliverable message in the queue; set `admin_email` on [System Settings](system-settings.md) first |
 | `pushover.net` unreachable | `health_check_mailqueue.cfm` falls through to e-mail; admin still gets the alert |
 | `hermes_postfix_dkim:10026` listener down | E-mail path fails too. The on-screen dashboard alerts (from `inc/system_alerts.cfm`) are the last line of defence — they need no transport. |
@@ -232,16 +242,19 @@ unmodified.
 | Path / table | Role |
 |---|---|
 | `system_settings` (rows `pushover_enabled`, `pushover_api_token`, `pushover_user_key`, `admin_email`, `postmaster`) | Channel config + addresses |
-| `pushover_notifications` | Registry of every alert type the page can toggle |
-| `ofelia_jobs` (`type = 'pushover'` rows) | Per-notification scheduler entries |
+| `pushover_notifications` | The Pushover switch of each check |
 | `config/hermes/var/www/html/admin/2/view_system_notifications.cfm` | Page |
-| `config/hermes/var/www/html/admin/2/inc/ofelia_generate_config.cfm` | Re-renders `hermes_ofelia /config/config.ini` from `ofelia_jobs` |
 | `config/hermes/var/www/html/schedule/health_check_mailqueue.cfm` | The mail queue worker; reads Pushover creds, sends push + e-mail |
+| `config/hermes/var/www/html/schedule/health_check_disk.cfm` | The disk space worker; measuring in `config/hermes/opt/hermes/scripts/disk_space_check.sh` |
+| `system_settings.disk_alert_threshold`, `mailqueue_alert_threshold` | The two warning levels |
+| `config/hermes/var/www/html/admin/2/inc/get_health_check_settings.cfm` | Reads both levels, with defaults, for the page and the checks |
+| `config/hermes/opt/hermes/schedule/health_check_mailqueue.sh` | Counts the queue (`postqueue -j`) |
+| `disk_space_alerts` | One row per disk currently reported as full, so a warning is not repeated every 15 minutes |
 | `https://api.pushover.net/1/messages.json` | Outbound HTTPS endpoint for every Pushover send (Test + live alerts) |
 
 ## Related
 
 - [System Settings](system-settings.md) — sets `admin_email` and `postmaster` (the addresses this page delivers to / from)
 - [System Status](system-status.md) — the dashboard-callout side of the alert system (`inc/system_alerts.cfm`)
-- [Scheduled Tasks](scheduled-tasks.md) — admin view of the full `ofelia_jobs` table; the same Ofelia container drives every recurring task on the gateway
+- [Scheduled Tasks](scheduled-tasks.md): where the checks themselves can be turned off
 - [Mail Queue](mail-queue.md) — the page the mail queue alert is asking you to look at when it fires

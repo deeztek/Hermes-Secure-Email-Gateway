@@ -1536,10 +1536,10 @@ CREATE TABLE IF NOT EXISTS `ofelia_jobs` (
 
 -- 10 row(s) for `ofelia_jobs`
 INSERT IGNORE INTO `ofelia_jobs` (`id`, `job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`) VALUES (1,'[job-exec \"renew-acme-certificate\"]','Renews the Let''s Encrypt certificate for the console and mail hostnames before it expires, then reloads the services that present it. Leave enabled: an expired certificate breaks the console and TLS on SMTP.',' 0 05 12 * * *','/opt/hermes/schedule/renew_acme_certificate.sh','hermes_commandbox',NULL,NULL,NULL,NULL,'certbot',1,0);
-INSERT IGNORE INTO `ofelia_jobs` (`id`, `job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`) VALUES (2,'[job-exec \"hermes-message-cleanup\"]','Enforces the message retention policy by deleting quarantined and archived mail past its retention period. Leave enabled: its real job is stopping the disk filling up, and a full disk defers all mail.',' 0 30 01 * * *','/usr/bin/curl --silent http://localhost:8888/schedule/message_cleanup.cfm','hermes_commandbox',NULL,NULL,NULL,NULL,'hermes',1,0);
+INSERT IGNORE INTO `ofelia_jobs` (`id`, `job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`) VALUES (2,'[job-exec \"hermes-message-cleanup\"]','Deletes System Logs entries older than the Log Retention setting. Leave enabled: without it the log database grows until the disk is full, and a full disk defers all mail.',' 0 30 01 * * *','/usr/bin/curl --silent http://localhost:8888/schedule/message_cleanup.cfm','hermes_commandbox',NULL,NULL,NULL,NULL,'hermes',1,0);
 INSERT IGNORE INTO `ofelia_jobs` (`id`, `job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`) VALUES (3,'[job-exec \"hermes-update-check\"]','Asks GitHub once a day whether a newer Hermes release exists and caches the answer to a file, which the dashboard reads on every page load. Disabling it means the dashboard stops telling you about updates; nothing else is affected.',' 0 30 04 * * *','/usr/bin/curl --silent http://localhost:8888/schedule/check_for_update.cfm','hermes_commandbox',NULL,NULL,NULL,NULL,'hermes',1,0);
 INSERT IGNORE INTO `ofelia_jobs` (`id`, `job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`) VALUES (8,'[job-exec \"acme-validate-ip\"]','Checks that the public DNS for this host still points at this server, so a failed certificate renewal is reported before the certificate actually expires rather than after.','@every 30m','/usr/bin/curl --silent http://localhost:8888/schedule/acme_validate_ip.cfm','hermes_commandbox',NULL,NULL,NULL,NULL,'certbot',1,0);
-INSERT IGNORE INTO `ofelia_jobs` (`id`, `job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`) VALUES (9,'[job-exec \"hermes-health-check-mailqueue\"]','Watches the outbound mail queue and alerts when it grows past its threshold, which is the earliest sign that delivery has stalled.','@every 15m','/usr/bin/curl --silent http://localhost:8888/schedule/health_check_mailqueue.cfm','hermes_commandbox',NULL,NULL,NULL,NULL,'pushover',1,0);
+INSERT IGNORE INTO `ofelia_jobs` (`id`, `job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`) VALUES (9,'[job-exec \"hermes-health-check-mailqueue\"]','Watches the outbound mail queue and warns the administrator by e-mail, and by Pushover when it is set up, when it grows past its threshold, which is the earliest sign that delivery has stalled.','@every 15m','/usr/bin/curl --silent http://localhost:8888/schedule/health_check_mailqueue.cfm','hermes_commandbox',NULL,NULL,NULL,NULL,'hermes',1,0);
 INSERT IGNORE INTO `ofelia_jobs` (`id`, `job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`) VALUES (10,'[job-exec \"hermes-dmarc-report\"]','Builds the daily DMARC aggregate reports from received mail and sends them to the reporting addresses the sending domains publish.','0 30 02 * * *','/opt/hermes/schedule/dmarc_report_script.sh','hermes_dmarc',NULL,NULL,NULL,NULL,'dmarc',1,0);
 INSERT IGNORE INTO `ofelia_jobs` (`id`, `job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`) VALUES (12,'[job-exec \"hermes-quarantine-notify\"]','Emails each recipient about their own newly quarantined messages, within about a minute of arrival. This is how quarantine notification works: there is no periodic digest. Disabling it means recipients are never told.','@every 60s','/usr/bin/curl --silent http://localhost:8888/schedule/quarantine_notify.cfm','hermes_commandbox',NULL,NULL,NULL,NULL,'system',1,1);
 INSERT IGNORE INTO `ofelia_jobs` (`id`, `job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`) VALUES (13,'[job-exec \"hermes-process-cert-queue\"]','Generates the S/MIME certificates and PGP keyrings queued when a mailbox or recipient is created, five at a time. Disabling it leaves new users waiting for keys that never arrive.','@every 60s','/usr/bin/curl --silent http://localhost:8888/schedule/process_cert_queue.cfm','hermes_commandbox',NULL,NULL,NULL,NULL,'system',1,1);
@@ -1586,6 +1586,56 @@ SELECT '[job-exec "hermes-sa-update"]',
 WHERE NOT EXISTS (
   SELECT 1 FROM `ofelia_jobs` WHERE `job_name` = '[job-exec "hermes-sa-update"]'
 );
+
+-- Mail archive cleanup: hourly, driven by how full the archive disk is.
+INSERT INTO `ofelia_jobs`
+  (`job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`)
+SELECT '[job-exec "hermes-archive-cleanup"]',
+       'Deletes the oldest archived mail when the archive disk reaches the level set under System Settings, Mail Archive Cleanup. Leave enabled: every message is archived, so without it the disk fills, and a full disk defers all mail.',
+       '0 15 * * * *',
+       '/usr/bin/curl --silent http://localhost:8888/schedule/archive_cleanup.cfm',
+       'hermes_commandbox', NULL, NULL, NULL, NULL, 'hermes', 1, 1
+WHERE NOT EXISTS (
+  SELECT 1 FROM `ofelia_jobs` WHERE `job_name` = '[job-exec "hermes-archive-cleanup"]'
+);
+
+-- Disk Space Health Check: every 15 minutes, all five storage areas.
+INSERT INTO `ofelia_jobs`
+  (`job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`)
+SELECT '[job-exec "hermes-health-check-disk"]',
+       'Warns the administrator by e-mail, and by Pushover when it is set up, when a disk reaches the threshold set under System Notifications, Disk Space Health Check. Leave enabled: a full disk defers all mail.',
+       '@every 15m',
+       '/usr/bin/curl --silent http://localhost:8888/schedule/health_check_disk.cfm',
+       'hermes_commandbox', NULL, NULL, NULL, NULL, 'hermes', 1, 1
+WHERE NOT EXISTS (
+  SELECT 1 FROM `ofelia_jobs` WHERE `job_name` = '[job-exec "hermes-health-check-disk"]'
+);
+
+-- -------- archive_cleanup_log (one row per cleanup that deleted mail or failed) --------
+CREATE TABLE IF NOT EXISTS `archive_cleanup_log` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `run_at` datetime NOT NULL,
+  `status` varchar(10) NOT NULL,
+  `usage_before` int(11) NOT NULL DEFAULT 0,
+  `usage_after` int(11) NOT NULL DEFAULT 0,
+  `messages` bigint(20) NOT NULL DEFAULT 0,
+  `files` bigint(20) NOT NULL DEFAULT 0,
+  `bytes` bigint(20) NOT NULL DEFAULT 0,
+  `oldest_kept` datetime DEFAULT NULL,
+  `notified` tinyint(3) NOT NULL DEFAULT 0,
+  `detail` varchar(500) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_archive_cleanup_run_at` (`run_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+-- -------- disk_space_alerts (one row per disk the Disk Space Health Check has warned about) --------
+CREATE TABLE IF NOT EXISTS `disk_space_alerts` (
+  `disk` varchar(255) NOT NULL,
+  `areas` varchar(255) NOT NULL DEFAULT '',
+  `last_alert` datetime NOT NULL,
+  `last_usage` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`disk`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 
 -- -------- org_signatures                       [truncate] --------
 CREATE TABLE IF NOT EXISTS `org_signatures` (
@@ -2008,9 +2058,12 @@ CREATE TABLE IF NOT EXISTS `pushover_notifications` (
   UNIQUE KEY `name` (`name`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
--- 1 row(s) for `pushover_notifications`
+-- 2 row(s) for `pushover_notifications`. Each row is only the Pushover switch
+-- for a check: the checks always run and always e-mail, so ofelia_job_name is ''.
 INSERT IGNORE INTO `pushover_notifications` (`name`,`display_name`,`description`,`ofelia_job_name`,`enabled`,`category`)
-VALUES ('mailqueue_check','Mail Queue Health Check','Monitors the Postfix mail queue and sends a Pushover alert when the queue size exceeds the configured threshold. Runs every 15 minutes.','[job-exec \"hermes-health-check-mailqueue\"]',2,'health');
+VALUES ('mailqueue_check','Mail Queue Health Check','Sends a Pushover alert when the mail queue holds more messages than the warning level set under System Notifications, Health Checks. The e-mail warning is sent either way.','',1,'health');
+INSERT IGNORE INTO `pushover_notifications` (`name`,`display_name`,`description`,`ofelia_job_name`,`enabled`,`category`)
+VALUES ('disk_space_check','Disk Space Health Check','Sends a Pushover alert when a disk reaches the warning level set under System Notifications, Health Checks. The e-mail warning is sent either way.','',1,'health');
 
 -- -------- quota2                               [truncate] --------
 CREATE TABLE IF NOT EXISTS `quota2` (
@@ -2765,6 +2818,17 @@ INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES ('arc_mode', 
 INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES ('alias_ipv6_enabled', '0');
 INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES ('version_no', 'Docker');
 INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES ('build_no', 'v261130');
+
+-- Mail archive cleanup (System Settings): percent, percent, days
+INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES
+  ('archive_cleanup_start', '90'),
+  ('archive_cleanup_target', '85'),
+  ('archive_cleanup_min_days', '30');
+
+-- Health Checks (System Notifications): disk percent, mail queue messages
+INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES
+  ('disk_alert_threshold', '85'),
+  ('mailqueue_alert_threshold', '20');
 
 -- -------- system_updates                       [seed] --------
 CREATE TABLE IF NOT EXISTS `system_updates` (

@@ -1,3 +1,10 @@
+Mail archive: the automatic cleanup works again. If the archive disk is at 90%
+or more, the oldest archived mail is PERMANENTLY DELETED within an hour after
+the upgrade, until the disk is at 85%. Mail newer than 30 days is never deleted.
+Mailboxes are not touched. To keep the older mail, stop here and add space to the
+archive disk or copy the archive elsewhere first. Change the levels under
+System > System Settings > Mail Archive Cleanup.
+
 Outbound TLS: if outbound mail is sent without TLS today and no relay host is
 enabled, the upgrade sets it to Opportunistic and applies it to Postfix. Mail is
 encrypted when the other server offers TLS, and still delivered when it does not.
@@ -6,3 +13,9 @@ The mode applies to incoming and outgoing mail. To require TLS for single
 domains, keep Opportunistic and add them under TLS Policy Domains.
 With a relay host enabled nothing is changed: check Outbound TLS Mode on the
 Relay Host page.
+
+Warnings by e-mail: the Mail Queue Health Check and the new Disk Space Health
+Check run on every install and e-mail the Admin E-mail Address, with or without
+Pushover. If the mail queue check was switched off because Pushover was off, it
+is switched on again. The switches under System > System Notifications now turn
+only the Pushover alert on and off. To stop a check, use System > Scheduled Tasks.

@@ -6,7 +6,45 @@ In progress. Outbound mail is encrypted again whenever the other server
 supports it. Mailbox encryption at rest works on every install, and webmail
 background jobs have enough memory for large mailboxes.
 
+## New features
+
+- **Mail Archive Cleanup settings.** System Settings has a new card for how
+  full the archive disk may get before the oldest mail is deleted, where
+  deleting stops, and the age below which mail is never deleted. It also shows
+  the last cleanup. The administrator is e-mailed when the cleanup cannot free
+  enough space or fails.
+- **Disk Space Health Check.** Every 15 minutes Hermes checks the system disk
+  and the Data, Archive, Vmail and Nextcloud storage, and e-mails the
+  administrator when a disk reaches 85% (adjustable under System
+  Notifications), repeated once a day, and every 15 minutes from 95%. It
+  also sends a Pushover alert when Pushover is set up.
+  Before this release nothing warned about a disk filling up.
+- **System Notifications reorganized.** A Health Checks card now comes
+  first: both checks with their warning levels, current values, whether
+  they are enabled in Scheduled Tasks, and their Pushover switches. It says
+  that warnings are always e-mailed and links to Scheduled Tasks for
+  turning a check off. Pushover settings follow below.
+- **Mail queue warning level.** The number of queued messages that
+  triggers the Mail Queue Health Check (was fixed at 20) can be set under
+  System Notifications.
+
 ## Bug fixes
+
+- **System Notifications showed the full Pushover API Token and User Key.**
+  Both fields are now empty, show only the last 4 characters of the stored
+  value, and keep it when left blank, like the other keys in the console.
+- **The Mail Queue Health Check only ran with Pushover set up.** Turning
+  Pushover off, or switching the notification off, stopped the check
+  itself, so no warning was e-mailed either. Both health checks now always
+  run and e-mail the administrator; the System Notifications switches
+  control only the Pushover alert.
+- **The Mail Queue Health Check counted an empty queue as 1 message.** It
+  now counts with postqueue, so an empty queue is 0.
+
+- **The mail archive was never cleaned up.** The cleanup checked how full the
+  Docker disk was instead of the archive disk, so the archive kept growing. It
+  now checks the right disk, every hour instead of once a day, and deletes only
+  as much as needed instead of 30 days at once.
 
 - **Outbound mail was sent without TLS on installs without a relay host**,
   even with SMTP TLS Mode set to Opportunistic. The page showed the incoming
@@ -40,6 +78,12 @@ sudo ./scripts/system_update_docker.sh v261214
 
 What changes after the upgrade:
 
+- **Old archived mail may be deleted within an hour.** If the archive disk
+  is at 90% or more, the cleanup permanently deletes the oldest archived mail
+  until it is at 85%. Mail newer than 30 days is never deleted, and mailboxes
+  are not touched. To keep the older mail, add space to the archive disk or copy
+  the archive elsewhere before upgrading. Check with `df -h` on your archive
+  path. The levels are under System, System Settings, Mail Archive Cleanup.
 - **Outbound TLS is switched on.** On installs without a relay host where it
   was off, the upgrade sets outbound mail to Opportunistic, whatever SMTP TLS
   Mode shows, and applies it to Postfix. Mail is encrypted when the other

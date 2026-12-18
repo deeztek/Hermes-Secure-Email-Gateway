@@ -252,15 +252,15 @@ own the message lifecycle:
 
 | Schedule | Endpoint | Job |
 | --- | --- | --- |
-| `0 30 01 * * *` (01:30 daily) | `schedule/message_cleanup.cfm` | Prunes `msgs` + `msgrcpt` rows past the configured retention window and deletes the matching quarantine files from `/mnt/data/amavis/` |
+| `0 15 * * * *` (hourly) | `schedule/archive_cleanup.cfm` | When the archive disk reaches the configured level, deletes the oldest messages (`msgs` + `msgrcpt` rows and their files in `/mnt/data/amavis/`) until it is back down to the target |
 | `@every 60s` | `schedule/quarantine_notify.cfm` | Reads the `idx_msgrcpt_notify` index, sends recipient-facing quarantine notifications for new `ds=D` rows that haven't been notified yet, and flips `notification_sent=1` |
 
 Both are managed from [Scheduled Tasks](../01-system/scheduled-tasks.md);
-retention thresholds and per-content-type quarantine targets are
-configured on [Anti-Spam Settings](antispam-settings.md). The cleanup
-job is the reason a `Release Message` action can fail with "quarantine
-file does not exist" -- if you wait past the retention window, the EML
-is gone and only the `msgs` row remains as a record.
+the cleanup levels and the minimum age are set under
+[System Settings, Mail Archive Cleanup](../01-system/system-settings.md#mail-archive-cleanup).
+How far back this page goes therefore depends on mail volume and archive disk
+size, not on a fixed number of days. A deleted message is gone from this page
+as well as from the disk.
 
 ## Performance notes
 

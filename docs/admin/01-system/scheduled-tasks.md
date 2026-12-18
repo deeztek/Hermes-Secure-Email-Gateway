@@ -92,10 +92,12 @@ enabled.
 | Job | Schedule | Container | What it does |
 |---|---|---|---|
 | `renew-acme-certificate` | Daily 12:05 | `hermes_commandbox` | Runs certbot renew across all ACME-issued certs; reloads dependent services on success |
-| `hermes-message-cleanup` | Daily 01:30 | `hermes_commandbox` | Enforces `msgs` retention policy (Pro: per-policy; Community: global) |
+| `hermes-message-cleanup` | Daily 01:30 | `hermes_commandbox` | Deletes System Logs entries older than the Log Retention setting |
+| `hermes-archive-cleanup` | Hourly at :15, `no-overlap` | `hermes_commandbox` | Deletes the oldest archived mail when the archive disk reaches the level set under [System Settings, Mail Archive Cleanup](system-settings.md#mail-archive-cleanup). Added v261214 |
 | `hermes-update-check` | Daily 04:30 | `hermes_commandbox` | Polls GitHub Releases; writes the cache file the dashboard reads. See [System Update § Daily update check](system-update.md#daily-update-check). |
 | `acme-validate-ip` | Every 30 min | `hermes_commandbox` | Refreshes mailbox-domain SAN cert state when the gateway's public IP changes |
-| `hermes-health-check-mailqueue` | Every 15 min | `hermes_commandbox` | Pushover alert when `mailq` count exceeds the threshold |
+| `hermes-health-check-disk` | Every 15 min, `no-overlap` | `hermes_commandbox` | E-mails the administrator, and sends Pushover when it is set up, when a disk reaches the threshold set under [System Notifications, Disk Space Health Check](system-notifications.md#disk-space-health-check-card). Added v261214 |
+| `hermes-health-check-mailqueue` | Every 15 min | `hermes_commandbox` | E-mails the administrator, and sends Pushover when it is set up and switched on under [System Notifications](system-notifications.md), when the mail queue holds more messages than the warning level set there (default 20). Runs whether or not Pushover is used (since v261214) |
 | `hermes-dmarc-report` | Daily 02:30 | `hermes_dmarc` | Fetches DMARC RUA reports, parses them into the `opendmarc` DB |
 | `hermes-quarantine-notify` | Every 60s, `no-overlap` | `hermes_commandbox` | Issues quarantine-release emails to recipients with pending messages |
 | `hermes-process-cert-queue` | Every 60s, `no-overlap` | `hermes_commandbox` | Drains the encryption cert lookup queue for outbound S/MIME / PGP recipients |
@@ -215,9 +217,10 @@ page.
 The JS layer surfaces a confirm prompt before disabling jobs on a
 **critical list**: `renew-acme-certificate`, `hermes-update-check`,
 `hermes-process-cert-queue`, `hermes-quarantine-notify`,
-`hermes-message-cleanup` and `hermes-service-log-rotate`. The last two
-were added in v260929 because both exist to stop the disk filling, and
-a full disk defers all mail.
+`hermes-message-cleanup`, `hermes-archive-cleanup`,
+`hermes-health-check-disk`, `hermes-health-check-mailqueue` and
+`hermes-service-log-rotate`. The two health checks are the only warning
+that a disk is filling or that mail has stopped leaving.
 
 Each carries its own reason, so the prompt says what will actually
 happen rather than reciting the same four consequences whatever you

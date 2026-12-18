@@ -429,13 +429,13 @@ What grows without a ceiling:
 | **Archive** | Every processed message, not only blocked mail | Total mail volume |
 | **Data** | Databases, queues and all service logs | Volume plus log retention |
 
-There is one automatic safeguard and it is narrow: when `/mnt/data` crosses **90%**,
-the message cleanup job drops the oldest 30 day window of quarantined mail. It checks
-that one filesystem only, it does not look at the Archive tier or the OS disk, and it
-sends nothing to anyone.
+The **Archive** tier looks after itself: when it reaches **90%**, the oldest archived
+mail is permanently deleted until it is down to 85%. Mail newer than 30 days is never
+deleted; if that is not enough, the administrator gets an e-mail. Change the three
+values under System, System Settings, Mail Archive Cleanup.
 
-So `df -h` on the host belongs in whatever monitoring you already run. That is the
-whole recommendation.
+Nothing watches the other tiers or the OS disk, so `df -h` on the host belongs in
+whatever monitoring you already run.
 
 ### Access hardening *(Pro)*
 **Pages**: System → IPS, System → Console Firewall

@@ -35,6 +35,98 @@ UPDATE parameters SET enabled = 1 WHERE @turn_on = 1 AND id = @out_parent;
 UPDATE parameters SET enabled = 1, parameter = 'may' WHERE @turn_on = 1 AND id = @out_child;
 
 -- ---------------------------------------------------------------------
+-- Mail archive cleanup. The old one measured the Docker disk instead of the
+-- archive disk, so it never ran. The new one runs hourly with these settings.
+-- FRESH-INSTALL: covered-by config/database/hermes_install.sql  same rows and table
+-- ---------------------------------------------------------------------
+INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES
+  ('archive_cleanup_start', '90'),
+  ('archive_cleanup_target', '85'),
+  ('archive_cleanup_min_days', '30');
+
+CREATE TABLE IF NOT EXISTS `archive_cleanup_log` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `run_at` datetime NOT NULL,
+  `status` varchar(10) NOT NULL,
+  `usage_before` int(11) NOT NULL DEFAULT 0,
+  `usage_after` int(11) NOT NULL DEFAULT 0,
+  `messages` bigint(20) NOT NULL DEFAULT 0,
+  `files` bigint(20) NOT NULL DEFAULT 0,
+  `bytes` bigint(20) NOT NULL DEFAULT 0,
+  `oldest_kept` datetime DEFAULT NULL,
+  `notified` tinyint(3) NOT NULL DEFAULT 0,
+  `detail` varchar(500) DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_archive_cleanup_run_at` (`run_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+INSERT INTO `ofelia_jobs`
+  (`job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`)
+SELECT '[job-exec "hermes-archive-cleanup"]',
+       'Deletes the oldest archived mail when the archive disk reaches the level set under System Settings, Mail Archive Cleanup. Leave enabled: every message is archived, so without it the disk fills, and a full disk defers all mail.',
+       '0 15 * * * *',
+       '/usr/bin/curl --silent http://localhost:8888/schedule/archive_cleanup.cfm',
+       'hermes_commandbox', NULL, NULL, NULL, NULL, 'hermes', 1, 1
+WHERE NOT EXISTS (
+  SELECT 1 FROM `ofelia_jobs` WHERE `job_name` = '[job-exec "hermes-archive-cleanup"]'
+);
+
+UPDATE `ofelia_jobs` SET `description` =
+  'Deletes System Logs entries older than the Log Retention setting. Leave enabled: without it the log database grows until the disk is full, and a full disk defers all mail.'
+  WHERE `job_name` LIKE '%hermes-message-cleanup%';
+
+-- ---------------------------------------------------------------------
+-- Disk Space Health Check. Nothing warned about full disks: the old check
+-- measured the wrong disk. Settings on System Notifications.
+-- FRESH-INSTALL: covered-by config/database/hermes_install.sql  same rows and table
+-- ---------------------------------------------------------------------
+-- Health Checks (System Notifications): disk percent, mail queue messages
+INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES
+  ('disk_alert_threshold', '85'),
+  ('mailqueue_alert_threshold', '20');
+
+CREATE TABLE IF NOT EXISTS `disk_space_alerts` (
+  `disk` varchar(255) NOT NULL,
+  `areas` varchar(255) NOT NULL DEFAULT '',
+  `last_alert` datetime NOT NULL,
+  `last_usage` int(11) NOT NULL DEFAULT 0,
+  PRIMARY KEY (`disk`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+-- Pushover switch for the Disk Space Health Check. Like the mail queue check
+-- below, the check always runs and always e-mails, so ofelia_job_name is ''.
+INSERT IGNORE INTO `pushover_notifications` (`name`,`display_name`,`description`,`ofelia_job_name`,`enabled`,`category`)
+VALUES ('disk_space_check','Disk Space Health Check','Sends a Pushover alert when a disk reaches the warning level set under System Notifications, Health Checks. The e-mail warning is sent either way.','',1,'health');
+
+-- Disk Space Health Check: every 15 minutes, all five storage areas.
+INSERT INTO `ofelia_jobs`
+  (`job_name`, `description`, `schedule`, `command`, `container`, `image`, `user`, `volume`, `network`, `type`, `active`, `no_overlap`)
+SELECT '[job-exec "hermes-health-check-disk"]',
+       'Warns the administrator by e-mail, and by Pushover when it is set up, when a disk reaches the threshold set under System Notifications, Disk Space Health Check. Leave enabled: a full disk defers all mail.',
+       '@every 15m',
+       '/usr/bin/curl --silent http://localhost:8888/schedule/health_check_disk.cfm',
+       'hermes_commandbox', NULL, NULL, NULL, NULL, 'hermes', 1, 1
+WHERE NOT EXISTS (
+  SELECT 1 FROM `ofelia_jobs` WHERE `job_name` = '[job-exec "hermes-health-check-disk"]'
+);
+
+-- ---------------------------------------------------------------------
+-- Mail Queue Health Check works like the Disk Space Health Check: it always
+-- runs and always e-mails; its System Notifications switch controls only the
+-- Pushover copy. Before, the switch and the Pushover setting turned the whole
+-- check on and off, so installs without Pushover had no mail queue warning.
+-- Re-enables the job; UPGRADE-NOTES.txt says so.
+-- FRESH-INSTALL: covered-by config/database/hermes_install.sql  same rows
+-- ---------------------------------------------------------------------
+UPDATE `ofelia_jobs` SET `type` = 'hermes', `active` = '1',
+  `description` = 'Watches the outbound mail queue and warns the administrator by e-mail, and by Pushover when it is set up, when it grows past its threshold, which is the earliest sign that delivery has stalled.'
+  WHERE `job_name` LIKE '%hermes-health-check-mailqueue%';
+
+UPDATE `pushover_notifications` SET `ofelia_job_name` = '',
+  `description` = 'Sends a Pushover alert when the mail queue holds more messages than the warning level set under System Notifications, Health Checks. The e-mail warning is sent either way.'
+  WHERE `name` = 'mailqueue_check';
+
+-- ---------------------------------------------------------------------
 -- Version stamp -- MUST be the last statement (advances build_no so
 -- the update orchestrator records this release as applied).
 -- FRESH-INSTALL: n/a  the installer sets build_no directly for a fresh install
