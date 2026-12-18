@@ -1,12 +1,12 @@
 {
   "version": "261214",
-  "generated": "2026-12-18T11:38:47Z",
+  "generated": "2026-12-18T12:38:40Z",
   "algorithm": "SHA-256",
   "templates": {
     "schedule/retention_policy_functions.cfm": "18527175ddad3b44df375e6731eb90b63342a8bd7c8990b8f3cd43160f15a1e2",
     "schedule/get_retention_status.cfm": "23e803627582603b8852f43bcc8ac52f629dc92a073f8ac8d3d9720c22dcaf2f",
     "schedule/acme_validate_ip.cfm": "715681cda86d0688e3abddf922e3c9f54f0ae6525852d417de85c935938eaf94",
-    "schedule/message_cleanup.cfm": "97b40c0c98e52e5311de00b76f585ca05eaf3bfae8e1c1b714c4c5f6ed7a84bd",
+    "schedule/message_cleanup.cfm": "6a577e03468f79f6612be3ee6d0eb763a37f3530a0f6082884f01cbdb42a2e98",
     "schedule/generate_smtp_sni.cfm": "07cb8658dbc06250764386333696bc7c7df63279c0eb85b5abce3a58f966252d",
     "admin/2/inc/license_check.cfm": "07585ba63546e088a1c9b96ba09ad07910f2f5320abc0d13563ca2be7afcdc49",
     "admin/2/inc/license_invalid.cfm": "b1bae5d155b92c9ff934103defd5a634e61a1cccf4a33cd076cbcaaf04eee819",
@@ -33,5 +33,5 @@
     "admin/2/view_linkguard.cfm": "4716660a0d7aa90e1ced8db48374a9152752318765146dc5887d6c388050c2ad",
     "admin/2/inc/linkguard_write_and_reload.cfm": "47df36c109dff21c6a25abf7bb4780d16a2aed60ac57d33e008ec35dde9ff82f"
   },
-  "fingerprint": "3be51983081c8fa9eed1b39f5cbbb93359c290521d5e7ba9a5d04ca8ee2c2f49"
+  "fingerprint": "2cc57fad563054dfcf10bb531fe06cc9a9c39f6875206e71c6244905f7f5c82a"
 }

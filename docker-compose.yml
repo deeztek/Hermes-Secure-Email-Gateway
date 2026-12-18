@@ -70,6 +70,12 @@ secrets:
   MYSQL_ROOT_PASSWORD:
     file: ./config/hermes/opt/hermes/creds/mysql_root_password
 
+  # Syslog DB login for hermes_syslog (#432); the same files the console uses
+  SYSLOG_DB_USERNAME:
+    file: ./config/hermes/opt/hermes/creds/syslog_username
+  SYSLOG_DB_PASSWORD:
+    file: ./config/hermes/opt/hermes/creds/syslog_password
+
 networks:
   hermes_net_ext:
     ipam:
@@ -82,10 +88,16 @@ services:
   hermes_unbound:
     image: ${IMAGE_REGISTRY:-ghcr.io/deeztek}/hermes-unbound:${HERMES_DOCKER_IMG_VERSION}
     container_name: hermes_unbound
+    # Output goes to hermes_syslog and the System Logs page (#432).
+    # docker logs still works: Docker keeps a local copy (cache-*).
     logging:
+      driver: syslog
       options:
-        max-size: 10m
-        max-file: "5"
+        syslog-address: "udp://${IPV4SUBNET}.122:514"
+        syslog-format: rfc3164
+        tag: unbound
+        cache-max-size: 10m
+        cache-max-file: "5"
     volumes:
       - ./config/unbound/unbound.conf:/etc/unbound/unbound.conf:ro
       - ./config/unbound/conf.d:/etc/unbound/conf.d
@@ -99,10 +111,16 @@ services:
   hermes_db_server:
     image: linuxserver/mariadb
     container_name: hermes_db_server
+    # Output goes to hermes_syslog and the System Logs page (#432).
+    # docker logs still works: Docker keeps a local copy (cache-*).
     logging:
+      driver: syslog
       options:
-        max-size: 10m
-        max-file: "5"
+        syslog-address: "udp://${IPV4SUBNET}.122:514"
+        syslog-format: rfc3164
+        tag: mariadb
+        cache-max-size: 10m
+        cache-max-file: "5"
     dns:
       - ${IPV4SUBNET}.117
     secrets:
@@ -171,10 +189,16 @@ services:
   hermes_ofelia:
     image: 'mcuadros/ofelia:latest'
     container_name: hermes_ofelia
+    # Output goes to hermes_syslog and the System Logs page (#432).
+    # docker logs still works: Docker keeps a local copy (cache-*).
     logging:
+      driver: syslog
       options:
-        max-size: 10m
-        max-file: "5"
+        syslog-address: "udp://${IPV4SUBNET}.122:514"
+        syslog-format: rfc3164
+        tag: ofelia
+        cache-max-size: 10m
+        cache-max-file: "5"
     dns:
       - ${IPV4SUBNET}.117
     environment:
@@ -330,9 +354,16 @@ services:
       - SYS_ADMIN
     secrets:
       - CFADMIN_PASSWORD
+    # Output goes to hermes_syslog and the System Logs page (#432).
+    # docker logs still works: Docker keeps a local copy (cache-*).
     logging:
+      driver: syslog
       options:
-        max-size: 10m
+        syslog-address: "udp://${IPV4SUBNET}.122:514"
+        syslog-format: rfc3164
+        tag: console
+        cache-max-size: 10m
+        cache-max-file: "5"
     dns:
       - ${IPV4SUBNET}.117
     environment:
@@ -575,9 +606,16 @@ services:
   hermes_body_milter:
     image: ${IMAGE_REGISTRY:-ghcr.io/deeztek}/hermes-body-milter:${HERMES_DOCKER_IMG_VERSION}
     container_name: hermes_body_milter
+    # Output goes to hermes_syslog and the System Logs page (#432).
+    # docker logs still works: Docker keeps a local copy (cache-*).
     logging:
+      driver: syslog
       options:
-        max-size: 10m
+        syslog-address: "udp://${IPV4SUBNET}.122:514"
+        syslog-format: rfc3164
+        tag: body_milter
+        cache-max-size: 10m
+        cache-max-file: "5"
     dns:
       - ${IPV4SUBNET}.117
     restart: unless-stopped
@@ -616,9 +654,16 @@ services:
     # mgmt (/api/*, console-only, NOT nginx-proxied).
     image: ${IMAGE_REGISTRY:-ghcr.io/deeztek}/hermes-linkguard:${HERMES_DOCKER_IMG_VERSION}
     container_name: hermes_linkguard
+    # Output goes to hermes_syslog and the System Logs page (#432).
+    # docker logs still works: Docker keeps a local copy (cache-*).
     logging:
+      driver: syslog
       options:
-        max-size: 10m
+        syslog-address: "udp://${IPV4SUBNET}.122:514"
+        syslog-format: rfc3164
+        tag: linkguard
+        cache-max-size: 10m
+        cache-max-file: "5"
     dns:
       - ${IPV4SUBNET}.117
     restart: unless-stopped
@@ -642,9 +687,16 @@ services:
     image: ${IMAGE_REGISTRY:-ghcr.io/deeztek}/hermes-ciphermail:${HERMES_DOCKER_IMG_VERSION}
     container_name: hermes_ciphermail
     privileged: true
+    # Output goes to hermes_syslog and the System Logs page (#432).
+    # docker logs still works: Docker keeps a local copy (cache-*).
     logging:
+      driver: syslog
       options:
-        max-size: 10m
+        syslog-address: "udp://${IPV4SUBNET}.122:514"
+        syslog-format: rfc3164
+        tag: ciphermail
+        cache-max-size: 10m
+        cache-max-file: "5"
     dns:
       - ${IPV4SUBNET}.117
     # No host ports exposed — Nginx proxies to 8443, Postfix connects to 25/10025 internally
@@ -704,6 +756,16 @@ services:
       - authelia_logs:/remotelogs/authelia:ro
       - postfix_dkim_logs:/remotelogs/postfix_dkim:ro
       - ./config/hermes/opt/hermes:/opt/hermes:ro
+    # Output goes to hermes_syslog and the System Logs page (#432).
+    # docker logs still works: Docker keeps a local copy (cache-*).
+    logging:
+      driver: syslog
+      options:
+        syslog-address: "udp://${IPV4SUBNET}.122:514"
+        syslog-format: rfc3164
+        tag: fail2ban
+        cache-max-size: 10m
+        cache-max-file: "5"
     restart: always
     # Note: networks and extra_hosts removed - not compatible with network_mode: host
 
@@ -902,6 +964,41 @@ services:
     restart: always
 
 
+  # Log collector (#432). Reads the service logs that do not go to the
+  # System Logs database by themselves (nginx, Dovecot, Authelia, OpenARC,
+  # ClamAV, Nextcloud) from their volumes, read-only, and receives the output
+  # of the containers that use the syslog logging driver. Masks tokens in
+  # URLs, then writes to Syslog.SystemEvents. Config: config/syslog/.
+  hermes_syslog:
+    image: ${IMAGE_REGISTRY:-ghcr.io/deeztek}/hermes-syslog:${HERMES_DOCKER_IMG_VERSION}
+    container_name: hermes_syslog
+    logging:
+      options:
+        max-size: 10m
+        max-file: "5"
+    restart: unless-stopped
+    depends_on:
+      - hermes_db_server
+    networks:
+      hermes_net_ext:
+              ipv4_address: ${IPV4SUBNET}.122
+    secrets:
+      - SYSLOG_DB_USERNAME
+      - SYSLOG_DB_PASSWORD
+    volumes:
+      - ./config/syslog/rsyslog.conf:/etc/rsyslog-hermes/rsyslog.conf:ro
+      - syslog_state:/var/spool/rsyslog
+      - nginx_logs:/logs/nginx:ro
+      - dovecot_logs:/logs/dovecot:ro
+      - authelia_logs:/logs/authelia:ro
+      - openarc_logs:/logs/openarc:ro
+      - mail_filter_logs:/logs/mail_filter:ro
+      # The whole Nextcloud volume, because nextcloud.log sits in its data
+      # folder. Read-only; only data/nextcloud.log is read.
+      - nextcloud:/logs/nextcloud:ro
+    environment:
+      - TZ=${TIMEZONE}
+
 volumes:
 
   amavis_data:
@@ -1075,10 +1172,10 @@ volumes:
       type: none
       o: bind
       device: ${DATA_MOUNT}/mail_filter/data/fangfrisch
-
-
-
-
-
-
-
+  syslog_state:
+    # hermes_syslog's file positions (#432)
+    driver: local
+    driver_opts:
+      type: none
+      o: bind
+      device: ${DATA_MOUNT}/syslog/state

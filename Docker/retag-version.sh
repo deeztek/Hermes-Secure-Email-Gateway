@@ -23,6 +23,7 @@ IMAGES=(
     "hermes-mail-filter" "hermes-nginx" "hermes-openldap" "hermes-dmarc"
     "hermes-dovecot" "hermes-unbound" "hermes-body-milter" "hermes-openarc"
     "hermes-linkguard"
+    "hermes-syslog"
 )
 
 FROM_VER="${1:-}"; TO_VER="${2:-}"; DRY=0

@@ -1023,6 +1023,7 @@ provision_mount_dirs() {
     mkdir -p "${DATA_MOUNT}/mail_filter/data/amavis"    # mail_filter_data_amavis
     mkdir -p "${DATA_MOUNT}/mail_filter/data/clamav"    # mail_filter_data_clamav
     mkdir -p "${DATA_MOUNT}/mail_filter/data/fangfrisch" # mail_filter_data_fangfrisch
+    mkdir -p "${DATA_MOUNT}/syslog/state"             # syslog_state (#432)
 
     # Link Guard (#186) operational SQLite store. Bound by the linkguard_data
     # volume; must pre-exist or `docker compose up` fails. Owned by the

@@ -4,7 +4,11 @@
 -- BUCKET   : A (schema only — runtime log data only, no seed rows)
 -- NOTE     : rsyslog auto-creates these tables on first write if grants permit,
 --            but pre-creating ensures the install script can verify them.
--- LINKED   : #179, #184 (indexes still pending)
+-- LINKED   : #179, #184
+-- v261214  : InnoDB + utf8mb4 (#184). With latin1, MariaDB rejected every log
+--            line containing a character outside Latin-1 and rsyslog dropped
+--            it. Upgraded installs are converted by
+--            updates/v261214/scripts/20-syslog-table.sh.
 -- ============================================================================
 
 /*M!999999\- enable the sandbox mode */ 
@@ -59,7 +63,7 @@ CREATE TABLE IF NOT EXISTS `SystemEvents` (
   PRIMARY KEY (`ID`),
   KEY `idx_systemevents_receivedat` (`ReceivedAt`),
   KEY `idx_systemevents_tag_receivedat` (`SysLogTag`,`ReceivedAt`)
-) ENGINE=MyISAM DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --
@@ -74,7 +78,7 @@ CREATE TABLE IF NOT EXISTS `SystemEventsProperties` (
   `ParamName` varchar(255) DEFAULT NULL,
   `ParamValue` text DEFAULT NULL,
   PRIMARY KEY (`ID`)
-) ENGINE=MyISAM DEFAULT CHARSET=latin1 COLLATE=latin1_swedish_ci;
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
 /*!40101 SET character_set_client = @saved_cs_client */;
 
 --

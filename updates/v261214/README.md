@@ -27,6 +27,19 @@ background jobs have enough memory for large mailboxes.
 - **Mail queue warning level.** The number of queued messages that
   triggers the Mail Queue Health Check (was fixed at 20) can be set under
   System Notifications.
+- **All logs in System Logs.** A new container, `hermes_syslog`, brings
+  every service into System Logs: nginx (console, portal, webmail and
+  Nextcloud requests and errors), Dovecot, Authelia, OpenARC, ClamAV,
+  Nextcloud, Link Guard, the body milter, CipherMail, Unbound, MariaDB, the
+  scheduler, the console and Fail2Ban, next to the mail log that was there
+  already. Tokens in web addresses (login, reset and share links) are
+  stored masked. Requests for images and scripts, Authelia debug lines
+  (successful logins are kept) and the Dovecot debug log are left out; the
+  log files keep everything. (#432)
+- **System Logs search.** A Search field finds text in the log messages,
+  such as an address, a queue ID or an IP, across the whole date range on
+  the server, not only in the rows shown. When the result reaches the Limit,
+  the page says that older matches were not listed. (#184)
 
 ## Bug fixes
 
@@ -45,6 +58,14 @@ background jobs have enough memory for large mailboxes.
   Docker disk was instead of the archive disk, so the archive kept growing. It
   now checks the right disk, every hour instead of once a day, and deletes only
   as much as needed instead of 30 days at once.
+
+- **Log lines with characters outside Latin-1 were lost.** A check mark, an
+  emoji or a non-Western name in a log line made the database refuse it, so
+  it never reached System Logs. The table is now `utf8mb4`. (#184)
+- **System Logs was slow on upgraded installs**, because the table had no
+  indexes there (only fresh installs had them). The upgrade adds them and
+  converts the table to InnoDB. The nightly cleanup now deletes old log
+  entries in batches, so it no longer holds up logging. (#184)
 
 - **Outbound mail was sent without TLS on installs without a relay host**,
   even with SMTP TLS Mode set to Opportunistic. The page showed the incoming
@@ -93,6 +114,18 @@ What changes after the upgrade:
   Opportunistic and add them under TLS Policy Domains.
 - Installs with a relay host keep their setting. Check that Outbound TLS Mode
   on the Relay Host page is not "Disabled - No TLS".
+- **New container `hermes_syslog`** (#432). The upgrade creates it and its
+  folder `syslog/state` under the Data path. Lines from before the upgrade
+  are not imported; they stay in the log files. More services now write to
+  the System Logs database, so it grows faster: check the Log Retention
+  period on the System Logs page. `docker logs` keeps working for every
+  container.
+- **The System Logs table is converted** (#184). This needs free space on
+  the Data disk of at least twice the table size. With less, the upgrade
+  skips it, leaves the table as it was and says so; free some space and run
+  `sudo bash updates/v261214/scripts/20-syslog-table.sh` from the install
+  folder. Logging goes on during the conversion, which takes roughly 15
+  seconds per million rows.
 - The upgrade shows these notes before it changes anything and again at the end.
 - If mailbox encryption was ever enabled, the upgrade moves the key to the new
   location and converts it to the form Dovecot reads. It is the same key, so

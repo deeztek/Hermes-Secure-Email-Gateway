@@ -1,0 +1,66 @@
+#!/usr/bin/perl
+# Hermes SEG - log masking filter for hermes_syslog (#432).
+#
+# rsyslog runs this as an mmexternal filter: one log message per line on
+# stdin, one JSON reply per line on stdout. "{}" leaves the message as it is;
+# {"msg":"..."} replaces it. It runs before a line is written to the System
+# Logs database, so login, reset and share links in web and application logs
+# are not stored in full. The last 4 characters are kept so two lines about
+# the same link can still be matched.
+#
+# Also removes terminal colour codes and trailing carriage returns.
+#
+# Masked:
+#   - values of sensitive URL parameters (token, code, state, key, secret,
+#     password, signature, session, ticket, t, ...)
+#   - Nextcloud public share tokens (/s/<token>, public.php/dav|webdav)
+#   - long random-looking URL path segments (20+ letters and digits mixed)
+#
+# Bytes in, bytes out: the message is not decoded, so any character set
+# passes through unchanged.
+
+use strict;
+use warnings;
+
+$| = 1;
+binmode STDIN;
+binmode STDOUT;
+
+my $names = qr/(?:access_token|refresh_token|id_token|client_secret|api_?key|token|code|state|nonce|key|secret|password|passwd|pass|pwd|auth|signature|sig|sessionid|session|sid|ticket|t)/i;
+
+sub mask {
+    my ($v) = @_;
+    return length($v) <= 8 ? '****' : '****' . substr($v, -4);
+}
+
+sub mixed {
+    my ($v) = @_;
+    return ($v =~ /[0-9]/ && $v =~ /[A-Za-z]/) ? mask($v) : $v;
+}
+
+while (my $line = <STDIN>) {
+    chomp $line;
+    my $orig = $line;
+
+    # Terminal colour codes (Ofelia, CommandBox): rsyslog shows ESC as #033
+    $line =~ s/#033\[[0-9;]*m//g;
+    # Trailing carriage return (Windows line endings in job output)
+    $line =~ s/(?:#015)+$//;
+
+    # name=value after ? & or ; (URLs, form-style log lines)
+    $line =~ s/([?&;](?:$names)=)([^&;\s"'#<>]+)/$1 . mask($2)/ge;
+
+    # Nextcloud public share links
+    $line =~ s{(/(?:s|public\.php/(?:dav/files|webdav))/)([A-Za-z0-9]{8,})}{$1 . mask($2)}ge;
+
+    # Long random-looking path segments (reset links, one-time links)
+    $line =~ s{(?<=/)([A-Za-z0-9_-]{20,})(?=[/?#\s"']|$)}{mixed($1)}ge;
+
+    if ($line eq $orig) {
+        print "{}\n";
+    } else {
+        $line =~ s/(["\\])/\\$1/g;
+        $line =~ s/([\x00-\x1f])/sprintf("\\u%04x", ord($1))/ge;
+        print "{\"msg\":\"$line\"}\n";
+    }
+}

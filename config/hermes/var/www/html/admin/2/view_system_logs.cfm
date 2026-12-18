@@ -66,12 +66,15 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
 <!--- ACTION: Set Log Retention --->
 <cfif action is "save_retention">
-  <cfif StructKeyExists(form, "logretention") AND isValid("integer", form.logretention)>
+  <!--- Only the periods the list offers --->
+  <cfif StructKeyExists(form, "logretention") AND ListFind("7,15,30,60,90,120,180", Trim(form.logretention))>
     <cfquery datasource="hermes">
       UPDATE parameters2 SET value2 = <cfqueryparam value="#form.logretention#" cfsqltype="cf_sql_integer">
       WHERE parameter = 'system_log_retention' AND module = 'systemlog'
     </cfquery>
     <cfset session.m = 1>
+  <cfelse>
+    <cfset session.m = 2>
   </cfif>
   <cflocation url="view_system_logs.cfm" addtoken="no">
 </cfif>
@@ -85,16 +88,40 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <cfparam name="url.enddate" default="#defaultenddate#">
 <cfparam name="url.limit" default="1000">
 <cfparam name="url.facility" default="">
+<cfparam name="url.q" default="">
 
 <cfset startdate = url.startdate>
 <cfset enddate = url.enddate>
 <cfset limit = url.limit>
-<!--- facility can be a comma-delimited list from multi-select --->
-<cfset facilityList = url.facility>
+<!--- facility can be a comma-delimited list from multi-select. Each must look
+     like a syslog tag; anything else is dropped. --->
+<cfset facilityList = "">
+<cfloop list="#url.facility#" index="fac">
+  <!--- a trailing colon (tag as stored, e.g. "authelia:") is dropped --->
+  <cfset fac = REReplace(Trim(fac), ":$", "")>
+  <cfif REFind("^[A-Za-z0-9_./ -]{1,60}$", fac)>
+    <cfset facilityList = ListAppend(facilityList, fac)>
+  </cfif>
+</cfloop>
+
+<!--- Search text. It only reaches a parameterised LIKE and HTML-encoded output,
+     so any printable text is allowed, including < > (from=<user@domain.tld>).
+     Control characters and very long values are refused. --->
+<cfset searchText = Trim(url.q)>
+<cfset searchError = "">
+<cfif Len(searchText) GT 200 OR REFind("[\x00-\x1F\x7F]", searchText)>
+  <cfset searchError = "The search text can be at most 200 characters, without line breaks or tabs. It was not used.">
+  <cfset searchText = "">
+</cfif>
+<!--- LIKE wildcards in the text are matched literally --->
+<cfset searchLike = "%" & Replace(Replace(Replace(searchText, "\", "\\", "ALL"), "%", "\%", "ALL"), "_", "\_", "ALL") & "%">
 
 <!--- Validate dates --->
 <cfif NOT isValid("date", startdate)><cfset startdate = defaultstartdate></cfif>
 <cfif NOT isValid("date", enddate)><cfset enddate = defaultenddate></cfif>
+<cfif DateCompare(ParseDateTime(startdate), ParseDateTime(enddate)) GT 0>
+  <cfset swapdate = startdate><cfset startdate = enddate><cfset enddate = swapdate>
+</cfif>
 
 <!--- Validate limit --->
 <cfset validLimits = "1000,1500,2500,5000,10000,15000">
@@ -102,7 +129,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
 <!--- Get distinct facilities for filter dropdown --->
 <cfquery name="getFacilities" datasource="syslog">
-  SELECT DISTINCT SUBSTRING_INDEX(SysLogTag, '[', 1) AS facility
+  <!--- "postfix/smtpd[123]:" and "nginx-access:" both become the bare name --->
+  SELECT DISTINCT SUBSTRING_INDEX(SUBSTRING_INDEX(SysLogTag, '[', 1), ':', 1) AS facility
   FROM SystemEvents
   WHERE ReceivedAt BETWEEN <cfqueryparam value="#startdate#" cfsqltype="cf_sql_timestamp">
     AND <cfqueryparam value="#enddate#" cfsqltype="cf_sql_timestamp">
@@ -120,9 +148,15 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       <cfloop list="#facilityList#" index="fac">
         <cfset i = i + 1>
         <cfif i GT 1> OR </cfif>
-        SysLogTag LIKE <cfqueryparam value="#trim(fac)#%" cfsqltype="cf_sql_varchar">
+        <!--- name[pid]: or name: so "nginx" does not also match "nginx-access" --->
+        (SysLogTag LIKE <cfqueryparam value="#Replace(Replace(trim(fac), '_', '\_', 'ALL'), '%', '\%', 'ALL')#[%" cfsqltype="cf_sql_varchar">
+         OR SysLogTag LIKE <cfqueryparam value="#Replace(Replace(trim(fac), '_', '\_', 'ALL'), '%', '\%', 'ALL')#:%" cfsqltype="cf_sql_varchar">
+         OR SysLogTag = <cfqueryparam value="#trim(fac)#" cfsqltype="cf_sql_varchar">)
       </cfloop>
     )
+  </cfif>
+  <cfif searchText is not "">
+    AND Message LIKE <cfqueryparam value="#searchLike#" cfsqltype="cf_sql_varchar">
   </cfif>
   ORDER BY ReceivedAt DESC
   LIMIT <cfqueryparam value="#limit#" cfsqltype="cf_sql_integer">
@@ -142,6 +176,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-check"></i> Success</h4>
     Log retention saved successfully.
+  </div>
+</cfif>
+<cfif m is "2">
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    Choose one of the retention periods in the list.
   </div>
 </cfif>
 
@@ -189,104 +230,51 @@ This file is part of Hermes Secure Email Gateway Community Edition.
    <div class="card-body">
 
     <p>
-      The viewer below reads the system log database. Postfix, the mail filter and
-      DMARC send their mail log there, and so does the LDAP directory, which is why
-      those appear in the <strong>Facility</strong> list. Everything else writes to a
-      file or to its container's own output and never reaches the database, so it
-      cannot be searched here.
-    </p>
-
-    <p class="mb-3">
-      To read one of those, run its command on the Hermes host over SSH. Change
-      <code>200</code> for the number of lines you want, or use
-      <code>grep</code> in place of <code>tail</code> to search:
+      Every Hermes service logs to the database below. A few kinds of line are
+      left out on purpose, because they are many and rarely needed. Tokens in
+      web addresses (login, reset and share links) are stored masked, with only
+      the last 4 characters. To read what is left out, run the command on the
+      Hermes host over SSH:
     </p>
 
     <div class="table-responsive">
       <table class="table table-sm table-striped align-middle">
         <thead>
           <tr>
-            <th>Source</th>
-            <th>What it covers</th>
+            <th>Not stored</th>
             <th>How to read it</th>
           </tr>
         </thead>
         <tbody>
             <tr>
-              <td class="text-nowrap"><strong>Nginx</strong></td>
-              <td>Console access and errors, TLS handshake failures</td>
-              <td><code class="user-select-all">docker exec hermes_nginx tail -n 200 /var/log/nginx/hermes_error.log</code></td>
+              <td>Dovecot debug log</td>
+              <td><code class="user-select-all">docker exec hermes_dovecot tail -n 200 /logs/dovecot-debug.log</code></td>
             </tr>
             <tr>
-              <td class="text-nowrap"><strong>Dovecot</strong></td>
-              <td>IMAP and POP sessions, LMTP delivery into mailboxes, quota</td>
-              <td><code class="user-select-all">docker exec hermes_dovecot tail -n 200 /logs/dovecot.log</code></td>
-            </tr>
-            <tr>
-              <td class="text-nowrap"><strong>Authelia</strong></td>
-              <td>Console logins, MFA prompts and enrolment, lockouts</td>
+              <td>Authelia debug and trace lines (successful logins are kept)</td>
               <td><code class="user-select-all">docker exec hermes_authelia tail -n 200 /logs/authelia.log</code></td>
             </tr>
             <tr>
-              <td class="text-nowrap"><strong>OpenARC</strong></td>
-              <td>ARC sealing and verification</td>
-              <td><code class="user-select-all">docker exec hermes_openarc tail -n 200 /var/log/openarc.log</code></td>
+              <td>Nginx requests for images, scripts and stylesheets, and unmasked addresses</td>
+              <td><code class="user-select-all">docker exec hermes_nginx tail -n 200 /var/log/nginx/hermes_access.log</code></td>
             </tr>
             <tr>
-              <td class="text-nowrap"><strong>ClamAV</strong></td>
-              <td>Signature database updates and load failures</td>
-              <td><code class="user-select-all">docker exec hermes_mail_filter tail -n 200 /var/log/clamav/clamav.log</code></td>
-            </tr>
-            <tr>
-              <td class="text-nowrap"><strong>Body milter</strong></td>
-              <td>Disclaimers, external banners and signatures: whether each applied, and which rule matched</td>
-              <td><code class="user-select-all">docker logs --tail 200 hermes_body_milter</code></td>
-            </tr>
-            <tr>
-              <td class="text-nowrap"><strong>Link Guard</strong></td>
-              <td>Link rewriting and click verdicts</td>
-              <td><code class="user-select-all">docker logs --tail 200 hermes_linkguard</code></td>
-            </tr>
-            <tr>
-              <td class="text-nowrap"><strong>Nextcloud</strong></td>
-              <td>File sharing, the user portal, OIDC sign-in</td>
-              <td><code class="user-select-all">docker exec hermes_nextcloud tail -n 200 /var/www/html/data/nextcloud.log</code></td>
-            </tr>
-            <tr>
-              <td class="text-nowrap"><strong>CipherMail</strong></td>
-              <td>S/MIME and PGP encryption and decryption</td>
-              <td><code class="user-select-all">docker logs --tail 200 hermes_ciphermail</code></td>
-            </tr>
-            <tr>
-              <td class="text-nowrap"><strong>Unbound</strong></td>
-              <td>DNS resolution, DNSSEC and DNSBL lookups</td>
-              <td><code class="user-select-all">docker logs --tail 200 hermes_unbound</code></td>
-            </tr>
-            <tr>
-              <td class="text-nowrap"><strong>MariaDB</strong></td>
-              <td>Database errors and startup problems</td>
-              <td><code class="user-select-all">docker logs --tail 200 hermes_db_server</code></td>
-            </tr>
-            <tr>
-              <td class="text-nowrap"><strong>Fail2Ban</strong></td>
-              <td>Bans and the rules that triggered them</td>
-              <td><code class="user-select-all">docker logs --tail 200 hermes_fail2ban</code></td>
+              <td>Lucee application logs</td>
+              <td><code class="user-select-all">docker exec hermes_commandbox ls /serverhome/WEB-INF/lucee-server/context/logs</code></td>
             </tr>
         </tbody>
       </table>
     </div>
 
-    <div class="callout callout-info mb-0">
-      <p class="mb-1">
-        <strong>Older entries may be in an archive.</strong> These logs are rotated
-        daily and compressed, keeping as many days as the retention period above. An
-        entry older than today's file is in a <code>.gz</code> beside it, which
-        <code>zgrep</code> searches without unpacking:
-      </p>
-      <p class="mb-0">
-        <code class="user-select-all">docker exec hermes_dovecot sh -c "zgrep PATTERN /logs/*.gz"</code>
-      </p>
-    </div>
+    <p class="mb-1">
+      Lines written before the upgrade to v261214 were not imported. They are
+      still in the log files, which are rotated nightly and compressed, keeping
+      as many days as the retention period above. <code>zgrep</code> searches
+      the compressed ones:
+    </p>
+    <p class="mb-0">
+      <code class="user-select-all">docker exec hermes_dovecot sh -c "zgrep PATTERN /logs/*.gz"</code>
+    </p>
 
    </div>
   </div>
@@ -357,6 +345,21 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           </button>
         </div>
       </div>
+      <div class="row">
+        <div class="col-md-9">
+          <div class="mb-3">
+            <label class="form-label" for="logSearch"><strong>Search</strong></label>
+            <cfoutput>
+            <input type="text" id="logSearch" name="q" value="#encodeForHTMLAttribute(searchText)#" class="form-control" maxlength="200"
+              placeholder="Text in the message, e.g. an address, a queue ID or an IP">
+            </cfoutput>
+            <div class="form-text">Searches all messages in the date range on the server, not only the rows shown. Not case-sensitive. Leave empty to list everything.</div>
+          </div>
+        </div>
+      </div>
+      <cfif searchError is not "">
+        <div class="alert alert-danger"><cfoutput>#encodeForHTML(searchError)#</cfoutput></div>
+      </cfif>
       <cfif limit GTE 10000>
         <div class="callout callout-warning mb-0">
           <p class="mb-0"><i class="icon fas fa-exclamation-triangle"></i> High result limits (10000+) will significantly increase page loading time.</p>
@@ -365,6 +368,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     </form>
 
     <!-- LOGS TABLE -->
+    <cfif getlogs.recordcount GTE limit>
+      <div class="callout callout-warning">
+        <p class="mb-0"><i class="icon fas fa-exclamation-triangle"></i>
+          <cfoutput>Showing the newest #limit# matches only; older ones in the date range are not listed.</cfoutput>
+          Narrow the date range, choose a facility or add search text to see them.</p>
+      </div>
+    </cfif>
     <cfif getlogs.recordcount GTE 1>
       <table id="logsTable" class="table table-bordered table-hover table-striped" style="width:100%">
         <thead>

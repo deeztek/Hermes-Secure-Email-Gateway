@@ -42,34 +42,35 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 select parameter, value2, module from parameters2 where parameter = 'system_log_retention' limit 1
 </cfquery>
 
-<cfset TheLogRetention=#getlogretention.value2#>
+<!--- Retention in days. The console offers 7 to 180; anything else in the
+     table (empty, text, 0) falls back to 30 rather than deleting everything. --->
+<cfset TheLogRetention = Trim(getlogretention.value2)>
+<cfif NOT isValid("integer", TheLogRetention) OR TheLogRetention LT 1 OR TheLogRetention GT 3650>
+<cfset TheLogRetention = 30>
+</cfif>
 
 <cfset datenow=#DateFormat(Now(),"yyyy-mm-dd")#>
-<cfset datepast=#DateFormat(DateAdd('d', -#TheLogRetention#, datenow),'yyyy-mm-dd')#>
+<cfset datepast = DateAdd("d", -TheLogRetention, CreateDate(Year(Now()), Month(Now()), Day(Now())))>
 <cfoutput>Date Now: #datenow#</cfoutput><br>
+<cfoutput>Syslog #TheLogRetention#: #DateFormat(datepast, "yyyy-mm-dd")#</cfoutput><br>
 
-<!---
-<cfquery name="syslog" datasource="syslog">
-select min(ReceivedAt) as SysOldest from SystemEvents
+<!--- Delete in batches of 10,000 rows (#184). One DELETE of millions of rows
+     held the table for minutes and blocked log writes. With the ReceivedAt
+     index each batch is quick, and logging goes on between batches. The cap
+     of 2,000 batches (20 million rows) keeps a run from going on forever;
+     anything left is picked up the next night. --->
+<cfset syslogDeleted = 0>
+<cfloop from="1" to="2000" index="syslogBatch">
+<cfquery name="deleteoldlogs" datasource="syslog" result="deleteoldlogsResult">
+DELETE FROM SystemEvents
+WHERE ReceivedAt < <cfqueryparam value="#datepast#" cfsqltype="cf_sql_timestamp">
+LIMIT 10000
 </cfquery>
-
-
-<cfif #syslog.SysOldest# is "">
-<cfset sysoldest="#datenow#">
-<cfelse>
-<cfset sysoldest=#DateFormat(syslog.SysOldest, "yyyy-mm-dd")#>
-</cfif>
-
-<cfoutput>Syslog Oldest: #sysoldest#</cfoutput><br>
---->
-
-
-<cfoutput>Syslog #TheLogRetention#: #datepast#</cfoutput><br>
-<cfif #datepast# is not "">
-<cfquery name="deleteoldlogs" datasource="syslog">
-delete from SystemEvents where ReceivedAt < '#datepast#'
-</cfquery>
-</cfif>
+<cfset syslogBatchRows = Val(deleteoldlogsResult.recordcount)>
+<cfset syslogDeleted = syslogDeleted + syslogBatchRows>
+<cfif syslogBatchRows LT 10000><cfbreak></cfif>
+</cfloop>
+<cfoutput>Syslog rows deleted: #syslogDeleted#</cfoutput><br>
 
 <!--- Send Telemetry If Enabled --->
 <cfinclude template="/admin/2/inc/send_telemetry.cfm">

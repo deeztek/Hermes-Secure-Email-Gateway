@@ -19,3 +19,13 @@ Check run on every install and e-mail the Admin E-mail Address, with or without
 Pushover. If the mail queue check was switched off because Pushover was off, it
 is switched on again. The switches under System > System Notifications now turn
 only the Pushover alert on and off. To stop a check, use System > Scheduled Tasks.
+
+System Logs: the log table is converted to InnoDB with indexes, so searches
+are faster and lines with non-Latin-1 characters are no longer dropped. This
+needs free space on the Data disk of twice the table size. Without it the
+conversion is skipped and the upgrade says so; free some space and run
+sudo bash updates/v261214/scripts/20-syslog-table.sh from the install folder.
+
+New container hermes_syslog: all service logs now go to System Logs, so the
+log database grows faster than before. Check System > System Logs > Log
+Retention. Lines from before the upgrade stay in the log files only.
