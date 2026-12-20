@@ -984,6 +984,9 @@ services:
     networks:
       hermes_net_ext:
               ipv4_address: ${IPV4SUBNET}.122
+    # Unbound, so a Local DNS Override applies to the remote syslog server (#435)
+    dns:
+      - ${IPV4SUBNET}.117
     secrets:
       - SYSLOG_DB_USERNAME
       - SYSLOG_DB_PASSWORD

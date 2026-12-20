@@ -43,11 +43,18 @@ background jobs have enough memory for large mailboxes.
 - **Remote Syslog (Pro).** System Logs can forward every log line to a SIEM
   or syslog server over UDP, TCP or TLS, in RFC 5424, RFC 3164 or JSON.
   Forwarded lines are masked like the stored ones. With TCP or TLS, lines are
-  queued while the server is unreachable. A Send test message button checks the connection.
+  queued while the server is unreachable. Send test message shows green
+  only when Hermes has a working connection to the server; otherwise it
+  shows the latest error. With UDP it cannot tell whether the line arrived.
   (#435)
 
 ## Bug fixes
 
+- **Remote Syslog ignored DNS Resolver overrides.** `hermes_syslog` now uses
+  Unbound, so a SIEM name with a local override resolves to the local
+  address. The DNS Resolver buttons are renamed Apply Forwarders & Restart
+  Unbound and Apply Overrides & Restart Unbound, so it is clear which one
+  writes the overrides.
 - **Mail, DMARC or LDAP log lines could stop after a container restart.**
   A restarted container could find its old log process ID in use and not
   start logging at all, until the container was recreated. Logging now

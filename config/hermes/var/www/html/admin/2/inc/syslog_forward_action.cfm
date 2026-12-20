@@ -127,20 +127,60 @@ session.fwdForm when a save is refused. Ends with cflocation.
     <cfexecute name="/usr/local/bin/docker"
         arguments="exec hermes_syslog /usr/bin/logger -d -n 127.0.0.1 -P 514 -t hermes-test 'Hermes SEG test message for remote syslog'"
         timeout="15" variable="fwdTestOut" />
-    <!--- Give TCP/TLS a moment to connect, then look for errors from the forward action --->
+
+    <!--- TCP and TLS: "no error yet" is not proof. A server that does not answer
+         takes about two minutes to fail, so look for the connection itself in
+         hermes_syslog's socket table (state 01 = established) and want it on
+         three checks in a row: a server that refuses us closes it again. --->
+    <cfset fwdConnected = false>
+    <cfif fwdProtocol NEQ "udp">
+        <cfset fwdPortHex = Right("0000" & UCase(FormatBaseN(Val(fwdPort), 16)), 4)>
+        <cfset fwdSeen = 0>
+        <cfloop from="1" to="12" index="i">
+            <cfset Sleep(1000)>
+            <cfexecute name="/usr/local/bin/docker"
+                arguments="exec hermes_syslog cat /proc/net/tcp /proc/net/tcp6"
+                timeout="15" variable="fwdSockets" />
+            <!--- local port 0202 (514) is the mail-side containers connecting to us --->
+            <cfset fwdSeen = REFind("(?m)^\s*[0-9]+: [0-9A-F]+:(?!0202)[0-9A-F]{4} [0-9A-F]+:" & fwdPortHex & " 01 ", fwdSockets) ? fwdSeen + 1 : 0>
+            <cfif fwdSeen GTE 3><cfset fwdConnected = true><cfbreak></cfif>
+        </cfloop>
+    </cfif>
+
+    <!--- A port that accepts the connection but never speaks TLS leaves it
+         open without an error. Ask it for its certificate. The host and port
+         passed the validators in get_syslog_forward_settings.cfm and are
+         passed as a positional parameter, not as part of the script. --->
+    <cfset fwdNoTls = false>
+    <cfif fwdConnected AND fwdProtocol EQ "tls">
+        <cfset fwdPeer = (Find(":", fwdHost) ? "[" & fwdHost & "]" : fwdHost) & ":" & fwdPort>
+        <cfexecute name="/bin/bash"
+            arguments="-c 'timeout 6 openssl s_client -connect ""$1"" </dev/null 2>&1' _ #fwdPeer#"
+            timeout="15" variable="fwdTlsOut" />
+        <cfset fwdNoTls = NOT Find("BEGIN CERTIFICATE", fwdTlsOut)>
+    </cfif>
+
+    <!--- Latest message from the forward action since hermes_syslog started (tac and
+         sed stop at its start line), shown when something is wrong --->
     <cfexecute name="/bin/bash"
-        arguments="-c 'sleep 4; /usr/local/bin/docker logs --since 10s hermes_syslog 2>&1 | grep -i -e remote_syslog -e omfwd -e gtls -e netstream | grep -iv resumed | tail -n 3'"
+        arguments="-c '/usr/local/bin/docker logs --since #(fwdProtocol EQ 'udp' ? '15s' : '5m')# hermes_syslog 2>&1 | tac | sed /running.as.pid/q | grep -i -e remote_syslog -e omfwd -e gtls -e netstream -e cannot.connect -e not.authorized -e certificate | grep -iv -e resumed -e internal.message | head -n 1'"
         timeout="30" variable="fwdTestLog" />
+    <cfset fwdLast = Len(Trim(fwdTestLog)) ? "<br>Last message from hermes_syslog:<br><code>" & EncodeForHTML(Left(Trim(fwdTestLog), 500)) & "</code>" : "">
     <cfset sentTo = EncodeForHTML(fwdHost & ":" & fwdPort & " (" & UCase(fwdProtocol) & ")")>
-    <cfif Len(Trim(fwdTestLog))>
+    <cfset fwdLookFor = "Look for ""Hermes SEG test message for remote syslog"" from host " & EncodeForHTML(fwdServerName) & " in your SIEM.">
+
+    <cfif fwdProtocol EQ "udp">
+        <cfset session.fwdMsgType = Len(fwdLast) ? "danger" : "info">
+        <cfset session.fwdMsg = "Test message sent to " & sentTo & ". UDP gives no confirmation, so Hermes cannot tell whether it arrived. " & fwdLookFor & fwdLast>
+    <cfelseif fwdNoTls>
         <cfset session.fwdMsgType = "danger">
-        <cfset session.fwdMsg = "Test message sent to " & sentTo & ", but hermes_syslog reported a problem:<br><code>"
-            & Replace(EncodeForHTML(Left(Trim(fwdTestLog), 900)), Chr(10), "<br>", "all") & "</code>">
-    <cfelse>
+        <cfset session.fwdMsg = sentTo & " accepts connections but does not answer with TLS, so the test message was not delivered. Check that this port is a TLS input.">
+    <cfelseif fwdConnected>
         <cfset session.fwdMsgType = "success">
-        <cfset session.fwdMsg = "Test message sent to " & sentTo & ". Look for ""Hermes SEG test message for remote syslog"" from host "
-            & EncodeForHTML(fwdServerName) & " in your SIEM."
-            & (fwdProtocol EQ "udp" ? " UDP gives no delivery confirmation, so a missing message there means the server or a firewall dropped it." : "")>
+        <cfset session.fwdMsg = "Connected to " & sentTo & " and test message sent. " & fwdLookFor>
+    <cfelse>
+        <cfset session.fwdMsgType = "danger">
+        <cfset session.fwdMsg = "No connection to " & sentTo & ". The test message is queued and is sent when the connection works. Check the server, port and protocol, and any firewall in between." & fwdLast>
     </cfif>
     <cflocation url="view_system_logs.cfm##remoteSyslog" addtoken="no">
 </cfif>

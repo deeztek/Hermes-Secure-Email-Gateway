@@ -108,8 +108,10 @@ To set it up:
    `hermes_syslog`. A configuration that fails the check is not applied and
    the page shows rsyslog's error.
 5. Click **Send test message** and look for "Hermes SEG test message for
-   remote syslog" in your SIEM. If `hermes_syslog` reports a connection or
-   TLS error within a few seconds, the page shows it.
+   remote syslog" in your SIEM. With TCP and TLS the result is green only when
+   `hermes_syslog` has a working connection to the server. Otherwise it is red,
+   with the latest error if there is one, after up to 20 seconds. With UDP
+   Hermes cannot tell whether the message arrived.
 
 What is sent:
 
@@ -132,6 +134,12 @@ Files: the console writes `config/syslog/forward.conf` and, for TLS,
 `config/syslog/forward-ca.pem` (both per host, not in git).
 `config/syslog/rsyslog.conf` includes `forward.conf` and holds the three
 formats. Settings are the `syslog_forward_*` rows in `system_settings`.
+
+**Server name on a private network.** If the server's name leads to a public
+address from Hermes, add a Local DNS Override with its private address under
+[DNS Resolver](dns-resolver.md). The name can then stay in **Server**, which
+the "Must match the server name" check needs. Click **Send test message**
+afterwards and check that it arrives.
 
 **Licence.** Forwarding needs an active Pro licence. The settings are kept if the
 licence lapses, and forwarding resumes after a renewal.

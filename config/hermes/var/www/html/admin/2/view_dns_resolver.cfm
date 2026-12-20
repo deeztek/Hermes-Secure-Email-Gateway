@@ -94,37 +94,37 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <div class="alert alert-success alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-check"></i> Success!</h4>
-    Forwarder added. Click <strong>Apply &amp; Restart Unbound</strong> to activate.
+    Forwarder added. Click <strong>Apply Forwarders &amp; Restart Unbound</strong> to activate.
   </div>
 <cfelseif m EQ 5>
   <div class="alert alert-success alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-check"></i> Success!</h4>
-    Forwarder deleted. Click <strong>Apply &amp; Restart Unbound</strong> to activate.
+    Forwarder deleted. Click <strong>Apply Forwarders &amp; Restart Unbound</strong> to activate.
   </div>
 <cfelseif m EQ 6>
   <div class="alert alert-success alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-check"></i> Success!</h4>
-    Forwarder status updated. Click <strong>Apply &amp; Restart Unbound</strong> to activate.
+    Forwarder status updated. Click <strong>Apply Forwarders &amp; Restart Unbound</strong> to activate.
   </div>
 <cfelseif m EQ 7>
   <div class="alert alert-success alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-check"></i> Success!</h4>
-    Local DNS record added. Click <strong>Apply &amp; Restart Unbound</strong> to activate.
+    Local DNS record added. Click <strong>Apply Overrides &amp; Restart Unbound</strong> to activate.
   </div>
 <cfelseif m EQ 8>
   <div class="alert alert-success alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-check"></i> Success!</h4>
-    Local DNS record deleted. Click <strong>Apply &amp; Restart Unbound</strong> to activate.
+    Local DNS record deleted. Click <strong>Apply Overrides &amp; Restart Unbound</strong> to activate.
   </div>
 <cfelseif m EQ 9>
   <div class="alert alert-success alert-dismissible">
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-check"></i> Success!</h4>
-    Local DNS record status updated. Click <strong>Apply &amp; Restart Unbound</strong> to activate.
+    Local DNS record status updated. Click <strong>Apply Overrides &amp; Restart Unbound</strong> to activate.
   </div>
 <cfelseif m EQ 10>
   <div class="alert alert-danger alert-dismissible">
@@ -469,7 +469,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <div class="card-footer">
     <form method="post" action="view_dns_resolver.cfm" style="display:inline;">
       <input type="hidden" name="action" value="apply_forwarders">
-      <button type="submit" class="btn btn-warning"><i class="fas fa-sync"></i> Apply &amp; Restart Unbound</button>
+      <button type="submit" class="btn btn-warning"><i class="fas fa-sync"></i> Apply Forwarders &amp; Restart Unbound</button>
     </form>
   </div>
 </div>
@@ -574,7 +574,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <div class="card-footer">
     <form method="post" action="view_dns_resolver.cfm" style="display:inline;">
       <input type="hidden" name="action" value="apply_local_records">
-      <button type="submit" class="btn btn-warning"><i class="fas fa-sync"></i> Apply &amp; Restart Unbound</button>
+      <button type="submit" class="btn btn-warning"><i class="fas fa-sync"></i> Apply Overrides &amp; Restart Unbound</button>
     </form>
   </div>
 </div>

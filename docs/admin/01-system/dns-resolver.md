@@ -129,8 +129,8 @@ enable/disable + delete.
 
 The two-step "edit then Apply" model is deliberate: adding, deleting, or
 toggling a forwarder marks the change pending (the page banner shifts to
-amber) but does **not** restart Unbound. Click **Apply &amp; Restart
-Unbound** to regenerate `forward.conf` and bounce the container in one
+amber) but does **not** restart Unbound. Click **Apply Forwarders &amp;
+Restart Unbound** to regenerate `forward.conf` and bounce the container in one
 shot. This lets an admin batch a multi-row change without triggering
 multiple restarts.
 
@@ -138,7 +138,9 @@ multiple restarts.
 
 A static-entries table that becomes `local-data` lines in
 `/etc/unbound/conf.d/local.conf`. The same two-step
-edit-then-Apply model applies.
+edit-then-Apply model applies. After adding, deleting, or disabling an
+entry, click **Apply Overrides &amp; Restart Unbound** at the bottom of this
+card. The button on the Upstream Forwarders card does not write overrides.
 
 This is the single most operationally important card on the page. Two
 canonical use cases:
