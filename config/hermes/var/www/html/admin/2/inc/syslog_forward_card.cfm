@@ -54,8 +54,9 @@ You should have received a copy of the Hermes Secure Email Gateway Pro Edition L
 
     <p>
       Sends every line that reaches System Logs to a remote syslog server or SIEM as it arrives.
-      The lines are the masked ones, the same as in the database. With TCP and TLS, lines are
-      queued (up to 500 MB) while the server is unreachable.
+      Tokens in web addresses (login, reset and share links)
+      are hidden except for the last 4 characters, as on this page. If the server is
+      unreachable, lines are queued (up to 500 MB) when the protocol is TCP or TLS, but not with UDP.
       <cfoutput>Each line is sent with the host name <strong>#EncodeForHTML(fwdServerName)#</strong>.</cfoutput>
     </p>
 

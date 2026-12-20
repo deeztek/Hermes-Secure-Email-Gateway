@@ -118,7 +118,7 @@ What is sent:
 - **Every line**, from all services, after the filters described under
   [What is left out on purpose](#what-is-left-out-on-purpose).
 - **Host name**: the server name (Postfix `myhostname`), shown on the card.
-- **Queueing** (TCP and TLS): up to 500 MB on the `syslog_state` volume while the remote
+- **Queueing** (TCP or TLS, not UDP): up to 500 MB on the `syslog_state` volume while the remote
   server is unreachable; sent in order when it is back. Sending never
   delays the database copy.
   Queueing starts when the connection fails. Syslog has no acknowledgement,

@@ -42,7 +42,7 @@ background jobs have enough memory for large mailboxes.
   the page says that older matches were not listed. (#184)
 - **Remote Syslog (Pro).** System Logs can forward every log line to a SIEM
   or syslog server over UDP, TCP or TLS, in RFC 5424, RFC 3164 or JSON.
-  Forwarded lines are masked like the stored ones. With TCP and TLS, lines are
+  Forwarded lines are masked like the stored ones. With TCP or TLS, lines are
   queued while the server is unreachable. A Send test message button checks the connection.
   (#435)
 
