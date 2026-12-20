@@ -43,6 +43,9 @@ if [ ! -f "/var/lib/fangfrisch/db.sqlite" ]; then
 # /run/systemd/, tries to convert itself to a systemd timer and never updates.
 
 echo "Starting Syslog"
+# A docker restart keeps the old PID file; if its PID now belongs to another
+# process here, rsyslogd would refuse to start and the log would be lost.
+rm -f /run/rsyslogd.pid
 /usr/sbin/rsyslogd
 
 echo "Starting Cron"

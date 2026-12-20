@@ -1,5 +1,16 @@
-### Configuration file for rsyslog-mysql
-### Changes are preserved
+# Hermes SEG: send this container's log to hermes_syslog (#435), which
+# writes it to the System Logs database and, when set up, to a remote
+# syslog server. No credentials in this file.
+#
+# Rendered by install_hermes_docker.sh (generate_rsyslog_configs) and by the
+# v261214 upgrade from mysql.conf.template; the file name is kept from when
+# this container wrote to the database itself.
+#
+# TCP with a queue on disk: lines are kept while hermes_syslog restarts and
+# sent when it is back.
 
-$ModLoad ommysql
-mail.* :ommysql:hermes_db_server,Syslog,__SYSLOG_USER__,__SYSLOG_PASS__
+mail.* action(type="omfwd" target="hermes_syslog" port="514" protocol="tcp"
+           template="RSYSLOG_ForwardFormat"
+           queue.type="LinkedList" queue.filename="to_hermes_syslog"
+           queue.maxDiskSpace="100m" queue.saveOnShutdown="on"
+           action.resumeRetryCount="-1" action.resumeInterval="5")

@@ -2003,12 +2003,13 @@ generate_secrets() {
 # ============================================================================
 
 generate_rsyslog_configs() {
-    # Renders the per-container rsyslog->MySQL configs from committed
-    # `mysql.conf.template` files, substituting the generated Syslog DB
-    # user + password into each.
+    # Renders the per-container rsyslog configs from committed
+    # `mysql.conf.template` files. Since v261214 (#435) they send the log to
+    # hermes_syslog and hold no credentials (the __SYSLOG_*__ substitution
+    # below is a no-op for them); the name mysql.conf is historical.
     #
-    # The rendered files are gitignored (they contain DB credentials) and
-    # bind-mounted as FILE bind mounts by docker-compose.yml in 4 containers:
+    # The rendered files are gitignored and bind-mounted as FILE bind mounts
+    # by docker-compose.yml in 4 containers:
     #
     #   ./config/postfix-dkim/etc/rsyslog.d/mysql.conf   (hermes_postfix_dkim)
     #   ./config/opendmarc/etc/rsyslog.d/mysql.conf      (hermes_opendmarc)

@@ -71,13 +71,9 @@ DOVECOT_LUA="${HERMES_ROOT}/config/dovecot-2.4/conf/auth_app_passwords.lua"
 CIPHERMAIL_CONN="${HERMES_ROOT}/config/ciphermail/usr/share/djigzo/conf/database/hibernate.mysql.connection.xml"
 CIPHERMAIL_CFG="${HERMES_ROOT}/config/ciphermail/usr/share/djigzo/conf/database/hibernate.cfg.xml"
 
-# Syslog rsyslog mysql.conf — same credentials, 4 separate container mounts
-SYSLOG_CONFS=(
-    "${HERMES_ROOT}/config/postfix-dkim/etc/rsyslog.d/mysql.conf"
-    "${HERMES_ROOT}/config/opendmarc/etc/rsyslog.d/mysql.conf"
-    "${HERMES_ROOT}/config/mail_filter/etc/rsyslog.d/mysql.conf"
-    "${HERMES_ROOT}/config/ldap/etc/rsyslog.d/mysql.conf"
-)
+# Syslog credentials: since v261214 (#435) only hermes_syslog writes to the
+# Syslog database. It reads the login from the creds/ files (Docker secrets)
+# when it starts, so no config file holds it; a rotation restarts it.
 
 # Flags
 ROTATE_HERMES=false
@@ -244,7 +240,7 @@ show_menu() {
     echo -e "      ${CYAN}Affects: Ciphermail (email encryption)${NC}"
     echo ""
     echo -e "  ${BOLD}4)${NC}  Rotate Syslog credentials only"
-    echo -e "      ${CYAN}Affects: Postfix, OpenDMARC, Amavis, LDAP (rsyslog)${NC}"
+    echo -e "      ${CYAN}Affects: hermes_syslog (System Logs)${NC}"
     echo ""
     echo -e "  ${BOLD}5)${NC}  Dry run (show what would change without making changes)"
     echo ""
@@ -546,23 +542,9 @@ if [[ "$ROTATE_HERMES" == true ]]; then
     fi
 fi
 
-# --- SYSLOG rsyslog mysql.conf (4 container mounts) ---
+# --- SYSLOG: no config file holds the password (hermes_syslog reads creds/) ---
 if [[ "$ROTATE_SYSLOG" == true ]]; then
-    next_step "Updating Syslog rsyslog mysql.conf files (4 containers)..."
-
-    for syslog_conf in "${SYSLOG_CONFS[@]}"; do
-        if [[ "$DRY_RUN" == true ]]; then
-            echo "  Would sed-replace credentials in: ${syslog_conf}"
-        elif [[ -f "$syslog_conf" ]]; then
-            cp "$syslog_conf" "${syslog_conf}.bak.$(date +%Y%m%d)"
-            sed -i \
-                -e "s/${OLD_SYSLOG_PASS}/${NEW_SYSLOG_PASS}/g" \
-                "$syslog_conf"
-            log_info "  Updated $(echo "$syslog_conf" | grep -oP 'config/\K[^/]+')/rsyslog.d/mysql.conf"
-        else
-            log_warn "  ${syslog_conf} not found — skipping"
-        fi
-    done
+    next_step "Syslog: no config files to update (hermes_syslog reads the creds files at start)..."
 fi
 
 # --- CIPHERMAIL hibernate XML ---
@@ -682,7 +664,7 @@ next_step "Restarting services..."
 if [[ "$DRY_RUN" == true ]]; then
     [[ "$ROTATE_HERMES" == true ]] && echo "  Would restart: hermes_postfix_dkim, hermes_mail_filter, hermes_dovecot, hermes_commandbox"
     [[ "$ROTATE_CIPHERMAIL" == true ]] && echo "  Would restart: hermes_ciphermail"
-    [[ "$ROTATE_SYSLOG" == true ]] && echo "  Would restart: hermes_postfix_dkim, hermes_opendmarc, hermes_mail_filter, hermes_openldap"
+    [[ "$ROTATE_SYSLOG" == true ]] && echo "  Would restart: hermes_syslog"
 else
     # Track which containers we've already restarted to avoid double-restart
     declare -A RESTARTED
@@ -700,7 +682,7 @@ else
     fi
 
     if [[ "$ROTATE_SYSLOG" == true ]]; then
-        for ctr in hermes_postfix_dkim hermes_opendmarc hermes_mail_filter hermes_openldap; do
+        for ctr in hermes_syslog; do
             if [[ -z "${RESTARTED[$ctr]+x}" ]]; then
                 docker container restart "$ctr" >/dev/null 2>&1 && log_info "  Restarted ${ctr}" || log_warn "  Failed to restart ${ctr}"
                 RESTARTED[$ctr]=1

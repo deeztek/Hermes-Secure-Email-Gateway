@@ -387,6 +387,7 @@ services:
       - ./config/commandbox/serverhome/WEB-INF/lucee-server/context/password.txt:/serverhome/WEB-INF/lucee-server/context/password.txt
       - ./config/certbot/conf:/etc/letsencrypt
       - ./config/ofelia:/etc/ofelia
+      - ./config/syslog:/etc/hermes-syslog #System Logs collector: forward.conf + forward-ca.pem for remote syslog (#435)
       # Every log volume in the stack, so one scheduled task can rotate
       # all of them. /servicelogs rather than /opt/hermes/logs: the latter
       # is inside a bind mount of the repo working tree, and mail_archive.sh
@@ -964,11 +965,12 @@ services:
     restart: always
 
 
-  # Log collector (#432). Reads the service logs that do not go to the
-  # System Logs database by themselves (nginx, Dovecot, Authelia, OpenARC,
-  # ClamAV, Nextcloud) from their volumes, read-only, and receives the output
-  # of the containers that use the syslog logging driver. Masks tokens in
-  # URLs, then writes to Syslog.SystemEvents. Config: config/syslog/.
+  # Log collector (#432, #435). Reads the service log files (nginx, Dovecot,
+  # Authelia, OpenARC, ClamAV, Nextcloud) from their volumes, read-only,
+  # receives the output of the containers that use the syslog logging driver
+  # (UDP 514) and the mail log of Postfix, the mail filter, DMARC and LDAP
+  # (TCP 514). Masks tokens in URLs, writes to Syslog.SystemEvents and, when
+  # set up (Pro), forwards to a remote syslog server. Config: config/syslog/.
   hermes_syslog:
     image: ${IMAGE_REGISTRY:-ghcr.io/deeztek}/hermes-syslog:${HERMES_DOCKER_IMG_VERSION}
     container_name: hermes_syslog
@@ -986,7 +988,9 @@ services:
       - SYSLOG_DB_USERNAME
       - SYSLOG_DB_PASSWORD
     volumes:
-      - ./config/syslog/rsyslog.conf:/etc/rsyslog-hermes/rsyslog.conf:ro
+      # rsyslog.conf, and forward.conf + forward-ca.pem written by the console
+      # for remote syslog forwarding (#435)
+      - ./config/syslog:/etc/rsyslog-hermes:ro
       - syslog_state:/var/spool/rsyslog
       - nginx_logs:/logs/nginx:ro
       - dovecot_logs:/logs/dovecot:ro

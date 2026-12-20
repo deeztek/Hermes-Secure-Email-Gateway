@@ -1,17 +1,19 @@
 FROM ubuntu:24.04
 
 LABEL maintainer="Deeztek <support@deeztek.com>"
-LABEL description="Log collector for Hermes SEG: writes service logs to the System Logs database (#432)"
+LABEL description="Log collector for Hermes SEG: writes service logs to the System Logs database and forwards them to a remote syslog server (#432, #435)"
 
 ENV DEBIAN_FRONTEND=noninteractive
 
-# rsyslog + its MySQL output. perl-base (masking filter) is already in the
-# base image. The configuration is NOT copied in: it is bind-mounted from
+# rsyslog, its MySQL output, and TLS for remote forwarding (#435). perl-base
+# (masking filter) and logger (Send test message) are already in the base
+# image. The configuration is NOT copied in: it is bind-mounted from
 # config/syslog/ so it can be changed without a rebuild.
 RUN apt-get update && \
     apt-get install -y --no-install-recommends \
         rsyslog \
         rsyslog-mysql \
+        rsyslog-gnutls \
         tzdata \
     && rm -rf /var/lib/apt/lists/* /etc/rsyslog.d/*
 

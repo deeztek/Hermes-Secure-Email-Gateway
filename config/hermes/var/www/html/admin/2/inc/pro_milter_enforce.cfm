@@ -31,7 +31,7 @@ benign fingerprint mismatch during an upgrade before the manifest is republished
 not piracy) nor the transient states (N/A / PENDING_VALIDATION /
 GRACE_PERIOD_EXPIRED) -- those gate the UI + show the alert, no teardown.
 
-Scope: the three body-modification Pro features.
+Scope: the three body-modification Pro features, plus Remote Syslog (#435).
   - Disclaimers    -> blank disclaimer_by_sender (stop appending disclaimers)
   - Link Guard     -> blank linkguard_by_recipient_domain (stop rewriting NEW
                       inbound links). Keys untouched -> in-flight links resolve.
@@ -39,6 +39,9 @@ Scope: the three body-modification Pro features.
                       signature_by_sender map with PERSONAL signatures (free).
                       Map is "<sender>\t<option>"; org entries are "org_<id>",
                       personal are "user_<...>". Drop only org_ lines.
+  - Remote Syslog  -> write the switched-off forward.conf and restart
+                      hermes_syslog. The settings stay in system_settings, so
+                      pro_milter_heal.cfm turns it back on after a renewal.
 
 Caller: setsession.cfm (login-time, server-confirmed loss). No-login backstop:
 schedule/message_cleanup.cfm (edition-neutral host) gated on NOT isRetentionEnabled().
@@ -87,6 +90,12 @@ Idempotent: only rewrites a file that currently has content.
             <cffile action="write" file="#sigMapFile#" output="#sigKept#" charset="utf-8" addnewline="no">
             <cfset proMilterTornDown = true>
         </cfif>
+    </cfif>
+
+    <!--- Remote Syslog (#435): stop forwarding. Settings are kept. --->
+    <cfif FileExists("/etc/hermes-syslog/forward.conf") AND Find("omfwd", FileRead("/etc/hermes-syslog/forward.conf", "utf-8"))>
+        <cfmodule template="/admin/2/inc/syslog_forward_write.cfm" off="true">
+        <cfset proMilterTornDown = true>
     </cfif>
 
     <cfcatch type="any">

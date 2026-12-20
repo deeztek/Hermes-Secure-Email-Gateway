@@ -35,6 +35,18 @@ UPDATE parameters SET enabled = 1 WHERE @turn_on = 1 AND id = @out_parent;
 UPDATE parameters SET enabled = 1, parameter = 'may' WHERE @turn_on = 1 AND id = @out_child;
 
 -- ---------------------------------------------------------------------
+-- Remote syslog forwarding (System Logs, Pro, #435). Off until set up.
+-- FRESH-INSTALL: covered-by config/database/hermes_install.sql  same rows
+-- ---------------------------------------------------------------------
+INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES
+  ('syslog_forward_enabled', '0'),
+  ('syslog_forward_host', ''),
+  ('syslog_forward_port', '514'),
+  ('syslog_forward_protocol', 'tcp'),
+  ('syslog_forward_format', 'rfc5424'),
+  ('syslog_forward_tls_check', 'name');
+
+-- ---------------------------------------------------------------------
 -- Mail archive cleanup. The old one measured the Docker disk instead of the
 -- archive disk, so it never ran. The new one runs hourly with these settings.
 -- FRESH-INSTALL: covered-by config/database/hermes_install.sql  same rows and table

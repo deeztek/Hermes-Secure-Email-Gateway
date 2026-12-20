@@ -29,6 +29,9 @@
         "admin/2/inc/org_signature_write_files.cfm",
         "admin/2/inc/signature_regen_map.cfm",
         "admin/2/view_linkguard.cfm",
-        "admin/2/inc/linkguard_write_and_reload.cfm"
+        "admin/2/inc/linkguard_write_and_reload.cfm",
+        "admin/2/inc/syslog_forward_action.cfm",
+        "admin/2/inc/syslog_forward_card.cfm",
+        "admin/2/inc/syslog_forward_write.cfm"
     ]
 }

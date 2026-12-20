@@ -18,31 +18,37 @@ or did not make it through.
 
 ## The log pipeline
 
-Three routes lead into the table:
+Three routes lead into the collector, and from there to the table and,
+if set up, to a remote syslog server:
 
 ```
-  mail-side containers          own rsyslogd, ommysql
-  postfix_dkim, mail_filter,  ------------------------------------+
-  dmarc, ldap                                                     |
-                                                                  v
-  log files (read-only)         +---------------+       +--------------------+
-  nginx, dovecot, authelia, --> | hermes_syslog | ----> | hermes_db_server   |
-  openarc, clamav, nextcloud    |  imfile       |       | Syslog.SystemEvents|
-                                |  imudp :514   |       +---------+----------+
-  container output              |  masking      |                 |
-  linkguard, body_milter,   --> +---------------+                 v
-  ciphermail, unbound, mariadb,                         view_system_logs.cfm
-  ofelia, console, fail2ban
-  (Docker logging driver "syslog", UDP)
+  mail-side containers
+  postfix_dkim, mail_filter,  --> +---------------+       +--------------------+
+  dmarc, ldap (TCP :514)          | hermes_syslog | ----> | hermes_db_server   |
+                                  |  imtcp :514   |       | Syslog.SystemEvents|
+  log files (read-only)           |  imfile       |       +---------+----------+
+  nginx, dovecot, authelia,   --> |  imudp :514   |                 |
+  openarc, clamav, nextcloud      |  masking      |                 v
+                                  +-------+-------+       view_system_logs.cfm
+  container output                        |
+  linkguard, body_milter,     -->         | (Pro, optional)
+  ciphermail, unbound, mariadb,           v
+  ofelia, console, fail2ban         remote syslog / SIEM
+  (Docker logging driver "syslog", UDP)   UDP, TCP or TLS
 ```
 
 **Mail-side containers.** Postfix, the mail filter, DMARC and LDAP each run
-their own rsyslogd and send their `mail.*` stream straight to MariaDB. The
-output config is rendered at install time from
-`config/<service>/etc/rsyslog.d/mysql.conf.template`. Unchanged by #432.
+their own rsyslogd and send their `mail.*` stream (LDAP: `slapd` only) to
+`hermes_syslog` over TCP. Each keeps a disk queue (up to 100 MB, in its own
+rsyslog work directory) while `hermes_syslog` is unreachable, so a restart of
+the collector loses nothing. The config is
+`config/<service>/etc/rsyslog.d/mysql.conf`, rendered from
+`mysql.conf.template` in the same folder. Until v261214 these containers
+wrote to MariaDB themselves with the Syslog DB login in that file; since
+v261214 (#435) the file holds no credentials, and the upgrade rewrites it.
 
-**`hermes_syslog`** (image `hermes-syslog`, `${IPV4SUBNET}.122`) collects the
-rest. Its configuration is `config/syslog/rsyslog.conf`; after a change, run
+**`hermes_syslog`** (image `hermes-syslog`, `${IPV4SUBNET}.122`) collects
+everything. Its configuration is `config/syslog/rsyslog.conf`; after a change, run
 `docker restart hermes_syslog`.
 
 - *Files.* It mounts the log volumes of nginx, Dovecot, Authelia, OpenARC,
@@ -69,10 +75,66 @@ rest. Its configuration is `config/syslog/rsyslog.conf`; after a change, run
 
 > **Operational consequence.** If MariaDB is down, `hermes_syslog` queues
 > lines (in memory, spilling to its state volume, up to 200 MB) and writes
-> them when the database is back. The mail-side containers buffer briefly
-> and then drop. If `hermes_syslog` itself is down, container output sent
+> them when the database is back. If `hermes_syslog` itself is down, the
+> mail-side containers queue on disk and send when it is back; container output sent
 > over UDP during that time is not stored (it is still in `docker logs`),
 > and the files are caught up when it starts again.
+
+## Remote Syslog (Pro)
+
+The **Remote Syslog** card on this page forwards every line that reaches
+System Logs to a remote syslog server or SIEM as it arrives. Pro only: on
+Community the card says so and shows no form.
+
+| Field | Values | Notes |
+|---|---|---|
+| Forward to a remote syslog server | on / off | Off writes a config with no forward action. |
+| Server | host name or IP address | Required to turn forwarding on. |
+| Port | 1 to 65535 | 514 for UDP/TCP, 6514 for TLS (the page suggests them when you switch). |
+| Protocol | UDP, TCP, TLS | Use TCP or TLS where the server accepts them. UDP does not queue: lines sent while the server is down are lost. TLS is TCP with certificate checking. |
+| Format | RFC 5424 (default), RFC 3164, JSON | JSON: one object per line with `timestamp`, `host`, `program`, `pid`, `facility`, `severity`, `message`. |
+| CA certificate | PEM, TLS only | The CA that issued the server's certificate. Leave blank to keep the current one; "Current" shows its subject and expiry. Private keys are refused. |
+| Certificate check | Must match the server name (default), Must be valid, any name | TLS only. |
+
+To set it up:
+
+1. Go to **System > System Logs** and expand **Remote Syslog**. The card is
+   collapsed; its header shows **On** with the server, port and protocol, or
+   **Off**. It opens on its own after Save or Send test message.
+2. Turn on **Forward to a remote syslog server**.
+3. Enter **Server**, **Port**, **Protocol** and **Format**. For TLS, paste the
+   **CA certificate** and choose the **Certificate check**.
+4. Click **Save**. Hermes checks the new configuration and restarts
+   `hermes_syslog`. A configuration that fails the check is not applied and
+   the page shows rsyslog's error.
+5. Click **Send test message** and look for "Hermes SEG test message for
+   remote syslog" in your SIEM. If `hermes_syslog` reports a connection or
+   TLS error within a few seconds, the page shows it.
+
+What is sent:
+
+- **The masked lines**, the same as stored in the database (see *Masking*
+  above). The log files on the containers keep the full lines.
+- **Every line**, from all services, after the filters described under
+  [What is left out on purpose](#what-is-left-out-on-purpose).
+- **Host name**: the server name (Postfix `myhostname`), shown on the card.
+- **Queueing** (TCP and TLS): up to 500 MB on the `syslog_state` volume while the remote
+  server is unreachable; sent in order when it is back. Sending never
+  delays the database copy.
+  Queueing starts when the connection fails. Syslog has no acknowledgement,
+  so lines sent while the connection still looks open, but the server no
+  longer reads them, can be lost. With UDP nothing is queued and no
+  error is shown. The System Logs database has every line either way.
+- **While forwarding is off**: nothing is queued. Lines logged in that time
+  stay in System Logs and are not sent when forwarding is turned on again.
+
+Files: the console writes `config/syslog/forward.conf` and, for TLS,
+`config/syslog/forward-ca.pem` (both per host, not in git).
+`config/syslog/rsyslog.conf` includes `forward.conf` and holds the three
+formats. Settings are the `syslog_forward_*` rows in `system_settings`.
+
+**Licence.** Forwarding needs an active Pro licence. The settings are kept if the
+licence lapses, and forwarding resumes after a renewal.
 
 ## What lands in `SystemEvents`
 
@@ -250,6 +312,10 @@ Each chip matches the tag exactly, with or without a process ID
 Chips are OR'd together. The facility list is recomputed every time the
 page loads against the current date range; there is no cached enum.
 
+**Which service is which?** next to the label opens a short list of each
+facility and the service it comes from, the same as
+[What lands in `SystemEvents`](#what-lands-in-systemevents).
+
 ### Search
 
 Text to look for in the log message, for example an e-mail address, a
@@ -276,6 +342,13 @@ the limit, because older matches in the range are then not listed.
 > server-side pagination). A 10,000-row table is already heavy in the
 > browser; an unbounded fetch on a multi-month-deep `SystemEvents`
 > table would lock the page.
+
+## Long messages
+
+Messages longer than 500 characters, such as Nextcloud's JSON entries with
+stack traces, show about 5 lines. Click the message to show all of it, and
+again to collapse it. Copy, CSV, Excel, PDF and Print always export the full
+text.
 
 ## Reading the badges
 

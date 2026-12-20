@@ -16,6 +16,9 @@ if [ -d "/opt/hermes/dkim" ]; then
 fi
 
 echo "Starting Rsyslog"
+# A docker restart keeps the old PID file; if its PID now belongs to another
+# process here, rsyslogd would refuse to start and the log would be lost.
+rm -f /run/rsyslogd.pid
 /usr/sbin/rsyslogd
 
 # Populate Postfix chroot with DNS/name resolution files (required without systemd)

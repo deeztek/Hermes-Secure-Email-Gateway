@@ -40,9 +40,18 @@ background jobs have enough memory for large mailboxes.
   such as an address, a queue ID or an IP, across the whole date range on
   the server, not only in the rows shown. When the result reaches the Limit,
   the page says that older matches were not listed. (#184)
+- **Remote Syslog (Pro).** System Logs can forward every log line to a SIEM
+  or syslog server over UDP, TCP or TLS, in RFC 5424, RFC 3164 or JSON.
+  Forwarded lines are masked like the stored ones. With TCP and TLS, lines are
+  queued while the server is unreachable. A Send test message button checks the connection.
+  (#435)
 
 ## Bug fixes
 
+- **Mail, DMARC or LDAP log lines could stop after a container restart.**
+  A restarted container could find its old log process ID in use and not
+  start logging at all, until the container was recreated. Logging now
+  starts after every restart.
 - **System Notifications showed the full Pushover API Token and User Key.**
   Both fields are now empty, show only the last 4 characters of the stored
   value, and keep it when left blank, like the other keys in the console.
@@ -120,6 +129,11 @@ What changes after the upgrade:
   the System Logs database, so it grows faster: check the Log Retention
   period on the System Logs page. `docker logs` keeps working for every
   container.
+- **The mail log goes through `hermes_syslog`** (#435). Postfix, the mail
+  filter, DMARC and LDAP send their log lines to `hermes_syslog` over TCP
+  instead of writing to the database themselves. The upgrade rewrites
+  `config/<service>/etc/rsyslog.d/mysql.conf` for the four of them; the new
+  files hold no database login. Lines are queued while `hermes_syslog` restarts.
 - **The System Logs table is converted** (#184). This needs free space on
   the Data disk of at least twice the table size. With less, the upgrade
   skips it, leaves the table as it was and says so; free some space and run

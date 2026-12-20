@@ -64,6 +64,11 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <cfset action = form.action>
 </cfif>
 
+<!--- ACTIONS: Remote Syslog (#435, Pro; the include checks the edition and ends with cflocation) --->
+<cfif action is "save_forward" OR action is "test_forward">
+  <cfinclude template="inc/syslog_forward_action.cfm">
+</cfif>
+
 <!--- ACTION: Set Log Retention --->
 <cfif action is "save_retention">
   <!--- Only the periods the list offers --->
@@ -216,6 +221,9 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   </div>
 </div>
 
+<!-- REMOTE SYSLOG (#435) -->
+<cfinclude template="inc/syslog_forward_card.cfm">
+
 <!-- LOGS NOT SHOWN HERE -->
 <div class="card card-outline card-secondary mb-4">
   <div class="card-header">
@@ -318,7 +326,10 @@ This file is part of Hermes Secure Email Gateway Community Edition.
         </div>
         <div class="col-md-3">
           <div class="mb-3">
-            <label class="form-label"><strong>Facility</strong></label>
+            <label class="form-label"><strong>Facility</strong>
+              <a href="#facilityGuide" class="small fw-normal ms-2" data-bs-toggle="collapse" role="button"
+                aria-expanded="false" aria-controls="facilityGuide">Which service is which?</a>
+            </label>
             <select id="facilitySelect" class="form-select" name="facility" multiple placeholder="All Facilities">
               <cfoutput query="getFacilities">
                 <cfif getFacilities.facility is not "">
@@ -357,6 +368,30 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           </div>
         </div>
       </div>
+      <div class="collapse" id="facilityGuide">
+        <div class="row small border rounded bg-body-secondary mx-0 mb-3 py-2 gy-1">
+          <div class="col-md-4 col-sm-6"><code>postfix/*</code> Postfix: SMTP in and out, queue, delivery</div>
+          <div class="col-md-4 col-sm-6"><code>opendkim</code> DKIM signing and checks</div>
+          <div class="col-md-4 col-sm-6"><code>amavis</code> Content filter: spam and virus verdicts</div>
+          <div class="col-md-4 col-sm-6"><code>opendmarc</code> DMARC verdicts</div>
+          <div class="col-md-4 col-sm-6"><code>openarc</code> ARC sealing and checks</div>
+          <div class="col-md-4 col-sm-6"><code>clamav</code> Antivirus: signature loads, errors</div>
+          <div class="col-md-4 col-sm-6"><code>slapd</code> LDAP directory: logins, lookups</div>
+          <div class="col-md-4 col-sm-6"><code>authelia</code> Console logins, MFA, lockouts</div>
+          <div class="col-md-4 col-sm-6"><code>dovecot</code> IMAP, POP, mailbox delivery, quota</div>
+          <div class="col-md-4 col-sm-6"><code>nginx-access</code> Web requests: console, portal, webmail, Nextcloud</div>
+          <div class="col-md-4 col-sm-6"><code>nginx</code> Web server errors, TLS failures</div>
+          <div class="col-md-4 col-sm-6"><code>nextcloud</code> Nextcloud</div>
+          <div class="col-md-4 col-sm-6"><code>linkguard</code> Link Guard: link rewriting, clicks</div>
+          <div class="col-md-4 col-sm-6"><code>body_milter</code> Disclaimers, banners, signatures</div>
+          <div class="col-md-4 col-sm-6"><code>ciphermail</code> S/MIME and PGP encryption</div>
+          <div class="col-md-4 col-sm-6"><code>unbound</code> DNS, DNSSEC, DNSBL lookups</div>
+          <div class="col-md-4 col-sm-6"><code>mariadb</code> Database</div>
+          <div class="col-md-4 col-sm-6"><code>ofelia</code> Scheduled tasks</div>
+          <div class="col-md-4 col-sm-6"><code>console</code> Admin console server (Lucee)</div>
+          <div class="col-md-4 col-sm-6"><code>fail2ban</code> Intrusion prevention bans</div>
+        </div>
+      </div>
       <cfif searchError is not "">
         <div class="alert alert-danger"><cfoutput>#encodeForHTML(searchError)#</cfoutput></div>
       </cfif>
@@ -376,6 +411,18 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       </div>
     </cfif>
     <cfif getlogs.recordcount GTE 1>
+      <!--- Long lines (Nextcloud JSON, stack traces) wrap anywhere and show
+            about 5 lines until clicked. The label is CSS, so the export
+            buttons still get the message text only. --->
+      <style>
+        .log-msg { overflow-wrap: anywhere; word-break: break-word; }
+        .log-msg.long { max-height: 7.5em; overflow: hidden; position: relative; cursor: pointer; }
+        .log-msg.long::after { content: "Click to show all"; position: absolute; right: 0; bottom: 0; left: 0;
+          padding-top: 1.5em; text-align: right; font-size: 0.8em; color: var(--bs-link-color);
+          background: linear-gradient(to bottom, transparent, var(--bs-body-bg) 70%); }
+        .log-msg.long.open { max-height: none; }
+        .log-msg.long.open::after { content: "Click to collapse"; position: static; display: block; padding-top: 0; background: none; }
+      </style>
       <table id="logsTable" class="table table-bordered table-hover table-striped" style="width:100%">
         <thead>
           <tr>
@@ -388,7 +435,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <cfoutput query="getlogs">
             <tr>
               <td>#DateFormat(ReceivedAt, "mm/dd/yyyy")# #TimeFormat(ReceivedAt, "HH:mm:ss")#</td>
-              <td>#encodeForHTML(Message)#</td>
+              <td><div class="log-msg<cfif Len(Message) GT 500> long</cfif>">#encodeForHTML(Message)#</div></td>
               <td><span class="badge bg-secondary">#encodeForHTML(SysLogTag)#</span></td>
             </tr>
           </cfoutput>
@@ -424,6 +471,12 @@ $(document).ready(function() {
         $('#toggleLogsNotShown').find('i').removeClass('fa-chevron-up').addClass('fa-chevron-down');
         $('#toggleLogsNotShown').attr('title', 'Expand');
     });
+
+  // Expand/collapse a long message; not when the click ends a text selection
+  $('#logsTable').on('click', '.log-msg.long', function() {
+    if (window.getSelection && window.getSelection().toString().length) return;
+    $(this).toggleClass('open');
+  });
 
   $('#logsTable').DataTable({
     dom: 'Blfrtip',

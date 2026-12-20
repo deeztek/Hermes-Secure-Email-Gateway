@@ -107,6 +107,23 @@ variables stay out of the caller's scope. Never throws.
         </cfif>
     </cfif>
 
+    <!--- Remote Syslog (#435): switched on in the settings, but forward.conf
+          has no forward action (torn down at a licence lapse, or lost) --->
+    <cfset healFwdConf = "/etc/hermes-syslog/forward.conf">
+    <cfif NOT FileExists(healFwdConf) OR NOT Find("omfwd", FileRead(healFwdConf, "utf-8"))>
+        <cfquery name="healFwd" datasource="hermes">
+            SELECT COUNT(*) AS n FROM system_settings WHERE parameter = 'syslog_forward_enabled' AND value = '1'
+        </cfquery>
+        <cfif healFwd.n GT 0 AND healDue("syslogforward")>
+            <cfmodule template="/admin/2/inc/syslog_forward_write.cfm">
+            <cfif fwdWriteResult.ok>
+                <cflog file="hermes_pro_milter" type="information" text="pro_milter_heal: remote syslog forwarding was off; forward.conf rewritten (#fwdWriteResult.message#)">
+            <cfelse>
+                <cflog file="hermes_pro_milter" type="error" text="pro_milter_heal: remote syslog rewrite failed: #fwdWriteResult.message#">
+            </cfif>
+        </cfif>
+    </cfif>
+
     <cfcatch type="any">
         <!--- never let healing break login or the scheduled cleanup --->
         <cflog file="hermes_pro_milter" type="error" text="pro_milter_heal: #cfcatch.message#">

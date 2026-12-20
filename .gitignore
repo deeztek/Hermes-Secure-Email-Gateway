@@ -93,11 +93,16 @@ config/ciphermail/usr/share/djigzo/conf/database/hibernate.mysql.connection.xml
 # Amavis config with DB credentials
 config/mail_filter/etc/amavis/conf.d/50-user
 
-# Syslog rsyslog configs with DB credentials
+# Rendered rsyslog configs (held DB credentials until v261214; still per host)
 config/postfix-dkim/etc/rsyslog.d/mysql.conf
 config/opendmarc/etc/rsyslog.d/mysql.conf
 config/mail_filter/etc/rsyslog.d/mysql.conf
 config/ldap/etc/rsyslog.d/mysql.conf
+
+# Remote syslog forwarding, written per host by the console (#435)
+config/syslog/forward.conf
+config/syslog/forward-ca.pem
+config/syslog/forward.conf.*
 Docker/common/opt/hermes/conf_files/50-user*
 config/hermes/opt/hermes/conf_files/50-user*
 
