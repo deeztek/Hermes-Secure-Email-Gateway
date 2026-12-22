@@ -19,7 +19,7 @@
     <!--- Get IP Address Validation Regex --->
     <cfinclude template="/admin/2/inc/validate_ip_address.cfm">
 
-    <cfif REFind(pattern, url.ip) GT 0 AND (url.action is "BAN" OR url.action is "UNBAN") AND (url.type is "AUTOMATIC" OR url.type is "MANUAL") AND (url.source is "MAILSERVER" OR url.source is "SSO" OR url.source is "ADMIN")>
+    <cfif REFind(pattern, url.ip) GT 0 AND (url.action is "BAN" OR url.action is "UNBAN") AND (url.type is "AUTOMATIC" OR url.type is "MANUAL") AND (url.source is "MAILSERVER" OR url.source is "SSO" OR url.source is "LINKGUARD" OR url.source is "ADMIN")>
 
         <cfset apply = 1>
 
@@ -57,6 +57,8 @@
             <cfset theJail = "dovecot">
         <cfelseif url.source EQ "SSO">
             <cfset theJail = "authelia">
+        <cfelseif url.source EQ "LINKGUARD">
+            <cfset theJail = "linkguard">
         <cfelse>
             <cfset theJail = "">
         </cfif>
@@ -104,6 +106,8 @@
             <cfset theJail = "dovecot">
         <cfelseif url.source EQ "SSO">
             <cfset theJail = "authelia">
+        <cfelseif url.source EQ "LINKGUARD">
+            <cfset theJail = "linkguard">
         <cfelse>
             <cfset theJail = "">
         </cfif>

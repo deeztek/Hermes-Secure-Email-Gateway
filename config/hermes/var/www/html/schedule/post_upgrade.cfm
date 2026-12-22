@@ -359,13 +359,14 @@ every existing install without requiring anyone to notice.
      clicks Apply, so the postfix jail v261027's schema_updates.sql adds
      (marked not synced) watched nothing until then. The upgrade also
      restores the admin's previous jail.local after the checkout, which
-     drops the [postfix] section the release ships. Regenerated here while
+     drops the [postfix] section the release ships. v261214 adds the
+     linkguard jail (#433) the same way. Regenerated here while
      that row is still not synced; the generator marks every jail synced,
      so this runs once. --->
 <cftry>
     <cfquery name="ipsUnsynced" datasource="hermes">
         SELECT 1 FROM intrusion_prevention_jails
-        WHERE jail_name = 'postfix' AND config_synced = 0
+        WHERE jail_name IN ('postfix', 'linkguard') AND config_synced = 0
     </cfquery>
     <cfif ipsUnsynced.recordcount>
         <cfset request.generateQuiet = true>

@@ -21,7 +21,6 @@ bantime = 1800
 [authelia]
 # SSO portal authentication protection
 enabled = true
-port = http,https,9091
 filter = authelia-auth
 logpath = /remotelogs/authelia/authelia.log
 maxretry = 5
@@ -38,3 +37,14 @@ maxretry = 5
 findtime = 1d
 bantime = 1800
 action = hermes-iptables-postfix
+
+[linkguard]
+# Repeated invalid Link Guard links (#433); web ports only
+enabled = true
+filter = hermes-linkguard
+logpath = /remotelogs/nginx/nginx/hermes_access.log
+port = http,https
+maxretry = 30
+findtime = 600
+bantime = 1800
+action = hermes-iptables-linkguard

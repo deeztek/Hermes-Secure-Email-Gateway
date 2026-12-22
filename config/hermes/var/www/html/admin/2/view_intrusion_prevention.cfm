@@ -314,6 +314,14 @@ $(document).ready(function() {
 <!--- Update Jail Settings --->
 <cfif action EQ "update_jail">
     <cfif StructKeyExists(form, "jail_id") AND StructKeyExists(form, "jail_enabled") AND StructKeyExists(form, "maxretry") AND StructKeyExists(form, "findtime") AND StructKeyExists(form, "bantime")>
+      <!--- Same limits as the form: whole numbers only, Max Retry 1-100,
+           Find Time and Ban Time 60-604800 seconds, Status 0 or 1. --->
+      <cfif NOT (REFind("^[0-9]{1,9}$", Trim(form.jail_id)) AND REFind("^[01]$", Trim(form.jail_enabled))
+                 AND REFind("^[0-9]{1,6}$", Trim(form.maxretry)) AND Val(form.maxretry) GTE 1 AND Val(form.maxretry) LTE 100
+                 AND REFind("^[0-9]{1,6}$", Trim(form.findtime)) AND Val(form.findtime) GTE 60 AND Val(form.findtime) LTE 604800
+                 AND REFind("^[0-9]{1,6}$", Trim(form.bantime)) AND Val(form.bantime) GTE 60 AND Val(form.bantime) LTE 604800)>
+        <cfset session.m = "ip_jail_invalid">
+      <cfelse>
         <cftry>
             <cfquery name="updateJail" datasource="hermes">
                 UPDATE intrusion_prevention_jails SET
@@ -332,6 +340,7 @@ $(document).ready(function() {
             <cfset session.m = "ip_error">
         </cfcatch>
         </cftry>
+      </cfif>
     <cfelse>
         <cfset session.m = "ip_error">
     </cfif>
@@ -740,6 +749,15 @@ $(document).ready(function() {
     <cfset session.m = 0>
 </cfif>
 
+<cfif m EQ "ip_jail_invalid">
+    <div class="alert alert-danger alert-dismissible">
+        <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+        <h4><i class="icon fa fa-ban"></i> Error!</h4>
+        The jail was not changed. Max Retry must be a whole number from 1 to 100, and Find Time and Ban Time whole numbers of seconds from 60 to 604800.
+    </div>
+    <cfset session.m = 0>
+</cfif>
+
 <cfif m EQ "ip_error">
     <div class="alert alert-danger alert-dismissible">
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
@@ -826,7 +844,7 @@ $(document).ready(function() {
         <h3 class="card-title"><i class="fas fa-info-circle"></i> About Intrusion Prevention</h3>
     </div>
     <div class="card-body">
-        <p><strong>Intrusion Prevention</strong> protects your mail server and SSO portal against brute force attacks by automatically blocking IP addresses that repeatedly fail authentication.</p>
+        <p><strong>Intrusion Prevention</strong> protects your mail server and SSO portal against brute force attacks by automatically blocking IP addresses that repeatedly fail authentication. A ban from a login jail (Mail Server or SSO Portal) blocks the address on every port. The Link Guard jail blocks addresses that keep requesting invalid or expired Link Guard links; it blocks the web ports only, because link scanners at other mail providers can trip it, so mail delivery is not affected.</p>
         <p><strong>How it works:</strong> Fail2ban monitors authentication logs and bans IPs that exceed the configured failure threshold within the specified time window. Bans expire automatically after the ban time.</p>
         <p class="text-muted mb-0"><small><i class="fas fa-info-circle"></i> When disabled, no new IP addresses will be banned. Existing bans remain in place until they expire.</small></p>
 
@@ -868,6 +886,10 @@ $(document).ready(function() {
                         <td>Show authelia jail status including currently banned IPs</td>
                     </tr>
                     <tr>
+                        <td><code>docker exec hermes_fail2ban fail2ban-client status linkguard</code></td>
+                        <td>Show Link Guard jail status including currently banned IPs</td>
+                    </tr>
+                    <tr>
                         <td><code>docker logs hermes_fail2ban --tail 50</code></td>
                         <td>View recent fail2ban container logs</td>
                     </tr>
@@ -891,7 +913,7 @@ $(document).ready(function() {
                     </tr>
                     <tr>
                         <td><code>docker exec hermes_fail2ban fail2ban-client set dovecot banip 203.0.113.10</code></td>
-                        <td>Ban the IP in one enabled jail: <code>dovecot</code>, <code>postfix</code> or <code>authelia</code></td>
+                        <td>Ban the IP in one enabled jail: <code>dovecot</code>, <code>postfix</code>, <code>authelia</code> or <code>linkguard</code></td>
                     </tr>
                     <tr>
                         <td><code>docker exec hermes_fail2ban fail2ban-client set dovecot unbanip 203.0.113.10</code></td>
@@ -928,6 +950,11 @@ $(document).ready(function() {
                         <td>Show firewall rules for authelia jail</td>
                     </tr>
                     <tr>
+                        <td><code>docker exec hermes_fail2ban iptables-legacy -L f2b-linkguard -n</code></td>
+                        <td><code>docker exec hermes_fail2ban iptables-nft -L f2b-linkguard -n</code></td>
+                        <td>Show firewall rules for Link Guard jail (web ports only)</td>
+                    </tr>
+                    <tr>
                         <td><code>docker exec hermes_fail2ban iptables-legacy -L DOCKER-USER -n</code></td>
                         <td><code>docker exec hermes_fail2ban iptables-nft -L DOCKER-USER -n</code></td>
                         <td>Show DOCKER-USER chain (entry point for container traffic filtering)</td>
@@ -941,7 +968,7 @@ $(document).ready(function() {
             </table>
         </div>
         <p class="text-muted mt-2 mb-0"><small><i class="fas fa-info-circle"></i> <strong>Tip:</strong> To check which backend your system uses, run: <code>docker exec hermes_fail2ban update-alternatives --display iptables</code></small></p>
-        <p class="text-muted mt-1 mb-0"><small><i class="fas fa-info-circle"></i> <strong>Note:</strong> Fail2ban uses the DOCKER-USER chain to filter traffic to Docker containers. The f2b-dovecot and f2b-authelia chains contain the actual banned IPs.</small></p>
+        <p class="text-muted mt-1 mb-0"><small><i class="fas fa-info-circle"></i> <strong>Note:</strong> Fail2ban uses the DOCKER-USER chain to filter traffic to Docker containers. The f2b-&lt;jail&gt; chains (f2b-dovecot, f2b-postfix, f2b-authelia, f2b-linkguard) contain the actual banned IPs.</small></p>
         </div>
     </div>
 </div>
@@ -1067,7 +1094,7 @@ $(document).ready(function() {
                                     </cfif>
                                 </td>
                                 <td>#maxretry#</td>
-                                <td>#NumberFormat(findtime / 3600, "0.0")# hrs</td>
+                                <td><cfif findtime LT 3600>#NumberFormat(findtime / 60, "0")# min<cfelse>#NumberFormat(findtime / 3600, "0.0")# hrs</cfif></td>
                                 <td>#NumberFormat(bantime / 60, "0")# min</td>
                                 <td><span class="badge bg-danger">#jailLiveStatus.bannedCount#</span></td>
                                 <td>#jailLiveStatus.totalBanned#</td>
@@ -1211,6 +1238,8 @@ $(document).ready(function() {
                                     <span class="badge bg-primary">Mail Server (Dovecot)</span>
                                 <cfelseif ban_source EQ "SSO">
                                     <span class="badge bg-info">SSO Portal (Authelia)</span>
+                                <cfelseif ban_source EQ "LINKGUARD">
+                                    <span class="badge bg-warning text-dark">Link Guard (Invalid Links)</span>
                                 <cfelse>
                                     <span class="badge bg-secondary">Unknown</span>
                                 </cfif>
@@ -1220,6 +1249,8 @@ $(document).ready(function() {
                                     <span class="badge bg-primary">Mail Server</span>
                                 <cfelseif ban_source EQ "SSO">
                                     <span class="badge bg-info">SSO Portal</span>
+                                <cfelseif ban_source EQ "LINKGUARD">
+                                    <span class="badge bg-warning text-dark">Link Guard</span>
                                 <cfelseif ban_source EQ "ADMIN">
                                     <span class="badge bg-dark">Administrator</span>
                                 <cfelse>

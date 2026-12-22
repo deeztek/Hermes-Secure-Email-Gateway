@@ -54,7 +54,7 @@ Two facts are worth pinning down before anything else:
 
 - The configuration UI is replaced by the standard "Pro feature required" panel.
 - Jail toggles in `intrusion_prevention_jails.enabled` and the master `intrusion_prevention_settings.enabled` switch default to disabled on a fresh install.
-- The jail.local on disk reflects whatever the seed gave you; nothing rewrites it without an admin clicking through the page, except the one-time `intrusion-prevention-jails` repair in `schedule/post_upgrade.cfm`, which regenerates it on the upgrade to v261027 so the new `postfix` jail starts.
+- The jail.local on disk reflects whatever the seed gave you; nothing rewrites it without an admin clicking through the page, except the one-time `intrusion-prevention-jails` repair in `schedule/post_upgrade.cfm`, which regenerates it on the upgrade to v261027 so the new `postfix` jail starts, and again on the upgrade to v261214 for the `linkguard` jail.
 
 > **Operational consequence.** Stopping `hermes_fail2ban` to "turn off IPS on Community" is the wrong move. The container is needed for the schema, the include scripts, and the manual-unban API path. Leave it running; disable IPS through the UI when the page becomes accessible, or leave the seeded jails disabled.
 
@@ -65,12 +65,44 @@ Two facts are worth pinning down before anything else:
 | `dovecot` | Mail Server (Dovecot) | `/remotelogs/dovecot/dovecot-info.log` | `dovecot` (upstream Fail2ban filter) | `hermes-iptables-dovecot` | maxretry 5 / findtime 86400 (1 day) / bantime 1800 (30 min) |
 | `authelia` | SSO Portal (Authelia) | `/remotelogs/authelia/authelia.log` | `authelia-auth` (Hermes-shipped) | `hermes-iptables-authelia` | maxretry 5 / findtime 86400 / bantime 1800 |
 | `postfix` | Mail Server (Postfix SMTP) | `/remotelogs/postfix_dkim/mail.log` (from its end: `tail`) | `postfix[mode=auth]` (upstream Fail2ban filter, SASL failures only) | `hermes-iptables-postfix` | maxretry 5 / findtime 86400 / bantime 1800 |
+| `linkguard` | Link Guard (Invalid Links) | `/remotelogs/nginx/nginx/hermes_access.log` | `hermes-linkguard` (Hermes-shipped) | `hermes-iptables-linkguard` (web ports only) | maxretry 30 / findtime 600 (10 min) / bantime 1800 |
 
-All three rows are seeded into `intrusion_prevention_jails` on install by [hermes_install.sql](../../../config/database/hermes_install.sql). Adding another jail is a schema-row plus filter/action insertion exercise; there is no UI for it. The three jails cover the real attack surfaces: IMAP/POP3 logins, SMTP logins, and the web-console SSO login.
+All four rows are seeded into `intrusion_prevention_jails` on install by [hermes_install.sql](../../../config/database/hermes_install.sql). Adding another jail is a schema-row plus filter/action insertion exercise; there is no UI for it. The jails cover IMAP/POP3 logins, SMTP logins, the web-console SSO login, and bulk requests for Link Guard links.
 
 The `postfix` jail was added in v261027 (#383). Before that, failed SMTP logins (587, 465, 25) were watched by nothing: Postfix hands SASL to Dovecot's auth service, but Dovecot does not log those failures in `dovecot-info.log` (only its IMAP/POP3 login processes do), so the `dovecot` jail never saw them. One test server logged 635 failed SMTP logins with no ban. The jail starts reading `mail.log` at its end (`tail`), so failures from before the jail started are not counted. `rotate_service_logs.sh` truncates the file in place once a day, which fail2ban follows without a restart.
 
 Bans from `postfix` and `dovecot` are both recorded with source `MAILSERVER`. The `postfix` action passes its jail name to `hermes-api-notify.sh`, which forwards it to `schedule/fail2ban_ban_unban.cfm`; the endpoint accepts it only when it names a row in `intrusion_prevention_jails`. Without a jail name, `MAILSERVER` still maps to `dovecot`.
+
+### What a ban blocks
+
+The rule depends on what trips the jail:
+
+| Jail | Tripped by | A ban blocks | Base action |
+|---|---|---|---|
+| `dovecot`, `postfix`, `authelia` | Repeated failed logins | Every TCP port of every container (mail, web, LDAP) | `iptables-allports` |
+| `linkguard` | Repeated rejected Link Guard links | The web ports (80, 443) only | `iptables-multiport` |
+
+Someone guessing passwords is cut off from everything. The Link Guard jail involves no credentials, and link scanners at other mail providers (such as Microsoft Defender Safe Links) open every link in a message, including expired ones. Those providers also deliver mail to Hermes, so a ban on every port could hold up their mail; web-only avoids that.
+
+Bans go into the `DOCKER-USER` chain, so they apply only to traffic to the containers. SSH and other services on the host itself are never blocked. An office behind one NAT address shares its bans: one user with a stale saved password can lock the whole office out for the ban time. Add such an address to the IP Whitelist.
+
+The `authelia` row used to carry `port = http,https,9091`. Its all-ports action ignored it, and 9091 is not published (Authelia is reached through nginx on 443). v261214 clears it.
+
+### The Link Guard jail
+
+The `linkguard` jail was added in v261214 (#433). Before that, only Link Guard's own per-minute rate limit applied to `/lg/` links. The jail reads nginx's access log (`hermes_fail2ban` mounts the `nginx_logs` volume read-only at `/remotelogs/nginx`) and counts requests for `/lg/` links that Link Guard rejected:
+
+| Status | Meaning |
+|---|---|
+| 400 | The link is invalid or has expired |
+| 404 | Unknown path under `/lg/` |
+| 429 | The per-minute rate limit was hit |
+
+Links that work (redirects, warning and block pages) are not counted. With the defaults, an address is banned after 30 rejected requests in 10 minutes. A person clicking an old link now and then never gets near that.
+
+The ban blocks only the web ports (80 and 443): the action jumps into `f2b-linkguard` from `DOCKER-USER` only for those ports, so a banned address can still deliver mail. It does lose the console, the user portal and Nextcloud for the ban time, like any other web ban. Bans are recorded with source `LINKGUARD`.
+
+> **Behind a reverse proxy.** nginx logs the address that connected to it. If Hermes sits behind another reverse proxy or load balancer, that address is the proxy's, and a ban would block everyone coming through it. Add the proxy's address to the IP Whitelist in that case.
 
 ## Database schema
 
@@ -182,6 +214,8 @@ Community installs see the gating panel and cannot reach the UI. The `hermes_fai
 | `config/hermes/var/www/html/admin/2/inc/generate_container_ips.cfm` | `hermes_commandbox` | Writes `/opt/hermes/tmp/container_ips.env` for the notify script |
 | `config/hermes/var/www/html/admin/2/inc/fail2ban_ban_unban.cfm` | `hermes_commandbox` | API endpoint hit by `hermes-api-notify.sh` (token-authed) |
 | `config/fail2ban/config/fail2ban/jail.local` | `hermes_fail2ban` (mounted) | Live jail config — rewritten on every Apply |
+| `config/fail2ban/config/fail2ban/filter.d/hermes-linkguard.conf` | `hermes_fail2ban` (mounted) | Link Guard jail filter: rejected `/lg/` requests in nginx's access log |
+| `config/fail2ban/config/fail2ban/action.d/hermes-iptables-<jail>.conf` | `hermes_fail2ban` (mounted) | Per-jail ban action: iptables rule plus the API notify call |
 | `config/fail2ban/scripts/hermes-api-notify.sh` | `hermes_fail2ban` | Posts ban/unban events back to Hermes API |
 | `config/fail2ban/scripts/detect-iptables-backend.sh` | `hermes_fail2ban` | One-shot at container start to pick legacy vs nft |
 | `/opt/hermes/tmp/jail.local.tmp` | both | Ephemeral rendered config; `docker exec cp`-ed into the fail2ban mount |

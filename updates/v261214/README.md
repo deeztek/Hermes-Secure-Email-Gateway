@@ -48,6 +48,11 @@ background jobs have enough memory for large mailboxes.
   shows the latest error. With UDP it cannot tell whether the line arrived.
   (#435)
 
+- **Intrusion Prevention jail for Link Guard links (Pro).** An address that
+  keeps requesting invalid or expired Link Guard links is banned: 30 rejected
+  requests in 10 minutes by default, editable like the other jails. The ban
+  blocks the web ports only, so it never affects mail delivery. (#433)
+
 ## Bug fixes
 
 - **Remote Syslog ignored DNS Resolver overrides.** `hermes_syslog` now uses
@@ -141,6 +146,11 @@ What changes after the upgrade:
   instead of writing to the database themselves. The upgrade rewrites
   `config/<service>/etc/rsyslog.d/mysql.conf` for the four of them; the new
   files hold no database login. Lines are queued while `hermes_syslog` restarts.
+- **New Link Guard jail** (#433). `hermes_fail2ban` now also reads nginx's
+  access log; the upgrade recreates the container with that mount and writes
+  the new jail into Intrusion Prevention. If Hermes sits behind another
+  reverse proxy, add the proxy's address to the Intrusion Prevention IP
+  Whitelist, because nginx sees every visitor as coming from the proxy.
 - **The System Logs table is converted** (#184). This needs free space on
   the Data disk of at least twice the table size. With less, the upgrade
   skips it, leaves the table as it was and says so; free some space and run

@@ -756,6 +756,8 @@ services:
       - dovecot_logs:/remotelogs/dovecot:ro
       - authelia_logs:/remotelogs/authelia:ro
       - postfix_dkim_logs:/remotelogs/postfix_dkim:ro
+      # Link Guard jail (#433) reads nginx's access log
+      - nginx_logs:/remotelogs/nginx:ro
       - ./config/hermes/opt/hermes:/opt/hermes:ro
     # Output goes to hermes_syslog and the System Logs page (#432).
     # docker logs still works: Docker keeps a local copy (cache-*).

@@ -139,6 +139,28 @@ UPDATE `pushover_notifications` SET `ofelia_job_name` = '',
   WHERE `name` = 'mailqueue_check';
 
 -- ---------------------------------------------------------------------
+-- Intrusion Prevention jail for repeated invalid Link Guard links (#433).
+-- Before, only Link Guard's per-minute rate limit applied. Marked not
+-- synced; post_upgrade.cfm regenerates jail.local, which clears the flag.
+-- FRESH-INSTALL: covered-by config/database/hermes_install.sql
+-- ---------------------------------------------------------------------
+INSERT INTO intrusion_prevention_jails
+  (jail_name, display_name, description, filter_name, action_name, logpath, port, maxretry, findtime, bantime, enabled, config_synced)
+SELECT 'linkguard', 'Link Guard (Invalid Links)', 'Blocks addresses that keep requesting invalid or expired Link Guard links. Web ports only, so mail delivery is not affected.', 'hermes-linkguard', 'hermes-iptables-linkguard', '/remotelogs/nginx/nginx/hermes_access.log', 'http,https', 30, 600, 1800, 1, 0
+ WHERE NOT EXISTS (SELECT 1 FROM intrusion_prevention_jails WHERE jail_name = 'linkguard');
+
+-- ---------------------------------------------------------------------
+-- The authelia jail's port list (http,https,9091) was never used: its
+-- action bans the address on every port, like the other login jails, and
+-- 9091 is not published. Cleared so jail.local no longer suggests a
+-- web-only ban. Only touches the seeded value; post_upgrade.cfm
+-- regenerates jail.local for the new linkguard jail in the same upgrade.
+-- FRESH-INSTALL: covered-by config/database/hermes_install.sql
+-- ---------------------------------------------------------------------
+UPDATE intrusion_prevention_jails SET port = NULL, config_synced = 0
+ WHERE jail_name = 'authelia' AND port = 'http,https,9091';
+
+-- ---------------------------------------------------------------------
 -- Version stamp -- MUST be the last statement (advances build_no so
 -- the update orchestrator records this release as applied).
 -- FRESH-INSTALL: n/a  the installer sets build_no directly for a fresh install
