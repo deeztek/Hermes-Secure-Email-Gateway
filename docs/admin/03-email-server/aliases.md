@@ -156,6 +156,13 @@ It was also the index Postfix used for every lookup, since
 Dropping it without a replacement would have turned every alias lookup
 into a full table scan, so `idx_alias_address` took its place.
 
+Since v261214 the three maps that read this table (`mysql-virtual.cf`,
+`mysql-discard-recipients.cf`, `mysql-internal-only-recipients.cf`) also
+require the alias's domain to be in `domains`. An alias whose domain is gone
+no longer answers, so a leftover row can never route or discard mail, and the
+v261214 upgrade removes rows that earlier domain deletions left behind.
+Deleting a mailbox domain is refused while it still has aliases (v261012).
+
 The rule that replaced "one row per address" is "no exact duplicate
 pair", enforced by `uq_alias_dest` on `(alias_address, delivers_to)`.
 Existing data satisfied it by construction, since `alias_address` was

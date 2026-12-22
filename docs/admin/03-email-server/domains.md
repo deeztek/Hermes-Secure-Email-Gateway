@@ -163,15 +163,16 @@ record so the values are copy-paste ready.
 
 ### Delete Mailbox Domain modal
 
-Confirms the destructive action. The handler runs two dependency
+Confirms the destructive action. The handler runs three dependency
 checks before allowing the delete:
 
 | Check | If it returns rows → |
 |---|---|
 | Mailboxes under this domain (`mailboxes.domain_id = <id>`) | Error 16, abort, link admin to [Mailboxes](mailboxes.md) to clear them first |
 | Recipients still attached to the domain (excluding the domain-wide `@domain` row) | Error 17, abort |
+| Aliases on the domain (`mailbox_aliases`, by `domain_id` or by address) | Error 18, abort; remove them under [Aliases](aliases.md) first |
 
-If both pass, the handler:
+If all three pass, the handler:
 
 1. Captures the bound `mailbox_certificate` id (for orphan-cert
    detection).

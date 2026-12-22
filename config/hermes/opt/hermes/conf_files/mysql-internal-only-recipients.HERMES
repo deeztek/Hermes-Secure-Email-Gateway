@@ -2,4 +2,4 @@ hosts = hermes_db_server
 dbname = hermes
 user = HERMES-USERNAME
 password = HERMES-PASSWORD
-query = SELECT DISTINCT 'REJECT this address only accepts mail from inside the organization' FROM mailbox_aliases WHERE alias_address='%s' AND internal_only=1
+query = SELECT DISTINCT 'REJECT this address only accepts mail from inside the organization' FROM mailbox_aliases a WHERE a.alias_address='%s' AND a.internal_only=1 AND EXISTS (SELECT 1 FROM domains d WHERE d.domain = SUBSTRING_INDEX(a.alias_address, '@', -1))

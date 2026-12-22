@@ -2,4 +2,4 @@ hosts = hermes_db_server
 dbname = hermes
 user = HERMES-USERNAME
 password = HERMES-PASSWORD
-query = SELECT maps FROM virtual_recipients WHERE virtual_address='%s' UNION SELECT delivers_to FROM mailbox_aliases WHERE alias_address='%s' AND delivers_to != 'discard:silently'
+query = SELECT maps FROM virtual_recipients WHERE virtual_address='%s' UNION SELECT a.delivers_to FROM mailbox_aliases a WHERE a.alias_address='%s' AND a.delivers_to != 'discard:silently' AND EXISTS (SELECT 1 FROM domains d WHERE d.domain = SUBSTRING_INDEX(a.alias_address, '@', -1))

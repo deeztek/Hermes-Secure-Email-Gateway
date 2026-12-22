@@ -161,6 +161,23 @@ UPDATE intrusion_prevention_jails SET port = NULL, config_synced = 0
  WHERE jail_name = 'authelia' AND port = 'http,https,9091';
 
 -- ---------------------------------------------------------------------
+-- Aliases left behind by a deleted domain (#320). Until v261012 a mailbox
+-- domain could be deleted while it still had aliases; the rows stayed live
+-- in Postfix's alias lookup, and re-adding the domain brought them back.
+-- Deletion has been refused while aliases exist since v261012; this
+-- removes the rows stranded before that. Matched on the address's domain,
+-- since domain_id points at a domains row that is gone. A catch-all
+-- ("@domain") is matched the same way. Idempotent: a second run matches
+-- nothing.
+-- FRESH-INSTALL: n/a  repairs data only a pre-existing install can have
+-- ---------------------------------------------------------------------
+DELETE a FROM mailbox_aliases a
+ WHERE NOT EXISTS (
+       SELECT 1 FROM domains d
+        WHERE d.domain = SUBSTRING_INDEX(a.alias_address, '@', -1)
+       );
+
+-- ---------------------------------------------------------------------
 -- Version stamp -- MUST be the last statement (advances build_no so
 -- the update orchestrator records this release as applied).
 -- FRESH-INSTALL: n/a  the installer sets build_no directly for a fresh install

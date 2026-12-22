@@ -65,6 +65,10 @@ background jobs have enough memory for large mailboxes.
   Console shows a generic error page, instead of Lucee's page with its
   version, file paths and code. The full error is still logged; see System
   Logs, Logs Not Shown Here.
+- **Aliases of a deleted domain stayed live** (#320). Postfix's alias
+  lookups now answer only for domains that still exist, and the upgrade
+  removes aliases left behind by domains deleted before v261012, so a
+  re-added domain starts without them.
 - **Mail Import: a refused source login finished as ok** (#416). A run whose
   source login fails now fails before copying anything, and Recent Runs shows
   the source server's error (for example `Authentication failed`) instead of
@@ -161,6 +165,11 @@ What changes after the upgrade:
   instead of writing to the database themselves. The upgrade rewrites
   `config/<service>/etc/rsyslog.d/mysql.conf` for the four of them; the new
   files hold no database login. Lines are queued while `hermes_syslog` restarts.
+- **Leftover aliases are removed** (#320). Aliases whose domain no longer
+  exists are deleted, and the three alias lookup files in
+  `config/postfix-dkim/etc/postfix/` get the new query (only their `query`
+  line changes). To see what will go first, run
+  `SELECT alias_address, delivers_to FROM mailbox_aliases a WHERE NOT EXISTS (SELECT 1 FROM domains d WHERE d.domain = SUBSTRING_INDEX(a.alias_address, '@', -1));`
 - **New Link Guard jail** (#433). `hermes_fail2ban` now also reads nginx's
   access log; the upgrade recreates the container with that mount and writes
   the new jail into Intrusion Prevention. If Hermes sits behind another
