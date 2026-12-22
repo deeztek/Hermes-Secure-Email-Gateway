@@ -23,8 +23,9 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <!---
 GET MAILBOX DELEGATES JSON (#427) - AJAX endpoint for the Delegates modal.
 Expects form.id (owner mailbox id). Returns the current delegates, the
-mailboxes that may be added (active user mailboxes on the owner's domain),
-and whether Mailbox Sharing is on (Full Access needs it).
+mailboxes that may be added (active user mailboxes on any mailbox domain,
+#436; the owner's domain first so the picker can group them), and whether
+Mailbox Sharing is on (Full Access needs it).
 
 The action handler re-derives the candidate set server-side, so this is a
 convenience for the picker, not the security boundary. JSON is built by
@@ -63,14 +64,17 @@ correctly. JSStringFormat would turn an apostrophe into \', invalid JSON.
     ORDER BY delegate_username ASC
 </cfquery>
 
+<!--- Any domain (#436). Same rule as the save handler in
+     mailbox_delegate_actions.cfm: active user mailboxes, not the owner. --->
 <cfquery name="getDjCandidates" datasource="hermes">
-    SELECT LOWER(username) AS username, name
+    SELECT LOWER(username) AS username, name,
+           LOWER(SUBSTRING_INDEX(username, '@', -1)) AS mbx_domain
     FROM mailboxes
-    WHERE domain_id = <cfqueryparam value="#getDjOwner.domain_id#" cfsqltype="cf_sql_integer">
-    AND mailbox_type = 'user'
+    WHERE mailbox_type = 'user'
     AND active = 1
     AND LOWER(username) <> <cfqueryparam value="#LCase(Trim(getDjOwner.username))#" cfsqltype="cf_sql_varchar">
-    ORDER BY username ASC
+    ORDER BY CASE WHEN domain_id = <cfqueryparam value="#getDjOwner.domain_id#" cfsqltype="cf_sql_integer"> THEN 0 ELSE 1 END,
+             mbx_domain ASC, username ASC
 </cfquery>
 
 <cfset djDelegates = []>
@@ -82,7 +86,7 @@ correctly. JSStringFormat would turn an apostrophe into \', invalid JSON.
 <cfset djCandidates = []>
 <cfloop query="getDjCandidates">
     <cfset ArrayAppend(djCandidates,
-        '{"user": ' & SerializeJSON(ToString(username)) & ', "name": ' & SerializeJSON(ToString(name)) & '}')>
+        '{"user": ' & SerializeJSON(ToString(username)) & ', "name": ' & SerializeJSON(ToString(name)) & ', "domain": ' & SerializeJSON(ToString(mbx_domain)) & '}')>
 </cfloop>
 
 <cfoutput>
@@ -90,6 +94,7 @@ correctly. JSStringFormat would turn an apostrophe into \', invalid JSON.
 {
     "id": #getDjOwner.id#,
     "username": #SerializeJSON(ToString(getDjOwner.username))#,
+    "domain": #SerializeJSON(ToString(LCase(ListLast(Trim(getDjOwner.username), "@"))))#,
     "sharing": #djSharing ? "true" : "false"#,
     "delegates": [#ArrayToList(djDelegates, ",")#],
     "candidates": [#ArrayToList(djCandidates, ",")#]

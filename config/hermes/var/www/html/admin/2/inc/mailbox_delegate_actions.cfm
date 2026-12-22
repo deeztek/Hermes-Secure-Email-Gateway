@@ -26,8 +26,8 @@ Included by view_mailboxes.cfm for:
   - rebuild_mailbox_delegates : rewrite the owner's ACL files and
                                 subscriptions from the DB
 
-A delegate is another active user mailbox on the owner's domain. Per
-delegate:
+A delegate is another active user mailbox, on any mailbox domain (#436;
+before v261214 only the owner's domain). Per delegate:
   - full_access : lrswtie on INBOX and every folder, listed and subscribed
                   under Shared/<owner>. Needs Mailbox Sharing enabled,
                   because without it Dovecot has no ACL plugin and no
@@ -85,12 +85,13 @@ with neither box ticked removes that delegate.
 </cfquery>
 <cfset dlgSharingEnabled = (getDlgSharing.recordcount GTE 1 AND getDlgSharing.value2 EQ "yes")>
 
-<!--- Who may be a delegate: re-derived here, never trusted from the form. --->
+<!--- Who may be a delegate: re-derived here, never trusted from the form.
+     Any mailbox domain (#436): shared folders, Send As and the clean-up on
+     mailbox delete all work on full addresses. --->
 <cfquery name="getDlgCandidates" datasource="hermes">
     SELECT LOWER(username) AS username
     FROM mailboxes
-    WHERE domain_id = <cfqueryparam value="#getDlgOwner.domain_id#" cfsqltype="cf_sql_integer">
-    AND mailbox_type = 'user'
+    WHERE mailbox_type = 'user'
     AND active = 1
     AND LOWER(username) <> <cfqueryparam value="#dlgOwnerUser#" cfsqltype="cf_sql_varchar">
 </cfquery>

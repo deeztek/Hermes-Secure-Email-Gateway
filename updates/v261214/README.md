@@ -53,6 +53,11 @@ background jobs have enough memory for large mailboxes.
   requests in 10 minutes by default, editable like the other jails. The ban
   blocks the web ports only, so it never affects mail delivery. (#433)
 
+- **Mailbox delegates from another domain.** A delegate (Full Access, Send
+  As) can now be a mailbox on any mailbox domain on this Hermes, not only
+  the owner's domain. The Delegates dropdown groups mailboxes by domain,
+  with the owner's domain first. (#436)
+
 ## Bug fixes
 
 - **Link Guard: Follow redirects hardened.**

@@ -1311,12 +1311,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <!--- ================================================================
      DELEGATES MODAL (#427)
 
-     Lets other mailboxes on this mailbox's domain open the whole mailbox
-     (Full Access) and/or send as its address (Send As). Rows are built by
-     loadDelegatesModal() from get_mailbox_delegates_json.cfm; unticking
-     both boxes on a row removes that delegate on save. The handler
-     re-derives who may be a delegate, so a crafted POST cannot add a
-     mailbox from another domain.
+     Lets other mailboxes, on any mailbox domain (#436), open the whole
+     mailbox (Full Access) and/or send as its address (Send As). Rows are
+     built by loadDelegatesModal() from get_mailbox_delegates_json.cfm;
+     unticking both boxes on a row removes that delegate on save. The
+     handler re-derives who may be a delegate (active user mailboxes), so a
+     crafted POST cannot add anything else.
      ================================================================ --->
 <div class="modal fade" id="delegatesModal" tabindex="-1">
   <div class="modal-dialog modal-lg">
@@ -1352,7 +1352,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
             <select class="form-select" id="dlgAddSelect"></select>
             <button type="button" class="btn btn-outline-primary" onclick="addDelegateRow(); return false;"><i class="fas fa-plus me-1"></i>Add</button>
           </div>
-          <small class="text-muted">Only active mailboxes on this mailbox's own domain can be delegates.</small>
+          <small class="text-muted">Any active mailbox can be a delegate, on this domain or another one. Mailboxes on other domains are listed under their own domain; check you have the right person before granting access.</small>
         </div>
         <div class="modal-footer">
           <button type="button" class="btn btn-outline-secondary me-auto" id="dlgRebuildBtn" onclick="rebuildDelegates(); return false;" title="Rewrite folder permissions and subscriptions, e.g. after the owner created new folders"><i class="fas fa-sync-alt me-1"></i>Rebuild Access</button>
@@ -1972,9 +1972,18 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       $('#dlgOwnerLabel').text(data.username);
       $('#dlgSharingOff').toggle(!dlgSharing);
 
+      // Grouped by domain, this mailbox's domain first (#436), so a mailbox
+      // on another domain is easy to tell apart.
       $('#dlgAddSelect').append($('<option value="">').text('Select a mailbox...'));
+      var dlgGroups = {};
       (data.candidates || []).forEach(function(c) {
-        $('#dlgAddSelect').append($('<option>').attr('value', c.user).text(c.name ? c.user + ' (' + c.name + ')' : c.user));
+        var dom = c.domain || '';
+        if (!dlgGroups[dom]) {
+          var label = (dom === data.domain) ? dom + ' (this mailbox\'s domain)' : dom + ' (other domain)';
+          dlgGroups[dom] = $('<optgroup>').attr('label', label);
+          $('#dlgAddSelect').append(dlgGroups[dom]);
+        }
+        dlgGroups[dom].append($('<option>').attr('value', c.user).text(c.name ? c.user + ' (' + c.name + ')' : c.user));
       });
 
       var delegates = data.delegates || [];

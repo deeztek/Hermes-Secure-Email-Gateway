@@ -386,8 +386,12 @@ row. Granting is admin-only; users see the result read-only on the user
 portal's **Shared Folders** page ("Who can access my mailbox" and
 "Mailboxes I can access").
 
-A delegate must be an active mailbox on the owner's own domain. Each
-delegate has two independent rights:
+A delegate can be any active mailbox, on the owner's domain or on another
+mailbox domain on this Hermes (from v261214; before, the owner's domain
+only). In the dropdown, mailboxes are grouped by domain, with the owner's
+domain first. When the domains belong to different organizations, check
+you have the right person before granting access. Each delegate has two
+independent rights:
 
 | Right | What it does | Stored as |
 |---|---|---|
