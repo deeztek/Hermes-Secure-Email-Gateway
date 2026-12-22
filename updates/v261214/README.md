@@ -53,6 +53,13 @@ background jobs have enough memory for large mailboxes.
   requests in 10 minutes by default, editable like the other jails. The ban
   blocks the web ports only, so it never affects mail delivery. (#433)
 
+- **Link Guard Activity chart (Pro).** The dashboard has a new card under
+  Messages Processed with the same period selector: link clicks over time
+  by result (clean, suspicious, malicious, invalid or expired), and how
+  many were blocked, warned, and continued after a warning. If Link Guard
+  cannot be reached, the card says so. On Community, one line says the
+  Link Guard and Intrusion Prevention charts are available in Pro. (#430)
+
 - **Mailbox delegates from another domain.** A delegate (Full Access, Send
   As) can now be a mailbox on any mailbox domain on this Hermes, not only
   the owner's domain. The Delegates dropdown groups mailboxes by domain,

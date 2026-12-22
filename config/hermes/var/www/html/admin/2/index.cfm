@@ -365,6 +365,9 @@ select property, value from encryption_settings where property='user.systemMailS
   <!--- /DIV class="card" --->
 </div>
 
+<!--- Link Guard / Intrusion Prevention activity (Pro; one line on Community) --->
+<cfinclude template="./inc/dashboard_pro_activity.cfm">
+
         <!-- System Resources Card -->
         <div class="card mb-4">
 

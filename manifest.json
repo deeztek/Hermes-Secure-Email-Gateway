@@ -1,6 +1,6 @@
 {
   "version": "261214",
-  "generated": "2026-12-22T12:33:14Z",
+  "generated": "2026-12-22T17:28:08Z",
   "algorithm": "SHA-256",
   "templates": {
     "schedule/retention_policy_functions.cfm": "18527175ddad3b44df375e6731eb90b63342a8bd7c8990b8f3cd43160f15a1e2",
@@ -34,7 +34,9 @@
     "admin/2/inc/linkguard_write_and_reload.cfm": "47df36c109dff21c6a25abf7bb4780d16a2aed60ac57d33e008ec35dde9ff82f",
     "admin/2/inc/syslog_forward_action.cfm": "1aa7a28ad4e70b417e7bfc49a00729b0292070b40133f7e1ad028ff49add0ad9",
     "admin/2/inc/syslog_forward_card.cfm": "b2d6ffae5739fea738a52080494938e0d8b05921136ac102b88c40ca16eefabe",
-    "admin/2/inc/syslog_forward_write.cfm": "738740e2cdf2d24dfe1f201db724ed5d9b8980617475d11046f0da1ad6d4556c"
+    "admin/2/inc/syslog_forward_write.cfm": "738740e2cdf2d24dfe1f201db724ed5d9b8980617475d11046f0da1ad6d4556c",
+    "admin/2/inc/dashboard_pro_activity.cfm": "916305779b8042a04059ce872506b25d4f3c7e8476529a2a16963e4508f2c720",
+    "admin/2/api/get_linkguard_stats.cfm": "75d90732302ebed63194bf5b6570c0b2aad10b3c4b0da53e496498209517e4db"
   },
-  "fingerprint": "19e23f3985523830bb221df9e288cb45c644b20ae4c115627aa1279f5fffd031"
+  "fingerprint": "4f896b6cab7860f0ca6d462a8a10e3f357fefa709c94757fe5ea832e0651ec18"
 }

@@ -216,6 +216,7 @@ The Link Guard page includes:
 - **Decode a link**: paste a rewritten `/lg/` link to see the original URL, even an expired one.
 - **Recent activity**: recent clicks (Time, Recipient domain, Host, Verdict, Decided by, Detail, Action). **Host** is the link's original host; **Detail** gives more about the result, for example the host a followed link really led to (host only, never the full URL).
 - **Troubleshooting commands**: a collapsible card of `docker exec` one-liners for checking the scope map, the link store and the feeds.
+- **Dashboard chart (Pro)**: the System Status dashboard has a Link Guard Activity card with clicks over time by result, and the number blocked, warned and continued after a warning. See [System Status](../01-system/system-status.md).
 - **Clear verdict cache**: a button at the top of the page that empties the whole result cache, so every link is checked again on its next click. Its confirmation warns that this sends new lookups to the reputation services, which count against your quota. You rarely need it: any change on the Link Guard page already clears the cached results it affects, so the change applies on the next click.
 
 ## Deployment: in the stack or on a separate host
