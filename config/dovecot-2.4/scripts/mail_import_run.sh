@@ -289,10 +289,17 @@ import_all() {
 
     # One listing of every source folder. Columns come back in doveadm's own
     # order, so they are looked up by the header.
-    local listing
+    # A refused login still prints the header row, so "no output" is not the
+    # test: no folder rows is. Every account has at least INBOX, and folders
+    # are excluded only after this. A non-zero exit WITH rows is one folder
+    # the source would not report (old Exchange "Sync Issues" folders, for
+    # example); the rest are imported as before (#416).
+    local listing lrc
     listing=$($src -f tab mailbox status -u "$target" 'messages uidnext uidvalidity' '*' 2>> "$log")
-    if [[ -z "$listing" ]]; then
-        echo "Could not list the source folders." >> "$log"
+    lrc=$?
+    if (( $(grep -c . <<< "$listing") < 2 )); then
+        echo "Error: Could not list the source folders (doveadm exit $lrc)." >> "$log"
+        (( lrc != 0 )) && return $lrc
         return 75
     fi
     header=$(head -n 1 <<< "$listing")
@@ -384,9 +391,22 @@ work_job() {
     # run compares the same two numbers, so mail already imported is not
     # counted twice. The same listing gives the source total for the console.
     stats=$(doveadm -c "$conf" -o mail_driver=imapc -o mail_path= \
-                mailbox status -u "$target" -t 'messages vsize' '*' 2>> "$log")
+                mailbox status -u "$target" -t 'messages vsize' '*' 2> "$dir/stats.err")
+    rc=$?
+    cat "$dir/stats.err" >> "$log"
     source_total=$(sed -n 's/.*messages=\([0-9]*\).*/\1/p' <<< "$stats")
     size=$(sed -n 's/.*vsize=\([0-9]*\).*/\1/p' <<< "$stats")
+    # A refused login still prints "messages=0 vsize=0", with a non-zero exit
+    # (77 for a wrong password). Stop here with the error in the log (#416)
+    # instead of skipping the quota check and finding no folders later. A
+    # non-zero exit with mail counted is one folder the source would not
+    # report (old Exchange "Sync Issues" folders, for example): carry on.
+    if (( rc != 0 )) && { [[ ! "$size" =~ ^[1-9][0-9]*$ ]] || grep -qi 'authentication failed' "$dir/stats.err"; }; then
+        echo "Error: Could not read the source account (doveadm exit $rc)." >> "$log"
+        write_status "$rc" "$before" "$before" ""
+        exit 0
+    fi
+    rc=0
     if [[ "$quota" != "0" && "$size" =~ ^[0-9]+$ ]] && (( size > quota )); then
         write_status 70 "$before" "$before" "source_too_large:$size"
         exit 0

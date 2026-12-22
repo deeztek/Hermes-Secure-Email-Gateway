@@ -65,6 +65,10 @@ background jobs have enough memory for large mailboxes.
   Console shows a generic error page, instead of Lucee's page with its
   version, file paths and code. The full error is still logged; see System
   Logs, Logs Not Shown Here.
+- **Mail Import: a refused source login finished as ok** (#416). A run whose
+  source login fails now fails before copying anything, and Recent Runs shows
+  the source server's error (for example `Authentication failed`) instead of
+  ok with 0 messages.
 - **Link Guard: Follow redirects hardened.**
 - **Remote Syslog ignored DNS Resolver overrides.** `hermes_syslog` now uses
   Unbound, so a SIEM name with a local override resolves to the local

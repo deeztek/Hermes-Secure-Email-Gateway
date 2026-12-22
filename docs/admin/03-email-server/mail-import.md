@@ -184,6 +184,11 @@ Importing calendars and contacts.** once the mail part has finished.
 Two imports run at a time. Others wait their turn. A failed import keeps its
 source password so that **Run Now** can retry it, until you stop or delete it.
 
+If the source server refuses the login during a run, for example because the
+source password was changed, the run fails before anything is copied and
+**Recent Runs** shows the server's error, such as `Authentication failed`.
+Enter the new password with **Edit** and the import runs again.
+
 ## See imported folders in Nextcloud Mail
 
 Nextcloud Mail picks up new folders on its own, usually within 15 minutes for
