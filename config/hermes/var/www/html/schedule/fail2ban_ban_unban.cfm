@@ -97,6 +97,25 @@
                 )
             </cfquery>
 
+            <!--- Ban history for the dashboard chart (#431). fail2ban_ips holds
+                 current bans only; this row stays after the unban. --->
+            <cfquery name="logBan" datasource="hermes">
+                INSERT INTO fail2ban_ban_log (ip, jail, ban_source, ban_type, banned_at)
+                SELECT
+                    <cfqueryparam value="#url.ip#" cfsqltype="cf_sql_varchar">,
+                    <cfqueryparam value="#theJail#" cfsqltype="cf_sql_varchar">,
+                    <cfqueryparam value="#url.source#" cfsqltype="cf_sql_varchar">,
+                    <cfqueryparam value="#url.type#" cfsqltype="cf_sql_varchar">,
+                    NOW()
+                FROM DUAL
+                WHERE NOT EXISTS (
+                    SELECT 1 FROM fail2ban_ban_log
+                    WHERE ip = <cfqueryparam value="#url.ip#" cfsqltype="cf_sql_varchar">
+                    AND jail = <cfqueryparam value="#theJail#" cfsqltype="cf_sql_varchar">
+                    AND unbanned_at IS NULL
+                )
+            </cfquery>
+
         </cfif>
 
     <cfelseif url.action is "UNBAN">
@@ -114,6 +133,14 @@
         <cfif Len(jailOverride)>
             <cfset theJail = jailOverride>
         </cfif>
+
+        <!--- Close the ban in the history (#431) --->
+        <cfquery name="logUnban" datasource="hermes">
+            UPDATE fail2ban_ban_log SET unbanned_at = NOW()
+            WHERE ip = <cfqueryparam value="#url.ip#" cfsqltype="cf_sql_varchar">
+            AND jail = <cfqueryparam value="#theJail#" cfsqltype="cf_sql_varchar">
+            AND unbanned_at IS NULL
+        </cfquery>
 
         <!--- Delete ban record from database for this specific jail --->
         <cfquery name="deleteipaddress" datasource="hermes">

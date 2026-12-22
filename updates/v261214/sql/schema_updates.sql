@@ -161,6 +161,25 @@ UPDATE intrusion_prevention_jails SET port = NULL, config_synced = 0
  WHERE jail_name = 'authelia' AND port = 'http,https,9091';
 
 -- ---------------------------------------------------------------------
+-- Intrusion Prevention ban history (#431). fail2ban_ips holds current
+-- bans only, so the dashboard chart needs its own log. History starts
+-- at the upgrade; earlier bans cannot be recovered.
+-- FRESH-INSTALL: covered-by config/database/hermes_install.sql  same table
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `fail2ban_ban_log` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `ip` varchar(255) NOT NULL,
+  `jail` varchar(100) NOT NULL DEFAULT '',
+  `ban_source` varchar(255) DEFAULT '',
+  `ban_type` varchar(255) DEFAULT '',
+  `banned_at` datetime NOT NULL,
+  `unbanned_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_ban_log_banned_at` (`banned_at`),
+  KEY `idx_ban_log_ip_jail` (`ip`(64), `jail`, `unbanned_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
+-- ---------------------------------------------------------------------
 -- Aliases left behind by a deleted domain (#320). Until v261012 a mailbox
 -- domain could be deleted while it still had aliases; the rows stayed live
 -- in Postfix's alias lookup, and re-adding the domain brought them back.

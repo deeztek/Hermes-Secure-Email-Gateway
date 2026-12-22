@@ -51,7 +51,11 @@ Hermes and the page renders at all, the page is doing its job.
 | Link Guard Activity card (Pro)                               |
 |   Line chart + counts (Clean/Suspicious/Malicious/           |
 |   Invalid or expired; Blocked/Warned/Proceeded)              |
-|   Community: one line saying the charts are in Pro           |
++--------------------------------------------------------------+
+| Intrusion Prevention Activity card (Pro)                     |
+|   Bars stacked by jail + counts (bans, currently banned,     |
+|   repeat offenders, top 5 jails)                             |
+|   Community: one line replaces both Pro cards                |
 +--------------------------------------------------------------+
 | System Resources card                                        |
 |   CPU | Memory | Root FS | Data FS | Vmail FS | Nextcloud FS |
@@ -60,7 +64,7 @@ Hermes and the page renders at all, the page is doing its job.
 ```
 
 The cards that show live data (Messages Processed, Link Guard
-Activity and System Resources) poll their own JSON endpoints in the background; the rest
+Activity, Intrusion Prevention Activity and System Resources) poll their own JSON endpoints in the background; the rest
 of the page is rendered server-side once per load.
 
 ## Self-healing on first load
@@ -230,7 +234,29 @@ Clicks are kept for Link Guard's click retention (90 days by default),
 so the 30-day view is always complete.
 
 If Link Guard is not reachable, the card says so instead of showing an
-empty chart. On Community, one line replaces the card: "Link Guard and
+empty chart.
+
+## Intrusion Prevention Activity card (Pro)
+
+Shows bans over the selected period as bars stacked by jail, with the
+same period selector. Polls `api/get_ips_stats.cfm` on load and every
+60 seconds.
+
+| Row | Meaning |
+|---|---|
+| Bans | Bans that started in the period, in every jail |
+| Currently banned | Addresses banned right now (the Banned IPs list on [Intrusion Prevention](intrusion-prevention.md)) |
+| Repeat offenders | Addresses banned 3 or more times in the period |
+| Top jails | The 5 jails with the most bans in the period |
+| Most banned addresses | Up to 5 repeat offenders, most bans first |
+
+An address banned in several jails counts once per jail, so a manual
+ban in all jails counts as one ban per jail.
+
+The history behind this card starts at the v261214 upgrade; bans from
+before it are not shown. Ended bans are kept for 90 days.
+
+On Community, one line replaces both Pro cards: "Link Guard and
 Intrusion Prevention activity charts are available in Pro", with a
 link to System Settings to enter a serial number.
 
@@ -298,7 +324,8 @@ does not surface:
 | `config/hermes/var/www/html/admin/2/inc/get_system_*.cfm` | `hermes_commandbox` | Per-widget data fetchers |
 | `config/hermes/var/www/html/admin/2/api/get_system_resources.cfm` | `hermes_commandbox` | JSON endpoint for progress-ring auto-refresh |
 | `config/hermes/var/www/html/admin/2/api/get_message_stats.cfm` | `hermes_commandbox` | JSON endpoint for message-stats card |
-| `config/hermes/var/www/html/admin/2/inc/dashboard_pro_activity.cfm` | `hermes_commandbox` | Link Guard Activity card (Pro) or the Community line |
+| `config/hermes/var/www/html/admin/2/inc/dashboard_pro_activity.cfm` | `hermes_commandbox` | Link Guard and Intrusion Prevention Activity cards (Pro) or the Community line |
+| `config/hermes/var/www/html/admin/2/api/get_ips_stats.cfm` | `hermes_commandbox` | JSON endpoint for the Intrusion Prevention Activity card; reads `fail2ban_ban_log` and `fail2ban_ips` |
 | `config/hermes/var/www/html/admin/2/api/get_linkguard_stats.cfm` | `hermes_commandbox` | JSON endpoint for the Link Guard Activity card; calls `hermes_linkguard` `GET /api/stats` |
 | `/opt/hermes/scripts/get_uptime.sh`, `get_cpu_usage.sh`, `get_memory_usage.sh` | `hermes_commandbox` | Shell helpers invoked via `cfexecute` |
 | `/opt/hermes/updates/check_system_update.txt` | `hermes_commandbox` | Cache file written by `schedule/check_for_update.cfm`; read here |

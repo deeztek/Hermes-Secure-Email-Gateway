@@ -60,6 +60,13 @@ background jobs have enough memory for large mailboxes.
   cannot be reached, the card says so. On Community, one line says the
   Link Guard and Intrusion Prevention charts are available in Pro. (#430)
 
+- **Intrusion Prevention Activity chart (Pro).** A second new dashboard card
+  shows bans over time stacked by jail, how many addresses are banned now,
+  the top 5 jails, and repeat offenders (addresses banned 3 or more times
+  in the period). Hermes now keeps a history of bans, including ended
+  ones, for 90 days; before, an unban deleted the record. The history
+  starts with this upgrade. (#431)
+
 - **Mailbox delegates from another domain.** A delegate (Full Access, Send
   As) can now be a mailbox on any mailbox domain on this Hermes, not only
   the owner's domain. The Delegates dropdown groups mailboxes by domain,
@@ -172,6 +179,9 @@ What changes after the upgrade:
   instead of writing to the database themselves. The upgrade rewrites
   `config/<service>/etc/rsyslog.d/mysql.conf` for the four of them; the new
   files hold no database login. Lines are queued while `hermes_syslog` restarts.
+- **Ban history starts now** (#431). A new table, `fail2ban_ban_log`,
+  records each ban from the upgrade on. The Intrusion Prevention Activity
+  card is empty until the first ban after the upgrade.
 - **Leftover aliases are removed** (#320). Aliases whose domain no longer
   exists are deleted, and the three alias lookup files in
   `config/postfix-dkim/etc/postfix/` get the new query (only their `query`

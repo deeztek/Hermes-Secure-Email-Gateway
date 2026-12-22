@@ -72,5 +72,19 @@ LIMIT 10000
 </cfloop>
 <cfoutput>Syslog rows deleted: #syslogDeleted#</cfoutput><br>
 
+<!--- Ban history (#431): keep 90 days, the same as Link Guard's clicks. Open
+     bans (no unbanned_at) are kept however old they are. --->
+<cftry>
+<cfquery name="pruneBanLog" datasource="hermes" result="pruneBanLogResult">
+DELETE FROM fail2ban_ban_log
+WHERE banned_at < DATE_SUB(NOW(), INTERVAL 90 DAY)
+AND unbanned_at IS NOT NULL
+</cfquery>
+<cfoutput>Ban history rows deleted: #Val(pruneBanLogResult.recordcount)#</cfoutput><br>
+<cfcatch type="any">
+<cflog file="hermes" type="error" text="message_cleanup.cfm: ban history prune failed: #cfcatch.message#">
+</cfcatch>
+</cftry>
+
 <!--- Send Telemetry If Enabled --->
 <cfinclude template="/admin/2/inc/send_telemetry.cfm">

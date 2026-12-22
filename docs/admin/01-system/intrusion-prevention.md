@@ -106,7 +106,7 @@ The ban blocks only the web ports (80 and 443): the action jumps into `f2b-linkg
 
 ## Database schema
 
-Three tables in the `hermes` database carry IPS state. A fourth (`fail2ban_ips`) is shared with the manual ban/unban flow and the API notify script.
+Three tables in the `hermes` database carry IPS state. A fourth (`fail2ban_ips`) is shared with the manual ban/unban flow and the API notify script, and a fifth (`fail2ban_ban_log`) keeps the ban history.
 
 | Table | Role | Notes |
 |---|---|---|
@@ -114,6 +114,7 @@ Three tables in the `hermes` database carry IPS state. A fourth (`fail2ban_ips`)
 | `intrusion_prevention_jails` | One row per jail with display metadata + maxretry/findtime/bantime/enabled/config_synced | Includes the filter and action names that get baked into `jail.local` |
 | `intrusion_prevention_whitelist` | One row per IP/CIDR to ignore — three protected entries (`127.0.0.1/8`, `::1`, `172.16.0.0/12`) cannot be deleted | Whitelist rows render into the `ignoreip` directive of `[DEFAULT]` in `jail.local` |
 | `fail2ban_ips` | Live ban ledger — one row per (IP, jail) pair currently or recently banned | Written by `hermes-api-notify.sh` (automatic bans) or the CFML manual-ban handler (admin bans) |
+| `fail2ban_ban_log` | Ban history: one row per ban with `banned_at`, and `unbanned_at` once it ends | Written in the same places as `fail2ban_ips`; the row stays after the unban. Feeds the dashboard's Intrusion Prevention Activity card (Pro). Closed bans older than 90 days are deleted by the nightly `message_cleanup` job. History starts at v261214; earlier bans are not recoverable |
 
 The `config_synced` flag works the same way as on other pages: every write handler flips it to `0` and renders a yellow "Pending Changes" badge; **Apply Settings** runs the regen-and-reload sequence and flips it back to `1`. There is no incremental sync — every Apply rewrites the whole `jail.local` from scratch.
 
@@ -134,7 +135,7 @@ If any step fails, `ipSyncSuccess` stays `false`, the sync flags are **not** fli
 The master `enabled = 0` toggle does two things synchronously, before the redirect:
 
 1. Walks every enabled jail, runs `fail2ban-client status <jail>` to get the live banned IP list, then `fail2ban-client set <jail> unbanip <ip>` for each one. iptables drop rules are removed immediately.
-2. Truncates `fail2ban_ips` so the DB ledger matches the now-empty iptables state.
+2. Truncates `fail2ban_ips` so the DB ledger matches the now-empty iptables state, and marks every open ban in `fail2ban_ban_log` as ended.
 
 After that, Apply Settings rewrites `jail.local` with `enabled = false` on every jail and reloads fail2ban — meaning **no new bans will be created**, and any in-flight attacker is immediately ungated. This is the right behavior for an emergency "I locked myself out" scenario, but the price is loss of the entire current ban list. Re-enabling does not restore prior bans.
 

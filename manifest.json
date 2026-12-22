@@ -1,12 +1,12 @@
 {
   "version": "261214",
-  "generated": "2026-12-22T17:28:08Z",
+  "generated": "2026-12-22T17:53:53Z",
   "algorithm": "SHA-256",
   "templates": {
     "schedule/retention_policy_functions.cfm": "18527175ddad3b44df375e6731eb90b63342a8bd7c8990b8f3cd43160f15a1e2",
     "schedule/get_retention_status.cfm": "23e803627582603b8852f43bcc8ac52f629dc92a073f8ac8d3d9720c22dcaf2f",
     "schedule/acme_validate_ip.cfm": "715681cda86d0688e3abddf922e3c9f54f0ae6525852d417de85c935938eaf94",
-    "schedule/message_cleanup.cfm": "6a577e03468f79f6612be3ee6d0eb763a37f3530a0f6082884f01cbdb42a2e98",
+    "schedule/message_cleanup.cfm": "93d7b9d98d0238730423d2c623e1bc3bbcb30d28b7d0874c722e1c0d4c9f5bc9",
     "schedule/generate_smtp_sni.cfm": "07cb8658dbc06250764386333696bc7c7df63279c0eb85b5abce3a58f966252d",
     "admin/2/inc/license_check.cfm": "07585ba63546e088a1c9b96ba09ad07910f2f5320abc0d13563ca2be7afcdc49",
     "admin/2/inc/license_invalid.cfm": "b1bae5d155b92c9ff934103defd5a634e61a1cccf4a33cd076cbcaaf04eee819",
@@ -16,7 +16,7 @@
     "admin/2/inc/pro_milter_enforce.cfm": "fd53b7d8ececb5531e7f1c5c444fc3cca504b4039299cc7b731db56861e4df9a",
     "admin/2/view_remoteauth.cfm": "16477d15f6a645c76b7cc1be5258faafd514b1296b90e0bcff0559c21c7d60ce",
     "admin/2/edit_remoteauth_mapping.cfm": "a393326c6d64c7f6a0fa0c8fec0ca374edbe3e389006dabccfb7f2f5ca08753b",
-    "admin/2/view_intrusion_prevention.cfm": "006eaf8a1f02f462c2d1758f734a797c00ebbbd9b00e38c8562dc8d86f99c9d2",
+    "admin/2/view_intrusion_prevention.cfm": "f98bc8b373233b9f23bec4e9351ac2ca6fbb4bf1c675e6705f73822215cdc794",
     "admin/2/view_console_firewall.cfm": "404d7e3c2a4421d6a6cb4b03cd204da0ac71baae0588b3e7b811154157a1583e",
     "admin/2/view_system_certificates.cfm": "8c34f13b9d0e9cad8cc9c239c6befad2aaa6112ab5b1d5ba6d2950744a31ae51",
     "admin/2/view_disclaimers.cfm": "e19606583321b2dfff7fec238e4e301d1be61f1b3191a233c026d38e6bfb1692",
@@ -35,8 +35,9 @@
     "admin/2/inc/syslog_forward_action.cfm": "1aa7a28ad4e70b417e7bfc49a00729b0292070b40133f7e1ad028ff49add0ad9",
     "admin/2/inc/syslog_forward_card.cfm": "b2d6ffae5739fea738a52080494938e0d8b05921136ac102b88c40ca16eefabe",
     "admin/2/inc/syslog_forward_write.cfm": "738740e2cdf2d24dfe1f201db724ed5d9b8980617475d11046f0da1ad6d4556c",
-    "admin/2/inc/dashboard_pro_activity.cfm": "916305779b8042a04059ce872506b25d4f3c7e8476529a2a16963e4508f2c720",
-    "admin/2/api/get_linkguard_stats.cfm": "75d90732302ebed63194bf5b6570c0b2aad10b3c4b0da53e496498209517e4db"
+    "admin/2/inc/dashboard_pro_activity.cfm": "70c6b84e0fa4b673ee2a49a7011344d6c1d2847a2c02071684f9aa4035862d8d",
+    "admin/2/api/get_linkguard_stats.cfm": "75d90732302ebed63194bf5b6570c0b2aad10b3c4b0da53e496498209517e4db",
+    "admin/2/api/get_ips_stats.cfm": "af7cf7856ef2d615aa9a06c3decd1042d20e6bca2710e85f97d2cf5ab600031e"
   },
-  "fingerprint": "4f896b6cab7860f0ca6d462a8a10e3f357fefa709c94757fe5ea832e0651ec18"
+  "fingerprint": "756f7fe7499e88785a7dabce3de9b3e8ce50c27511eb304cac7b1dabb94968ac"
 }

@@ -47,6 +47,14 @@
                     </cfcatch>
                     </cftry>
 
+                    <!--- Close the ban in the history (#431) --->
+                    <cfquery name="logUnban" datasource="hermes">
+                        UPDATE fail2ban_ban_log SET unbanned_at = NOW()
+                        WHERE ip = <cfqueryparam value="#ipToUnban#" cfsqltype="cf_sql_varchar">
+                        AND jail = <cfqueryparam value="#jailToUnban#" cfsqltype="cf_sql_varchar">
+                        AND unbanned_at IS NULL
+                    </cfquery>
+
                     <!--- Remove entry for this IP+jail from database --->
                     <cfquery name="deleteIP" datasource="hermes">
                         DELETE FROM fail2ban_ips
@@ -72,6 +80,13 @@
                         </cfcatch>
                         </cftry>
                     </cfloop>
+
+                    <!--- Close the IP's bans in the history (#431) --->
+                    <cfquery name="logUnban" datasource="hermes">
+                        UPDATE fail2ban_ban_log SET unbanned_at = NOW()
+                        WHERE ip = <cfqueryparam value="#ipToUnban#" cfsqltype="cf_sql_varchar">
+                        AND unbanned_at IS NULL
+                    </cfquery>
 
                     <!--- Remove ALL entries for this IP from database --->
                     <cfquery name="deleteIP" datasource="hermes">

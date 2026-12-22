@@ -287,6 +287,11 @@ $(document).ready(function() {
                     </cftry>
                 </cfloop>
 
+                <!--- Close every open ban in the history (#431) --->
+                <cfquery name="logUnbanAll" datasource="hermes">
+                    UPDATE fail2ban_ban_log SET unbanned_at = NOW() WHERE unbanned_at IS NULL
+                </cfquery>
+
                 <!--- Clear all entries from fail2ban_ips table --->
                 <cfquery name="clearBannedIPs" datasource="hermes">
                     DELETE FROM fail2ban_ips

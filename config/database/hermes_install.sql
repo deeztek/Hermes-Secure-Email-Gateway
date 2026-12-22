@@ -739,6 +739,20 @@ CREATE TABLE IF NOT EXISTS `fail2ban_ips` (
   PRIMARY KEY (`id`,`ip`)
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_general_ci;
 
+-- -------- fail2ban_ban_log (ban history for the dashboard chart, #431) --------
+CREATE TABLE IF NOT EXISTS `fail2ban_ban_log` (
+  `id` int(11) NOT NULL AUTO_INCREMENT,
+  `ip` varchar(255) NOT NULL,
+  `jail` varchar(100) NOT NULL DEFAULT '',
+  `ban_source` varchar(255) DEFAULT '',
+  `ban_type` varchar(255) DEFAULT '',
+  `banned_at` datetime NOT NULL,
+  `unbanned_at` datetime DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  KEY `idx_ban_log_banned_at` (`banned_at`),
+  KEY `idx_ban_log_ip_jail` (`ip`(64), `jail`, `unbanned_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_520_ci;
+
 -- fetchmail: classified `drop` (omitted entirely; schema_updates.sql may also DROP IF EXISTS)
 -- -------- file_rule_components                 [seed] --------
 CREATE TABLE IF NOT EXISTS `file_rule_components` (

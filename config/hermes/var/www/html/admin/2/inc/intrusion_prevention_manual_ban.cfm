@@ -74,6 +74,26 @@
                                     WHERE ip = <cfqueryparam value="#form.ban_ip#" cfsqltype="cf_sql_varchar">
                                     AND jail = <cfqueryparam value="#getJailsToBan.jail_name#" cfsqltype="cf_sql_varchar">
                                 </cfquery>
+                                <!--- Ban history (#431): the notify call above normally
+                                     logged this ban as AUTOMATIC; mark it as an admin
+                                     ban, or log it if that call has not arrived. --->
+                                <cfquery name="markBanLog" datasource="hermes" result="markBanLogResult">
+                                    UPDATE fail2ban_ban_log
+                                    SET ban_type = 'MANUAL', ban_source = 'ADMIN'
+                                    WHERE ip = <cfqueryparam value="#form.ban_ip#" cfsqltype="cf_sql_varchar">
+                                    AND jail = <cfqueryparam value="#getJailsToBan.jail_name#" cfsqltype="cf_sql_varchar">
+                                    AND unbanned_at IS NULL
+                                </cfquery>
+                                <cfif Val(markBanLogResult.recordcount) EQ 0>
+                                    <cfquery name="insertBanLog" datasource="hermes">
+                                        INSERT INTO fail2ban_ban_log (ip, jail, ban_source, ban_type, banned_at)
+                                        VALUES (
+                                            <cfqueryparam value="#form.ban_ip#" cfsqltype="cf_sql_varchar">,
+                                            <cfqueryparam value="#getJailsToBan.jail_name#" cfsqltype="cf_sql_varchar">,
+                                            'ADMIN', 'MANUAL', NOW()
+                                        )
+                                    </cfquery>
+                                </cfif>
                                 <cfset banSuccessCount = banSuccessCount + 1>
                             <cfelse>
                                 <cfset ArrayAppend(banErrors, "#getJailsToBan.display_name#: #banResult#")>
