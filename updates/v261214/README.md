@@ -55,6 +55,7 @@ background jobs have enough memory for large mailboxes.
 
 ## Bug fixes
 
+- **Link Guard: Follow redirects hardened.**
 - **Remote Syslog ignored DNS Resolver overrides.** `hermes_syslog` now uses
   Unbound, so a SIEM name with a local override resolves to the local
   address. The DNS Resolver buttons are renamed Apply Forwarders & Restart

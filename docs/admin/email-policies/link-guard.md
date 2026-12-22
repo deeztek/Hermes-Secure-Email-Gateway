@@ -92,7 +92,7 @@ Changes on this card apply immediately; there is no separate Save. The `flag_clo
 
 Off by default. When **Follow redirects** (`follow_redirects`) is on, Link Guard follows a link's redirects when it is clicked and checks the real destination, so a link on a trusted-looking host that redirects to a phishing site is caught. A link that only warned is blocked if its real destination turns out to be malicious.
 
-This is the only part of Link Guard that connects to the link's site. It is limited to ordinary web addresses on the internet (it never connects to internal or private addresses), downloads no page content, and stops after `follow_max_hops` redirects (5 by default). Each uncached click that is followed takes a little longer. If the redirects cannot be followed, the link keeps the result it already had; a click is never blocked because following failed.
+This is the only part of Link Guard that connects to the link's site. It is limited to ordinary web addresses on the internet (it never connects to internal or private addresses), sends no cookies or credentials, and stops after `follow_max_hops` redirects (5 by default). Each uncached click that is followed takes a little longer. If the redirects cannot be followed, the link keeps the result it already had; a click is never blocked because following failed.
 
 With Follow redirects off, Link Guard never connects to the link's site.
 
