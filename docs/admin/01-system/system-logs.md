@@ -178,7 +178,13 @@ Shown Here**, with the commands below. Run them on the Hermes host over SSH.
 | Dovecot debug log | `docker exec hermes_dovecot tail -n 200 /logs/dovecot-debug.log` |
 | Authelia `debug` and `trace` lines, except successful logins | `docker exec hermes_authelia tail -n 200 /logs/authelia.log` |
 | Nginx requests for images, scripts, stylesheets and fonts | `docker exec hermes_nginx tail -n 200 /var/log/nginx/hermes_access.log` |
-| Lucee application logs | under the Lucee server home on the Data tier |
+| Lucee errors (the console's own page errors) | `docker exec hermes_commandbox tail -n 200 /serverhome/WEB-INF/lucee-server/context/logs/exception.log` |
+
+A page that does not exist shows a Hermes "Page not found" page (404). A page
+error shows Lucee's detailed error in the Admin Console only. Everywhere else,
+including the User Console and the password reset pages, it shows a generic
+"Something went wrong" page (500), so visitors never see file paths or code.
+The full error is always in `exception.log` above.
 
 The full, unmasked lines stay in the files. Dovecot's and Authelia's logs are
 also mounted into `hermes_fail2ban` at `/remotelogs/...`; that is a

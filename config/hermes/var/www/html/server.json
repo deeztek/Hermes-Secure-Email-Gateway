@@ -30,5 +30,9 @@
         "debug":true,
         "cfengine":"lucee@6.2.9+4",
         "serverHomeDirectory":"/serverhome"
+    },
+    "env":{
+        "cfconfig_missingErrorTemplate":"/error/missing.cfm",
+        "cfconfig_generalErrorTemplate":"/error/general.cfm"
     }
 }

@@ -60,6 +60,11 @@ background jobs have enough memory for large mailboxes.
 
 ## Bug fixes
 
+- **Missing pages showed Lucee's error page** (#317). A missing `.cfm` now
+  shows a Hermes "Page not found" page, and a page error outside the Admin
+  Console shows a generic error page, instead of Lucee's page with its
+  version, file paths and code. The full error is still logged; see System
+  Logs, Logs Not Shown Here.
 - **Link Guard: Follow redirects hardened.**
 - **Remote Syslog ignored DNS Resolver overrides.** `hermes_syslog` now uses
   Unbound, so a SIEM name with a local override resolves to the local
