@@ -322,6 +322,10 @@ Same as above: baseline + per-release. Use auto-assigned IDs (omit the `id` colu
 
 `UPDATE ... WHERE value = '<old-default>'` only in `updates/v<DATE>/sql/schema_updates.sql`. The `WHERE` clause preserves admin customizations. Also update `hermes_install.sql` baseline to the new default for fresh installs.
 
+### "I'm changing the schedule of a shipped Ofelia job."
+
+Admins can edit schedules on the Scheduled Tasks page (#343), so treat `ofelia_jobs.schedule` as a customizable default: `UPDATE ofelia_jobs SET schedule = '<new>' WHERE job_name = '<job>' AND schedule = '<shipped value>'` in the per-release SQL, matching the stored value exactly (some seed rows carry a leading space). Update the baseline and `config/ofelia/config.ini` too; `scripts/check_ofelia_seed_drift.sh` compares those two.
+
 ### "I rotated an encryption key and need to re-encrypt rows."
 
 Per-release `updates/v<DATE>/cfml/reencrypt-foo.cfm`. Pure SQL can't reach the encryption key. Inside the script, check whether each row is already at the new format before re-encrypting.

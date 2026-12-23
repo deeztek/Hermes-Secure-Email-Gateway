@@ -91,6 +91,15 @@ background jobs have enough memory for large mailboxes.
   summary per message, for 1, 4 or 24 hours, then turns itself off. Link
   addresses are never logged. (#333)
 
+- **Edit task schedules.** On the Scheduled Tasks page each schedule has an
+  edit button: run a task every so many seconds, minutes or hours, daily at a
+  time, or hourly at a minute. The change applies straight away. Intervals are
+  at least 1 minute (5 minutes for directory sync and Nextcloud background
+  jobs) and at most 24 hours. The malware feed refresh is still set on the
+  Malware Feeds page. Upgrades keep schedules you changed. See
+  [Scheduled Tasks](https://github.com/deeztek/Hermes-Secure-Email-Gateway/blob/main/docs/admin/01-system/scheduled-tasks.md#edit-schedule).
+  (#343)
+
 ## Bug fixes
 
 - **Missing pages showed Lucee's error page** (#317). A missing `.cfm` now

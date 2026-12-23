@@ -188,7 +188,7 @@ The DataTable renders one row per `ofelia_jobs` row.
 | **Name** | The display-friendly name (text between the quotes in `job_name`) |
 | **Purpose** | `ofelia_jobs.description`, what the job is for, written for someone deciding whether to touch it. An operator-added job with no description reads *No description recorded*. Added v260929 |
 | **Type** | The `type` category tag |
-| **Schedule** | Humanized form — `@every 60s` becomes "Every 60 seconds", `0 30 04 * * *` becomes "Daily at 04:30", `0 0 02 * * *` becomes "Daily at 02:00", and so on. Hover for the raw cron expression (commit `8e954d1d`). Anything the humanizer can't cleanly parse falls through to the raw string. |
+| **Schedule** | Humanized form — `@every 60s` becomes "Every 60 seconds", `0 30 04 * * *` becomes "Daily at 04:30", `0 0 02 * * *` becomes "Daily at 02:00", and so on. Hover for the raw cron expression (commit `8e954d1d`). Anything the humanizer can't cleanly parse falls through to the raw string. The edit button next to it changes the schedule (see [Edit schedule](#edit-schedule)) |
 | **Container** | Target container (`hermes_commandbox`, `hermes_dmarc`, `hermes_mail_filter`, ...) |
 | **Command** | The literal command Ofelia runs |
 | **Status** | Bootstrap-switch toggle (Enabled / Disabled), AJAX-driven |
@@ -227,6 +227,52 @@ happen rather than reciting the same four consequences whatever you
 clicked. The backend trusts the request. Admins with web access already have the means to
 disable everything via direct SQL if they want to. The prompt is a
 guard against an accidental click, not an authorization gate.
+
+## Edit schedule
+
+Added v261214 (#343). The button next to a schedule opens a dialog with
+three choices, the only shapes Hermes ships:
+
+| Choice | Stored as | Example |
+|---|---|---|
+| **Every** a number of seconds, minutes or hours | `@every <n><s, m or h>` | `@every 15m` |
+| **Daily at** a time (HH:MM, server time) | `0 <MM> <HH> * * *` | `0 30 02 * * *` |
+| **Hourly at minute** | `0 <MM> * * * *` | `0 15 * * * *` |
+
+There is no free-text field. The browser sends the choice and the
+numbers, and `inc/save_ofelia_schedule_action.cfm` builds the schedule
+string itself, so nothing typed in the dialog reaches `config.ini`
+except digits it has checked. A save then goes through the same path as
+the toggle: it updates `ofelia_jobs.schedule`, re-renders `config.ini`,
+restarts `hermes_ofelia` and puts the old schedule back if the render
+fails. Saving an unchanged schedule does nothing.
+
+Limits, enforced on the server:
+
+| Limit | Value |
+|---|---|
+| Shortest interval | 60 seconds; 5 minutes for `hermes-directory-sync` and `hermes-nextcloud-cron` |
+| Longest interval | 24 hours (use **Daily at** for once a day) |
+| Hour, minute | 0 to 23, 0 to 59 |
+
+Some rows cannot be edited here:
+
+- `hermes-fangfrisch-refresh` shows a link to **Malware Feeds**, which
+  owns that schedule (it also stores it in `parameters2.refresh_interval`).
+- A schedule in any other form, for example a weekly cron entered in
+  the database by hand, shows its raw value and *Set outside the
+  console; not editable here*. Change it the way it was set.
+
+Changing the schedule of a job on the critical list (see the toggle
+above) asks for confirmation first, with the same reason.
+
+Some seed rows store their cron schedule with a leading space
+(`' 0 30 01 * * *'`). A daily or hourly edit keeps it, so the row looks
+the same as before apart from the time.
+
+**Upgrades keep your schedule.** A release that changes a shipped
+schedule updates a row only while it still holds the shipped value; a
+schedule you changed is left alone.
 
 ## Apply Schedule
 
@@ -349,10 +395,8 @@ it to `ofelia_jobs` directly via SQL and the regen will pick it up.
 
 ## Future work
 
-- **Inline schedule editing** — today, schedule + command edits happen
-  on feature-specific pages (e.g., the Malware Feeds settings page edits
-  `hermes-fangfrisch-refresh`'s schedule). A "create new job" and inline
-  edit on this page is planned for a later release.
+- **Command editing and new jobs**: schedules are editable here since
+  v261214; commands and adding a job are not.
 - **External job triggers via API** — issues #222 (Hermes Internal API)
   and #223 (API tokens) will eventually let external systems POST to
   `/api/scheduled-tasks/<name>/run` with a token, replacing the

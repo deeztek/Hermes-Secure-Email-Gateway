@@ -79,88 +79,9 @@ do NOT write here — enable/disable/edit is future tier work.
     ORDER BY type, job_name
 </cfquery>
 
-<!--- Converts Ofelia schedule strings into human-readable form.
-     Ofelia accepts either cron-style (6 fields: sec min hr dom mon dow)
-     or @every <duration>. Anything we can't cleanly humanize falls
-     through to the raw string. --->
-<cfscript>
-    function humanizeOfeliaSchedule(rawSched) {
-        var s = trim(rawSched);
-        if (s eq "") return "—";
-
-        // @every <duration>  -> "Every N <unit>"
-        if (reFindNoCase("^@every\s+", s)) {
-            var dur = trim(replaceNoCase(s, "@every", "", "one"));
-            var m = reFind("^(\d+)([smhd])$", dur, 1, true);
-            if (isStruct(m) and arrayLen(m.pos) gte 3 and m.pos[1] gt 0) {
-                var n = val(mid(dur, m.pos[2], m.len[2]));
-                var unit = mid(dur, m.pos[3], m.len[3]);
-                var unitName = "";
-                switch (unit) {
-                    case "s": unitName = (n eq 1) ? "second" : "seconds"; break;
-                    case "m": unitName = (n eq 1) ? "minute" : "minutes"; break;
-                    case "h": unitName = (n eq 1) ? "hour"   : "hours";   break;
-                    case "d": unitName = (n eq 1) ? "day"    : "days";    break;
-                }
-                if (n eq 1) return "Every " & unitName;
-                return "Every " & n & " " & unitName;
-            }
-            return "Every " & dur;
-        }
-
-        // 6-field cron: sec min hr dom mon dow
-        var fields = listToArray(reReplace(s, "\s+", " ", "ALL"), " ");
-        if (arrayLen(fields) eq 6) {
-            var secF = fields[1];
-            var minF = fields[2];
-            var hrF  = fields[3];
-            var domF = fields[4];
-            var monF = fields[5];
-            var dowF = fields[6];
-
-            var allStars = (domF eq "*" and monF eq "*");
-            var numericTime = (isNumeric(secF) and isNumeric(minF) and isNumeric(hrF));
-
-            if (allStars and dowF eq "*" and numericTime) {
-                return "Daily at " & numberFormat(val(hrF), "00") & ":" & numberFormat(val(minF), "00");
-            }
-
-            if (allStars and dowF neq "*" and numericTime) {
-                var dowNames = {
-                    "0": "Sunday", "1": "Monday", "2": "Tuesday",
-                    "3": "Wednesday", "4": "Thursday", "5": "Friday",
-                    "6": "Saturday"
-                };
-                if (structKeyExists(dowNames, dowF)) {
-                    return dowNames[dowF] & "s at " &
-                        numberFormat(val(hrF), "00") & ":" & numberFormat(val(minF), "00");
-                }
-            }
-
-            if (domF neq "*" and monF eq "*" and dowF eq "*" and
-                isNumeric(domF) and numericTime) {
-                return "Monthly on day " & domF & " at " &
-                    numberFormat(val(hrF), "00") & ":" & numberFormat(val(minF), "00");
-            }
-        }
-
-        // 5-field cron (no seconds): min hr dom mon dow
-        if (arrayLen(fields) eq 5) {
-            var minF5 = fields[1];
-            var hrF5  = fields[2];
-            var domF5 = fields[3];
-            var monF5 = fields[4];
-            var dowF5 = fields[5];
-            if (domF5 eq "*" and monF5 eq "*" and dowF5 eq "*"
-                and isNumeric(minF5) and isNumeric(hrF5)) {
-                return "Daily at " & numberFormat(val(hrF5), "00") & ":" & numberFormat(val(minF5), "00");
-            }
-        }
-
-        // Fallback to raw
-        return s;
-    }
-</cfscript>
+<!--- Schedule parsing, building, floors and the human-readable form (#343).
+     Shared with inc/save_ofelia_schedule_action.cfm. --->
+<cfinclude template="./inc/ofelia_schedule_functions.cfm">
 
 <cfquery name="getLastRuns" datasource="hermes">
     SELECT job_name, MAX(triggered_at) AS last_run_at
@@ -180,10 +101,11 @@ do NOT write here — enable/disable/edit is future tier work.
   <p class="mb-1">Hermes uses <strong>Ofelia</strong> to run periodic maintenance jobs (certificate renewal, quarantine notifications, DMARC reports, intrusion-prevention validation, etc.). This page lists every job in the <code>ofelia_jobs</code> table and lets you trigger a one-off run on demand.</p>
   <ul class="mb-1">
     <li><strong>Status toggle</strong> &mdash; flip the switch to enable/disable a job. Changes are written to <code>ofelia_jobs.active</code> and <code>/etc/ofelia/config.ini</code> is regenerated and <code>hermes_ofelia</code> is restarted immediately. <span class="badge bg-success">Enabled</span> jobs run on schedule; <span class="badge bg-secondary">Disabled</span> jobs stay in the config (commented out) but are skipped by Ofelia.</li>
+    <li><strong>Edit schedule</strong>: the button next to a schedule changes when the task runs: <strong>Every</strong> a number of seconds, minutes or hours, <strong>Daily at</strong> a time, or <strong>Hourly at</strong> a minute. The change applies straight away, the same way as the toggle.</li>
     <li><strong>Run Now</strong> &mdash; executes the job's command immediately, independent of the schedule. Works for both enabled and disabled jobs.</li>
     <li><strong>Last Run</strong> &mdash; shows the most recent <strong>manually-triggered</strong> run from this page. Ofelia's own scheduled executions are not recorded here.</li>
   </ul>
-  <p class="mb-0"><small>Schedule/command editing lives on a few feature-specific pages (e.g., the Malware Feeds settings page edits the <code>hermes-fangfrisch-refresh</code> schedule). Inline schedule edits and create-new controls on this page are future work.</small></p>
+  <p class="mb-0"><small>The <code>hermes-fangfrisch-refresh</code> schedule is set on the Malware Feeds page. Commands and new tasks are not edited here.</small></p>
 </div>
 
 <!-- Jobs table -->
@@ -239,8 +161,24 @@ do NOT write here — enable/disable/edit is future tier work.
                 </cfif>
               </td>
               <td><small>#HTMLEditFormat(type)#</small></td>
-              <td>
-                <span title="Raw: #HTMLEditFormat(schedule)#">#HTMLEditFormat(humanizeOfeliaSchedule(schedule))#</span>
+              <td class="text-nowrap">
+                <cfset sp = parseOfeliaSchedule(schedule)>
+                <span class="sched-human" title="Raw: #HTMLEditFormat(schedule)#">#HTMLEditFormat(humanizeOfeliaSchedule(schedule))#</span>
+                <cfif StructKeyExists(ofeliaScheduleOwners, displayName)>
+                  <br><small class="text-muted">Set on the <a href="#ofeliaScheduleOwners[displayName].page#">#HTMLEditFormat(ofeliaScheduleOwners[displayName].label)#</a> page</small>
+                <cfelseif sp.shape EQ "other">
+                  <br><small class="text-muted">Set outside the console; not editable here</small>
+                <cfelse>
+                  <button type="button" class="btn btn-sm btn-outline-secondary ms-1 edit-schedule-btn"
+                          title="Change when this task runs"
+                          data-job-name="#HTMLEditFormat(job_name)#"
+                          data-display-name="#HTMLEditFormat(displayName)#"
+                          data-shape="#sp.shape#" data-n="#sp.n#" data-unit="#sp.unit#"
+                          data-hh="#sp.hh#" data-mm="#sp.mm#"
+                          data-floor="#ofeliaFloorSeconds(displayName)#">
+                    <i class="fas fa-edit"></i>
+                  </button>
+                </cfif>
               </td>
               <td>#HTMLEditFormat(container)#</td>
               <td><small style="word-break: break-all;"><code>#HTMLEditFormat(command)#</code></small></td>
@@ -285,6 +223,48 @@ do NOT write here — enable/disable/edit is future tier work.
       </table>
       </div>
     </cfif>
+  </div>
+</div>
+
+<!-- Edit schedule modal (#343) -->
+<div class="modal fade" id="editScheduleModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="fas fa-clock me-2"></i>Schedule: <code id="esName"></code></h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <div class="modal-body">
+        <div class="form-check mb-2">
+          <input class="form-check-input es-shape" type="radio" name="esShape" id="esShapeInterval" value="interval">
+          <label class="form-check-label" for="esShapeInterval"><strong>Every</strong></label>
+          <div class="d-flex gap-2 mt-1">
+            <input type="number" class="form-control form-control-sm" id="esN" min="1" max="999999" step="1" style="width:7rem">
+            <select class="form-select form-select-sm" id="esUnit" style="width:9rem">
+              <option value="s">seconds</option>
+              <option value="m">minutes</option>
+              <option value="h">hours</option>
+            </select>
+          </div>
+        </div>
+        <div class="form-check mb-2">
+          <input class="form-check-input es-shape" type="radio" name="esShape" id="esShapeDaily" value="daily">
+          <label class="form-check-label" for="esShapeDaily"><strong>Daily at</strong> (HH:MM, server time)</label>
+          <div class="mt-1"><input type="time" class="form-control form-control-sm" id="esTime" style="width:9rem"></div>
+        </div>
+        <div class="form-check mb-3">
+          <input class="form-check-input es-shape" type="radio" name="esShape" id="esShapeHourly" value="hourly">
+          <label class="form-check-label" for="esShapeHourly"><strong>Hourly at minute</strong></label>
+          <div class="mt-1"><input type="number" class="form-control form-control-sm" id="esMinute" min="0" max="59" step="1" style="width:7rem"></div>
+        </div>
+        <small class="text-muted" id="esFloorNote"></small>
+        <div class="alert alert-danger mt-3 mb-0 d-none" id="esError"></div>
+      </div>
+      <div class="modal-footer">
+        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+        <button type="button" class="btn btn-primary" id="esSave"><i class="fas fa-save me-1"></i>Save</button>
+      </div>
+    </div>
   </div>
 </div>
 
@@ -435,6 +415,81 @@ do NOT write here — enable/disable/edit is future tier work.
       // any of the eight log volumes this one covers.
       'hermes-service-log-rotate'
     ];
+
+    // Edit schedule (#343). The server rebuilds and validates the schedule
+    // from these fields; the checks here only save a round trip.
+    var esBtn = null;
+    function esFloorText(sec) {
+      if (sec % 3600 === 0) return (sec / 3600) + (sec === 3600 ? ' hour' : ' hours');
+      if (sec % 60 === 0) return (sec / 60) + (sec === 60 ? ' minute' : ' minutes');
+      return sec + ' seconds';
+    }
+    function esShowError(msg) { $('#esError').text(msg).removeClass('d-none'); }
+    $('#scheduledTasksTable').on('click', '.edit-schedule-btn', function() {
+      esBtn = $(this);
+      var d = esBtn.data();
+      $('#esName').text(d.displayName);
+      $('#esError').addClass('d-none').text('');
+      $('#esN').val(d.shape === 'interval' ? d.n : '');
+      $('#esUnit').val(d.shape === 'interval' ? d.unit : 'm');
+      var hh = (d.hh === '' ? 2 : d.hh), mm = (d.mm === '' ? 0 : d.mm);
+      $('#esTime').val(String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'));
+      $('#esMinute').val(d.shape === 'hourly' ? d.mm : '');
+      $('input[name=esShape][value=' + d.shape + ']').prop('checked', true);
+      $('#esFloorNote').text('Shortest interval for this task: ' + esFloorText(Number(d.floor)) + '. Longest: 24 hours.');
+      bootstrap.Modal.getOrCreateInstance(document.getElementById('editScheduleModal')).show();
+    });
+    $('#esN, #esUnit').on('focus change', function() { $('#esShapeInterval').prop('checked', true); });
+    $('#esTime').on('focus change', function() { $('#esShapeDaily').prop('checked', true); });
+    $('#esMinute').on('focus change', function() { $('#esShapeHourly').prop('checked', true); });
+    $('#esSave').on('click', function() {
+      if (!esBtn) return;
+      var d = esBtn.data();
+      var shape = $('input[name=esShape]:checked').val();
+      var payload = { job_name: d.jobName, shape: shape };
+      var label = '';
+      $('#esError').addClass('d-none');
+      if (shape === 'interval') {
+        var n = $('#esN').val(), unit = $('#esUnit').val();
+        if (!/^[0-9]{1,6}$/.test(n)) { esShowError('Enter a whole number.'); return; }
+        var sec = Number(n) * ({ s: 1, m: 60, h: 3600 })[unit];
+        if (sec < Number(d.floor)) { esShowError('This task can run at most every ' + esFloorText(Number(d.floor)) + '.'); return; }
+        if (sec > 86400) { esShowError('An interval can be at most 24 hours. Use Daily at for a daily run.'); return; }
+        payload.n = n; payload.unit = unit;
+        label = 'every ' + n + ' ' + $('#esUnit option:selected').text();
+      } else if (shape === 'daily') {
+        var t = $('#esTime').val();
+        if (!/^[0-9]{2}:[0-9]{2}$/.test(t)) { esShowError('Enter a time as HH:MM.'); return; }
+        payload.hh = t.split(':')[0]; payload.mm = t.split(':')[1];
+        label = 'daily at ' + t;
+      } else if (shape === 'hourly') {
+        var mi = $('#esMinute').val();
+        if (!/^[0-9]{1,2}$/.test(mi) || Number(mi) > 59) { esShowError('Enter a minute from 0 to 59.'); return; }
+        payload.mm = mi;
+        label = 'hourly at minute ' + String(mi).padStart(2, '0');
+      } else {
+        esShowError('Choose Every, Daily at or Hourly at.'); return;
+      }
+      // Same confirmation list as disabling: these tasks protect the system.
+      if (criticalJobs.indexOf(d.displayName) !== -1) {
+        var why = criticalReasons[d.displayName] || 'this task is core to Hermes operation';
+        if (!confirm('Run ' + d.displayName + ' ' + label + '?\n\nIf this task stops running, ' + why + '.')) return;
+      }
+      var $save = $(this).prop('disabled', true);
+      $.post('./inc/save_ofelia_schedule_action.cfm', payload)
+        .done(function(data) {
+          if (data && data.success) {
+            esBtn.closest('td').find('.sched-human').text(data.human).attr('title', 'Raw: ' + data.schedule);
+            esBtn.data({ shape: shape, n: payload.n || '', unit: payload.unit || '',
+                         hh: payload.hh !== undefined ? Number(payload.hh) : '', mm: payload.mm !== undefined ? Number(payload.mm) : '' });
+            bootstrap.Modal.getOrCreateInstance(document.getElementById('editScheduleModal')).hide();
+          } else {
+            esShowError((data && data.error) || 'The schedule was not saved.');
+          }
+        })
+        .fail(function() { esShowError('The schedule was not saved: the server did not answer.'); })
+        .always(function() { $save.prop('disabled', false); });
+    });
 
     // Enable/disable toggle handler
     $('#scheduledTasksTable').on('change', '.job-toggle', function() {
