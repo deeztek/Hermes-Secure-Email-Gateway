@@ -248,6 +248,11 @@ config/nginx/etc/nginx/sites-enabled/*
 # redirect on every upgrade (#256-class drift).
 config/nginx/etc/nginx/snippets/auth.conf
 
+# Nextcloud Office nginx paths (#423). Written per host by scripts/office.sh
+# from config/hermes/opt/hermes/templates/nginx-office.conf; present only
+# while Office is on.
+config/nginx/etc/nginx/snippets/office.conf
+
 # CFML write-time backups (each generate_*.cfm copies the live file to
 # <name>.HERMES before re-rendering). Canonical templates live separately
 # at config/hermes/opt/hermes/conf_files/ and config/hermes/opt/hermes/templates/.

@@ -615,8 +615,12 @@ nc_upgrade_if_needed() {
     # version; re-enable them after upgrade. Mirrors the rehydrate loop
     # in scripts/test_nc_integration.sh.
     log "  Rehydrating Hermes-required NC apps..."
-    local app
-    for app in user_oidc mail twofactor_totp twofactor_backupcodes external; do
+    local app nc_apps=(user_oidc mail twofactor_totp twofactor_backupcodes external)
+    # Nextcloud Office (#423): an upgrade can disable richdocuments too.
+    if office_enabled; then
+        nc_apps+=(richdocuments)
+    fi
+    for app in "${nc_apps[@]}"; do
         if docker exec -u www-data hermes_nextcloud php /var/www/html/occ app:enable "$app" >> "$LOG_FILE" 2>&1; then
             log "    enabled: ${app} ✓"
         else
@@ -854,6 +858,14 @@ registry_for_remote() {
 # itself resolves duplicates.
 env_get() {
     grep -E "^$1=" "$2" 2>/dev/null | tail -1 | cut -d= -f2-
+}
+
+# True when the operator turned on Nextcloud Office (#423): "office" is one
+# of the comma-separated COMPOSE_PROFILES in .env.
+office_enabled() {
+    local p
+    p=",$(env_get COMPOSE_PROFILES "${HERMES_ROOT}/.env" | tr -d ' \r'),"
+    [[ "$p" == *",office,"* ]]
 }
 
 # Set a single key in .env, preserving every other line. Appends if absent.
@@ -1315,6 +1327,24 @@ phase4_finalize() {
     # manual occ step required after pulling a release that includes an
     # NC bump.
     nc_upgrade_if_needed
+
+    # Nextcloud Office (#423). Only when the operator turned it on. Re-applies
+    # the Collabora container, the nginx Office paths and the richdocuments
+    # settings, which a Nextcloud upgrade or a new pinned Collabora tag can
+    # leave out of step. Non-fatal: Office is optional.
+    if office_enabled; then
+        if (( DRY_RUN )); then
+            echo -e "${CYAN}[dry-run]${NC} ${HERMES_ROOT}/scripts/office.sh reconfigure"
+        else
+            log "Nextcloud Office is on; re-applying its settings..."
+            if "${HERMES_ROOT}/scripts/office.sh" reconfigure 2>&1 | tee -a "$LOG_FILE"; then
+                log "  Nextcloud Office settings applied ✓"
+            else
+                warn "  Nextcloud Office could not be re-applied (see $LOG_FILE)."
+                warn "  Mail is not affected. Fix, then run: sudo ./scripts/office.sh reconfigure"
+            fi
+        fi
+    fi
 
 
     # *.HERMES template re-render reminder.

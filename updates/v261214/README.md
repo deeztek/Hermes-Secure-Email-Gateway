@@ -72,6 +72,15 @@ background jobs have enough memory for large mailboxes.
   the owner's domain. The Delegates dropdown groups mailboxes by domain,
   with the owner's domain first. (#436)
 
+- **Nextcloud Office (optional).** Users can open and edit documents,
+  spreadsheets and presentations in the browser from Nextcloud Files, using
+  Collabora Online. Off by default, on Community and Pro; turn it on with
+  `sudo ./scripts/office.sh enable`. Hermes uses Collabora's own image, and
+  the Collabora licence is yours: the free edition (CODE) is not intended for
+  production use. Needs about 1 to 2 GB more memory. See
+  [Nextcloud Office](https://github.com/deeztek/Hermes-Secure-Email-Gateway/blob/main/docs/admin/03-email-server/nextcloud-office.md).
+  (#423)
+
 ## Bug fixes
 
 - **Missing pages showed Lucee's error page** (#317). A missing `.cfm` now
@@ -198,6 +207,8 @@ What changes after the upgrade:
   `sudo bash updates/v261214/scripts/20-syslog-table.sh` from the install
   folder. Logging goes on during the conversion, which takes roughly 15
   seconds per million rows.
+- **Nextcloud Office stays off** (#423). Nothing changes unless you run
+  `sudo ./scripts/office.sh enable` afterwards.
 - The upgrade shows these notes before it changes anything and again at the end.
 - If mailbox encryption was ever enabled, the upgrade moves the key to the new
   location and converts it to the form Dovecot reads. It is the same key, so

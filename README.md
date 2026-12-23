@@ -169,6 +169,7 @@ A condensed list. See [hermesseg.io/features](https://www.hermesseg.io/features/
 - Single sign-on via Authelia OIDC
 - Pre-provisioning of Nextcloud user accounts on first login
 - Team chat, voice/video calls, and meetings via Nextcloud Talk (optional: the app is not enabled by default, and dependable calls need the high-performance backend, deployed separately. See [Nextcloud Talk and the High-Performance Backend](docs/general/nextcloud-talk-hpb-deployment.md))
+- Document, spreadsheet and presentation editing in the browser via Nextcloud Office (optional, off by default, uses Collabora Online under your own Collabora licence. See [Nextcloud Office](docs/admin/03-email-server/nextcloud-office.md))
 
 ### Admin and user experience (Community)
 
@@ -220,6 +221,7 @@ Hermes SEG Docker Edition runs as **19 containers** orchestrated by Docker Compo
 | `hermes_ldap` | OpenLDAP: local user directory (admins, mailboxes, relay users) |
 | `hermes_nextcloud` | File sync, webmail, CalDAV, CardDAV |
 | `hermes_nextcloud_redis` | Cache + locking backend for Nextcloud |
+| `hermes_collabora` | Optional, off by default: Collabora Online for Nextcloud Office (started only when turned on with `scripts/office.sh`) |
 
 ## Storage topology
 

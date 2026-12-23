@@ -868,6 +868,51 @@ services:
     - "${HERMES_HOSTNAME}:${HOST_IP}"
 
 
+  # Nextcloud Office (Collabora Online), optional (#423). Starts only when
+  # .env has COMPOSE_PROFILES=office. Turn it on and off with
+  # scripts/office.sh; do not edit COMPOSE_PROFILES by hand.
+  # Hermes uses Collabora's own image and does not rebuild it. CODE is
+  # Collabora's free edition and is NOT intended for production use; the
+  # Collabora licence is the operator's. For a subscription build, set
+  # COLLABORAIMAGE and COLLABORAVERSION in .env (see the Nextcloud Office
+  # admin page in docs/). Unset, the pinned CODE tag below is used.
+  # OFFICE_HOSTNAME (the console host, set by office.sh from Console
+  # Settings) falls back to HERMES_HOSTNAME.
+  # Stateless: documents stay in Nextcloud. No host ports: nginx proxies the
+  # Office paths on the console host (snippets/office.conf).
+  # Hardening: no capabilities and no-new-privileges. Collabora then builds
+  # its document jails with Landlock instead of namespaces or setuid helpers.
+  hermes_collabora:
+    image: ${COLLABORAIMAGE:-collabora/code}:${COLLABORAVERSION:-26.04.7.1.1}
+    container_name: hermes_collabora
+    profiles: ["office"]
+    dns:
+      - ${IPV4SUBNET}.117
+    logging:
+      options:
+        max-size: 10m
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    environment:
+      - TZ=${TIMEZONE}
+      # Only this Nextcloud may open documents (WOPI host allow list).
+      - aliasgroup1=https://${OFFICE_HOSTNAME:-${HERMES_HOSTNAME}}:443
+      # Public name Collabora puts in its discovery URLs.
+      - server_name=${OFFICE_HOSTNAME:-${HERMES_HOSTNAME}}
+      # nginx terminates TLS. Bind mounts are disabled because the jail is
+      # Landlock (see Hardening above); this only removes start-up noise.
+      - extra_params=--o:ssl.enable=false --o:ssl.termination=true --o:mount_jail_tree=false
+    restart: unless-stopped
+    networks:
+      hermes_net_ext:
+              ipv4_address: ${IPV4SUBNET}.102
+    extra_hosts:
+    # Collabora calls Nextcloud back on the console hostname (through nginx).
+    - "${OFFICE_HOSTNAME:-${HERMES_HOSTNAME}}:${HOST_IP}"
+
+
   hermes_dovecot:
     image: ${IMAGE_REGISTRY:-ghcr.io/deeztek}/hermes-dovecot:${HERMES_DOCKER_IMG_VERSION}
     container_name: hermes_dovecot

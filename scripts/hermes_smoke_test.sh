@@ -168,6 +168,12 @@ CONTAINERS=(
     hermes_ldap
     hermes_syslog
 )
+# Nextcloud Office (#423) is optional: check its container only when
+# scripts/office.sh turned it on ("office" in COMPOSE_PROFILES).
+OFFICE_PROFILES=",$(grep -E '^COMPOSE_PROFILES=' "${HERMES_DIR}/.env" 2>/dev/null | tail -1 | cut -d= -f2- | tr -d ' \r'),"
+if [[ "$OFFICE_PROFILES" == *",office,"* ]]; then
+    CONTAINERS+=(hermes_collabora)
+fi
 for c in "${CONTAINERS[@]}"; do
     check_container "$c"
 done
