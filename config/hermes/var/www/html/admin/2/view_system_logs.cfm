@@ -69,6 +69,11 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <cfinclude template="inc/syslog_forward_action.cfm">
 </cfif>
 
+<!--- ACTIONS: Detailed message processing logging (#333; the include ends with cflocation) --->
+<cfif action is "detailed_logging_on" OR action is "detailed_logging_off">
+  <cfinclude template="inc/detailed_logging_action.cfm">
+</cfif>
+
 <!--- ACTION: Set Log Retention --->
 <cfif action is "save_retention">
   <!--- Only the periods the list offers --->
@@ -220,6 +225,9 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     </form>
   </div>
 </div>
+
+<!-- DETAILED MESSAGE PROCESSING LOGGING (#333) -->
+<cfinclude template="inc/detailed_logging_card.cfm">
 
 <!-- REMOTE SYSLOG (#435) -->
 <cfinclude template="inc/syslog_forward_card.cfm">

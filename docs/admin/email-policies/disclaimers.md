@@ -101,6 +101,15 @@ The body milter is **graceful-degradation** by design. Postfix's `milter_default
 
 In every failure case, mail keeps flowing. Worst case is a missed disclaimer, never lost mail. Compare the legacy "modify in amavis hook" approach (#214 Phase 3 v1, retired) which silently dropped messages when the in-place body modification desynced amavis's internal state.
 
+## Checking why it did or did not apply
+
+Open the message in **Message History** and click **Processing Log**. The
+`disclaimer` line shows whether it applied and which rule matched. To see why it
+did not apply (for example no rule for the sender, or the mail went the other
+way), turn on **Detailed Message Processing Logging** on the System Logs page
+and send the message again. See
+[System Logs](../01-system/system-logs.md#body-milter-lines-and-detailed-message-processing-logging).
+
 ## Files generated on save/delete
 
 The CFML include `inc/disclaimer_write_and_reload.cfm` runs after every save or delete and rewrites the entire on-disk state from the `disclaimers` table:

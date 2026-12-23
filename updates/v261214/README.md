@@ -81,6 +81,16 @@ background jobs have enough memory for large mailboxes.
   [Nextcloud Office](https://github.com/deeztek/Hermes-Secure-Email-Gateway/blob/main/docs/admin/03-email-server/nextcloud-office.md).
   (#423)
 
+- **Processing log for disclaimers, signatures, banners and Link Guard.**
+  Every body milter log line now names the message's queue ID and
+  Message-ID. In Message History, a message's new **Processing Log** button
+  opens System Logs filtered to that message: which disclaimer, signature,
+  external banner or Link Guard step applied, was skipped or failed. A new
+  **Detailed Message Processing Logging** switch on the System Logs page adds
+  why a step did not apply (for example no disclaimer for the sender) and a
+  summary per message, for 1, 4 or 24 hours, then turns itself off. Link
+  addresses are never logged. (#333)
+
 ## Bug fixes
 
 - **Missing pages showed Lucee's error page** (#317). A missing `.cfm` now

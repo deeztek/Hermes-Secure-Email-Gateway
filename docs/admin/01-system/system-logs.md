@@ -80,6 +80,60 @@ everything. Its configuration is `config/syslog/rsyslog.conf`; after a change, r
 > over UDP during that time is not stored (it is still in `docker logs`),
 > and the files are caught up when it starts again.
 
+## Body milter lines and Detailed Message Processing Logging
+
+The body milter (disclaimers, signatures, external banners, Link Guard)
+logs under the Facility `body_milter`. Every line it writes while
+handling a message ends with a tag naming that message:
+
+```
+disclaimer applied: sender=jane@domain.tld option=legal plain=1 html=1 direction=outbound [qid=4ABC12DEF3 msgid=<abc123@domain.tld>]
+```
+
+`qid` is the Postfix queue ID and `msgid` the Message-ID header. Mail
+that arrives without a Message-ID has only `qid`.
+
+To see one message's lines, open it in **Message History** and click
+**Processing Log**. That opens this page filtered to `body_milter`, the
+message's Message-ID and the day before to the day after it. You can also
+choose the `body_milter` Facility and search for a queue ID or
+Message-ID yourself.
+
+By default only what happened is logged: a step that applied, was
+skipped (for example signed mail) or failed. To also see why a step
+did **not** apply, turn on **Detailed Message Processing Logging** on
+this page:
+
+1. Choose a **Duration**: 1, 4 or 24 hours.
+2. Click **Turn On**. The status shows the time it turns itself off.
+3. Send the message again, then open its **Processing Log**.
+4. Click **Turn Off** when you are done, or let it expire.
+
+It takes effect with the next message; nothing restarts. While it is
+on, **Restart Timer** sets a new end time, counted from now, for the
+duration chosen.
+
+While it is on, each message gets one line per step that did not apply,
+with the reason, plus a summary line:
+
+```
+disclaimer not applied: no disclaimer set for this sender (sender=jane@domain.tld, direction=outbound) [qid=... msgid=...]
+external_banner not applied: outbound mail; external_banner runs on inbound mail (...)
+message: direction=outbound trusted=True recipients=2 applied=signature [qid=... msgid=...]
+```
+
+That is 3 to 6 extra lines per message, so leave it on only while you
+look into a problem. Link Guard reasons stay general on purpose (for
+example "Link Guard is off for the recipient domain"); no link addresses
+are logged.
+
+The switch is the file
+`config/body_milter/etc/hermes/body_milter/detailed_logging` in the
+install folder. It holds the time detailed logging ends (Unix time; 0 =
+off). The milter checks it with each message, so turning it on or off
+needs no restart. It never stays on longer than 7 days, whatever the
+file says.
+
 ## Remote Syslog (Pro)
 
 The **Remote Syslog** card on this page forwards every line that reaches

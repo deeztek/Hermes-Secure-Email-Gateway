@@ -184,6 +184,14 @@ The EML is read from one of two paths depending on `msgs.archive`:
 If the file no longer exists on disk, the page aborts to the error
 template instead of returning a partial render.
 
+The **Processing Log** button (shown when the message has a Message-ID)
+opens [System Logs](../01-system/system-logs.md#body-milter-lines-and-detailed-message-processing-logging)
+with the body milter's lines for this message: which disclaimer,
+signature, external banner or Link Guard step applied, was skipped or
+failed. To also see why a step did not apply, turn on **Detailed
+Message Processing Logging** on the System Logs page and send the
+message again.
+
 ## Message Actions -- the bulk-action modal
 
 Above the results table, the **Message Actions** button opens a modal

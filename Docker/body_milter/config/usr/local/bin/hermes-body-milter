@@ -170,6 +170,79 @@ log = logging.getLogger('hermes_body_milter')
 
 
 # ---------------------------------------------------------------------------
+# Message tags and detailed logging (#333)
+# ---------------------------------------------------------------------------
+# Every line logged while a message is handled ends with
+# "[qid=<Postfix queue ID> msgid=<Message-ID>]", so System Logs can show the
+# decisions for one message (Message History links there by Message-ID).
+# The tag is per thread: libmilter handles each connection on its own thread.
+
+_msg_ref = threading.local()
+
+
+def _clean_ref(value: str, limit: int) -> str:
+    # One log line, one token: no whitespace or control characters.
+    return re.sub(r'[\x00-\x20\x7f]+', '', value or '')[:limit]
+
+
+def set_message_ref(qid: str, msgid: str) -> None:
+    parts = []
+    if qid:
+        parts.append('qid=' + _clean_ref(qid, 40))
+    if msgid:
+        parts.append('msgid=' + _clean_ref(msgid, 200))
+    _msg_ref.value = (' [' + ' '.join(parts) + ']') if parts else ''
+
+
+def clear_message_ref() -> None:
+    _msg_ref.value = ''
+
+
+class MessageRefFilter(logging.Filter):
+    """Adds %(msgref)s (empty outside message handling) to each record."""
+    def filter(self, record):
+        record.msgref = getattr(_msg_ref, 'value', '')
+        return True
+
+
+# The console's "Detailed message processing logging" switch. The file holds
+# the Unix time at which detailed logging turns itself off; a missing, empty,
+# unreadable or past value means off. Read once per message: it is a few
+# bytes, and caching on the file's modification time missed a second write
+# within the same timestamp tick on some kernels. No restart, no cron job.
+DETAILED_LOGGING_FILE = os.path.join(CONFIG_ROOT, 'detailed_logging')
+DETAILED_LOGGING_MAX_SECONDS = 7 * 86400
+
+
+class DetailedLogging:
+    def __init__(self, path: str):
+        self.path = path
+
+    def until(self) -> int:
+        try:
+            with open(self.path, 'r', encoding='ascii') as f:
+                value = int(f.read(32).strip() or '0')
+        except (OSError, ValueError, UnicodeDecodeError):
+            return 0
+        # Never longer than the console offers, whatever the file says.
+        return min(value, int(time.time()) + DETAILED_LOGGING_MAX_SECONDS)
+
+    def active(self) -> bool:
+        return time.time() < self.until()
+
+
+detailed_logging = DetailedLogging(DETAILED_LOGGING_FILE)
+
+
+def apply_log_level() -> None:
+    want = logging.DEBUG if detailed_logging.active() else logging.INFO
+    if log.level != want:
+        log.setLevel(want)
+        log.info('detailed message processing logging %s',
+                 'on' if want == logging.DEBUG else 'off')
+
+
+# ---------------------------------------------------------------------------
 # Local-domain detection (drives direction = inbound | outbound | internal)
 # ---------------------------------------------------------------------------
 
@@ -695,6 +768,19 @@ class Modifier:
         return (self.direction == 'outbound' and ctx.direction == 'internal'
                 and ctx.trusted_sender)
 
+    def not_applied_reason(self, ctx: MessageContext) -> str:
+        """Why applies_to() said no, for detailed logging (#333). Mirrors
+        applies_to(); subclasses add their own rule after this one."""
+        if getattr(ctx, 'sieve_redirected', False):
+            return 'Sieve-redirected copy, already processed on its first pass'
+        if self.direction == 'both' or ctx.direction == self.direction:
+            return ''
+        if self.direction == 'outbound' and ctx.direction == 'internal':
+            if ctx.trusted_sender:
+                return ''
+            return 'internal mail from a client Postfix does not trust to relay'
+        return '%s mail; %s runs on %s mail' % (ctx.direction, self.name, self.direction)
+
     def standard_skip_check(self, ctx: MessageContext) -> Optional[str]:
         """Returns None to proceed; a reason string to skip with logging."""
         if self.skip_on_signed:
@@ -898,6 +984,10 @@ class DisclaimerModifier(Modifier):
             return False
         return self.map.lookup(ctx.sender) is not None
 
+    def not_applied_reason(self, ctx: MessageContext) -> str:
+        return (super().not_applied_reason(ctx)
+                or 'no %s set for this sender' % self.name)
+
     def modify(self, ctx: MessageContext) -> None:
         option = self.map.lookup(ctx.sender)
         if option is None or not self.SAFE_OPTION_RE.match(option):
@@ -1088,6 +1178,10 @@ class SignatureModifier(Modifier):
         if not super().applies_to(ctx):
             return False
         return self.map.lookup(ctx.sender) is not None
+
+    def not_applied_reason(self, ctx: MessageContext) -> str:
+        return (super().not_applied_reason(ctx)
+                or 'no %s set for this sender' % self.name)
 
     def modify(self, ctx: MessageContext) -> None:
         option = self.map.lookup(ctx.sender)
@@ -1361,6 +1455,10 @@ class ExternalBannerModifier(Modifier):
         if not super().applies_to(ctx):
             return False
         return self._pick_option(ctx) is not None
+
+    def not_applied_reason(self, ctx: 'MessageContext') -> str:
+        return (super().not_applied_reason(ctx)
+                or 'no banner for the recipient domain and no default banner')
 
     def modify(self, ctx: 'MessageContext') -> None:
         option = self._pick_option(ctx)
@@ -1821,6 +1919,15 @@ class LinkGuardModifier(Modifier):
             return False
         return self._pick_domain(ctx) is not None
 
+    def not_applied_reason(self, ctx: 'MessageContext') -> str:
+        # Coarse on purpose: never names links or reputation details.
+        reason = super().not_applied_reason(ctx)
+        if reason:
+            return reason
+        if not self.key.value() or not self.settings.get('base_url'):
+            return 'Link Guard is not set up'
+        return 'Link Guard is off for the recipient domain'
+
     # -- rewrite ---------------------------------------------------------
     def _rewrite_url(self, base: str, key: str, rdom: str, ttl: int,
                      maxlen: int, original: str) -> Optional[str]:
@@ -1995,6 +2102,18 @@ class LinkGuardRestoreModifier(Modifier):
             return False
         return self._enabled() and bool(self._keys())
 
+    def not_applied_reason(self, ctx: 'MessageContext') -> str:
+        mode = getattr(ctx, 'restore_mode', None)
+        if mode == 'off':
+            return 'this copy goes to local recipients, who keep protected links'
+        if mode != 'force':
+            reason = super().not_applied_reason(ctx)
+            if reason:
+                return reason
+        if not self._enabled():
+            return 'restoring links for outside recipients is turned off'
+        return 'Link Guard is not set up'
+
     def _restore_url(self, keys, url: str) -> Optional[str]:
         try:
             p = urlsplit(url)
@@ -2132,6 +2251,10 @@ def run_modifiers(ctx: 'MessageContext') -> None:
     for mod in MODIFIERS:
         try:
             if not mod.applies_to(ctx):
+                if log.isEnabledFor(logging.DEBUG):
+                    log.debug('%s not applied: %s (sender=%s, direction=%s)',
+                              mod.name, mod.not_applied_reason(ctx) or 'no matching rule',
+                              ctx.sender, ctx.direction)
                 continue
             skip = mod.standard_skip_check(ctx)
             if skip:
@@ -2143,6 +2266,9 @@ def run_modifiers(ctx: 'MessageContext') -> None:
             mod.modify(ctx)
             if ctx.modified:
                 ctx.applied.append(mod.name)
+            elif log.isEnabledFor(logging.DEBUG):
+                log.debug('%s ran but changed nothing (sender=%s, direction=%s)',
+                          mod.name, ctx.sender, ctx.direction)
             ctx.modified = before or ctx.modified
         except Exception:
             log.error('%s raised exception:\n%s',
@@ -2326,7 +2452,15 @@ class HermesBodyMilter(Milter.Base):
         self._body_chunks.append(blk)
         return Milter.CONTINUE
 
+    def _message_id(self) -> str:
+        for name, val in self._headers:
+            if name.lower() == 'message-id':
+                return str(val).strip()
+        return ''
+
     def eom(self):
+        apply_log_level()
+        set_message_ref(self._symval('i'), self._message_id())
         try:
             trusted = (self._daemon_name == 'ORIGINATING'
                        or bool(self._auth_authen)
@@ -2365,8 +2499,14 @@ class HermesBodyMilter(Milter.Base):
 
             if ctx.modified:
                 self._apply(ctx)
+            if log.isEnabledFor(logging.DEBUG):
+                log.debug('message: direction=%s trusted=%s recipients=%d applied=%s',
+                          ctx.direction, trusted, len(self._recipients),
+                          ','.join(ctx.applied) or 'none')
         except Exception:
             log.error('eom dispatcher crashed:\n%s', traceback.format_exc())
+        finally:
+            clear_message_ref()
 
         return Milter.CONTINUE
 
@@ -2468,9 +2608,14 @@ class HermesBodyMilter(Milter.Base):
 def main():
     logging.basicConfig(
         level=logging.INFO,
-        format='%(asctime)s %(levelname)s %(name)s: %(message)s',
+        format='%(asctime)s %(levelname)s %(name)s: %(message)s%(msgref)s',
         stream=sys.stderr,
     )
+    # %(msgref)s is the message tag (#333); the filter sits on the handler so
+    # records from any logger (pymilter included) get it.
+    for h in logging.getLogger().handlers:
+        h.addFilter(MessageRefFilter())
+    apply_log_level()
     log.info('hermes-body-milter starting on %s', LISTEN_SOCKET)
     log.info('active modifiers: %s', [m.name for m in MODIFIERS])
 

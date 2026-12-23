@@ -239,6 +239,15 @@ Same graceful-degradation contract as Disclaimers (`milter_default_action = acce
 
 See [disclaimers.md "Failure semantics"](disclaimers.md#failure-semantics).
 
+## Checking why it did or did not apply
+
+Open the message in **Message History** and click **Processing Log**. The
+`signature` line shows whether it applied and which rule matched. To see why it
+did not apply (for example no rule for the sender, or the mail went the other
+way), turn on **Detailed Message Processing Logging** on the System Logs page
+and send the message again. See
+[System Logs](../01-system/system-logs.md#body-milter-lines-and-detailed-message-processing-logging).
+
 ## Disabled rows
 
 `org_signatures.enabled = 0` causes the resolver to skip the row entirely:

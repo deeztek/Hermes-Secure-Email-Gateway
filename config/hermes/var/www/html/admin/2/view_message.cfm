@@ -324,6 +324,15 @@ This file is part of Hermes Secure Email Gateway Community Edition.
         <a href="./inc/download_message.cfm?mid=#URLEncodedFormat(Trim(mailid))#" title="Download Message as EML" class="btn btn-secondary">
           <i class="fas fa-download"></i> Download EML
         </a>
+        <!--- #333: the body milter tags its lines with the Message-ID, so
+              System Logs can show this message's disclaimer, signature,
+              banner and Link Guard decisions. Window: the day before to the
+              day after the message. --->
+        <cfif Len(Trim(getmsgother.message_id))>
+        <a href="view_system_logs.cfm?facility=body_milter&q=#URLEncodedFormat(Left(Trim(getmsgother.message_id), 200))#&startdate=#URLEncodedFormat(DateFormat(DateAdd('d', -1, getmsgother.time_iso), 'yyyy-mm-dd') & ' 00:00:00')#&enddate=#URLEncodedFormat(DateFormat(DateAdd('d', 1, getmsgother.time_iso), 'yyyy-mm-dd') & ' 23:59:59')#" title="Show the body milter log lines for this message (disclaimer, signature, banner, Link Guard)" class="btn btn-secondary">
+          <i class="fas fa-list-ul"></i> Processing Log
+        </a>
+        </cfif>
         </cfoutput>
         <button class="btn btn-secondary" title="Print Message" onclick="printPage();">
           <i class="fas fa-print"></i> Print

@@ -216,7 +216,7 @@ The `UNIQUE KEY` on `recipient_domain` ensures only one row per recipient domain
 
 The banner appears in the message body, so the easiest verification is to send an inbound message from an external account to a local mailbox and view the result in any MUA (webmail, Outlook, Apple Mail). Beyond that:
 
-- **Body milter logs** &mdash; the modifier logs `external_banner applied: option=<name> position=<prepend|append> plain=<n> html=<n>` per modified message. Surface with `docker logs hermes_body_milter` or via [System Logs](../01-system/system-logs.md).
+- **Body milter logs**: the modifier logs `external_banner applied: option=<name> position=<prepend|append> plain=<n> html=<n>` per modified message, tagged with the message's queue ID and Message-ID. Open the message in **Message History** and click **Processing Log**. To see why a banner was not added, turn on **Detailed Message Processing Logging** on the System Logs page. See [System Logs](../01-system/system-logs.md#body-milter-lines-and-detailed-message-processing-logging).
 - **`Authentication-Results:` header** is preserved from upstream and visible in the recipient's "view source"; this confirms OpenDKIM ran **before** the banner.
 - **`ARC-Seal: ... cv=fail`** in the outgoing message confirms the body was modified after the upstream chain &mdash; expected behavior, cross-ref [ARC Settings](../04-content-checks/arc-settings.md).
 

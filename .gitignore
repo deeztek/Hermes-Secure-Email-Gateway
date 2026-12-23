@@ -253,6 +253,10 @@ config/nginx/etc/nginx/snippets/auth.conf
 # while Office is on.
 config/nginx/etc/nginx/snippets/office.conf
 
+# Detailed message processing logging switch (#333): written per host by the
+# System Logs page, holds the time detailed logging turns itself off.
+config/body_milter/etc/hermes/body_milter/detailed_logging
+
 # CFML write-time backups (each generate_*.cfm copies the live file to
 # <name>.HERMES before re-rendering). Canonical templates live separately
 # at config/hermes/opt/hermes/conf_files/ and config/hermes/opt/hermes/templates/.
