@@ -246,7 +246,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
           <small class="form-text text-muted">
             <strong>Auto-redirect to SSO:</strong> Users clicking "Login to Webmail" are silently redirected through Authelia OIDC and land in Nextcloud already logged in. Recommended for normal operation.<br>
             <strong>SSO button only:</strong> Users see the Nextcloud login page with just the SSO button &mdash; username/password fields are hidden. Good for deployments where you want users to know SSO is required but don't want to auto-redirect.<br>
-            <em>Neither mode enables local-admin login. To log into Nextcloud as the LOCAL admin (for maintenance), see the <a href="##nc-maintenance"><strong>Nextcloud Maintenance Mode</strong></a> card below &mdash; it temporarily disables OIDC so the local NC admin can log in via Nextcloud's own form at <code>/nc/</code>.</em>
+            <em>Neither mode enables local-admin login. To log into Nextcloud as the LOCAL admin (for maintenance), see the <a href="#nc-maintenance"><strong>Nextcloud Maintenance Mode</strong></a> card below &mdash; it temporarily disables OIDC so the local NC admin can log in via Nextcloud's own form at <code>/nc/</code>.</em>
           </small>
         </div>
       </div>

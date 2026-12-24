@@ -157,6 +157,10 @@ background jobs have enough memory for large mailboxes.
   source login fails now fails before copying anything, and Recent Runs shows
   the source server's error (for example `Authentication failed`) instead of
   ok with 0 messages.
+- **Add ARC Key, Import ARC Key and Replace ARC Key did nothing.** On
+  ARC Settings the buttons now open their dialogs. The same fix applies to
+  **Delete Mapping** on a Remote Auth mapping and the Nextcloud Maintenance
+  Mode link on Email Server Settings.
 - **Link Guard: Follow redirects hardened.**
 - **Remote Syslog ignored DNS Resolver overrides.** `hermes_syslog` now uses
   Unbound, so a SIEM name with a local override resolves to the local

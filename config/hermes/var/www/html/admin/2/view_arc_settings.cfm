@@ -355,14 +355,14 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <h3 class="card-title mb-0"><i class="fas fa-key"></i> Gateway ARC Signing Identity</h3>
     <div>
       <cfif getarckey.recordcount LT 1>
-        <a href="##addarckey_modal" class="btn btn-primary" role="button" data-bs-toggle="modal">
+        <a href="#addarckey_modal" class="btn btn-primary" role="button" data-bs-toggle="modal">
           <i class="fa fa-plus-square fa-lg"></i>&nbsp;&nbsp;Add ARC Key
         </a>
-        <a href="##importarckey_modal" class="btn btn-info" role="button" data-bs-toggle="modal">
+        <a href="#importarckey_modal" class="btn btn-info" role="button" data-bs-toggle="modal">
           <i class="fa fa-upload fa-lg"></i>&nbsp;&nbsp;Import ARC Key
         </a>
       <cfelse>
-        <a href="##addarckey_modal" class="btn btn-warning" role="button" data-bs-toggle="modal">
+        <a href="#addarckey_modal" class="btn btn-warning" role="button" data-bs-toggle="modal">
           <i class="fa fa-sync fa-lg"></i>&nbsp;&nbsp;Replace ARC Key
         </a>
       </cfif>

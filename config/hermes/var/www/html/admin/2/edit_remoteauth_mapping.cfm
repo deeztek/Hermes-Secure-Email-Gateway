@@ -224,9 +224,9 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <p>
     <a href="view_remoteauth.cfm" class="btn btn-secondary"><i class="fas fa-arrow-left"></i> Back to RemoteAuth</a>
     <cfif assignedUserCount GT 0>
-        <button type="button" class="btn btn-danger float-end" disabled title="Cannot delete - #assignedUserCount# user(s)/recipient(s) assigned"><i class="fas fa-trash-alt"></i> Delete Mapping</button>
+        <button type="button" class="btn btn-danger float-end" disabled title="Cannot delete - <cfoutput>#assignedUserCount#</cfoutput> user(s)/recipient(s) assigned"><i class="fas fa-trash-alt"></i> Delete Mapping</button>
     <cfelse>
-        <a href="##delete_modal" class="btn btn-danger float-end" data-bs-toggle="modal"><i class="fas fa-trash-alt"></i> Delete Mapping</a>
+        <a href="#delete_modal" class="btn btn-danger float-end" data-bs-toggle="modal"><i class="fas fa-trash-alt"></i> Delete Mapping</a>
     </cfif>
 </p>
 
