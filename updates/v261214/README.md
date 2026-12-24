@@ -109,6 +109,14 @@ background jobs have enough memory for large mailboxes.
   [Mail Import](https://github.com/deeztek/Hermes-Secure-Email-Gateway/blob/main/docs/admin/03-email-server/mail-import.md#import-a-calendar-or-contacts-file).
   (#389)
 
+- **See every redirect and forward.** Mailbox Rules has a new **Redirects
+  and Forwards** list: every user's Forwarding, every Redirect in users' Mail
+  Filters and in global rules, with the destination, whether a copy is kept,
+  and whether it is on. Filter by domain or search; disable or re-enable a
+  user's forward or rule from the list (logged in System Logs). See
+  [Mailbox Rules](https://github.com/deeztek/Hermes-Secure-Email-Gateway/blob/main/docs/admin/03-email-server/mailbox-rules.md#redirects-and-forwards).
+  (#414)
+
 - **Inbound and outbound on the dashboard.** Messages Processed shows how
   many messages came in from outside and how many your users sent, and a
   **By direction** switch draws the chart as inbound and outbound lines.

@@ -2,7 +2,8 @@
 
 Admin path: **Email Server > Mailbox Rules** (`view_sieve_rules.cfm`,
 `inc/sieve_rule_actions.cfm`, `inc/sieve_helpers.cfm`,
-`inc/generate_sieve_global.cfm`, `inc/get_sieve_rule_json.cfm`).
+`inc/generate_sieve_global.cfm`, `inc/get_sieve_rule_json.cfm`,
+`inc/get_redirects_forwards.cfm`, `inc/redirect_forward_actions.cfm`).
 
 This page manages **global Sieve rules** — server-side filters that
 run on every message delivered to every mailbox **before** any
@@ -143,6 +144,39 @@ it for filename-style patterns; use `contains` for substring matches.
 
 The form refuses to save without at least one condition and one
 action; the action handler re-validates server-side regardless.
+
+## Redirects and Forwards
+
+Added v261214 (#414). The card below the global rules lists every place a
+mailbox's mail is sent on to another address:
+
+| Source | Set where | Stored in |
+|---|---|---|
+| **Forwarding** | User console > **Forwarding** | `user_forwarding` |
+| **Mail Filter** | A Redirect action in a user's **Mail Filters** rule | `sieve_rules` (`scope='user'`) + `sieve_rule_actions` |
+| **Global rule** | A Redirect action in a rule on this page; applies to every mailbox | `sieve_rules` (`scope='global'`) |
+
+| Column | Shows |
+|---|---|
+| **Mailbox** | The mailbox whose mail is redirected. Click it to open **Mailboxes** filtered to that mailbox. A global rule shows *All mailboxes* |
+| **Source**, **Rule** | Where it was set, and the rule's name |
+| **Destination** | The address mail goes to. *No mailbox* means no Hermes mailbox has that address: Forwarding to it is not written into the user's script, and the user console no longer accepts it for a new rule |
+| **Copy Kept** | Forwarding: the user's **Keep a copy** setting. A rule: **Yes** only if it also has a **Keep** or **Move to folder** action, because a Sieve redirect on its own removes the message from the mailbox |
+| **Status** | Enabled or Disabled |
+
+Use the domain list above the table to show one domain; the search box
+matches mailboxes, rule names and destinations.
+
+**Disable** / **Enable** (after a confirmation) switches a user's Forwarding
+or Mail Filter rule and regenerates that user's Sieve script straight away.
+Disabling a Mail Filter rule disables the whole rule, its other actions too,
+exactly as the user's own switch does; the user can turn it back on. Each
+change is written to **System Logs** (facility `console`) as
+`Hermes admin <name> disabled ... of <mailbox> (redirects to <address>)`.
+Global rules use their own switch and **Edit** in the table above.
+
+User redirects and forwards can only point at mailboxes on the user's own
+domain (see the next section); this list is for visibility, not a new limit.
 
 ## The Forwarder-trust warning (#229)
 

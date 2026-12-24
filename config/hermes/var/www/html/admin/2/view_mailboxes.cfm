@@ -1632,7 +1632,11 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   var MB_DETAIL_COLS = [1, 2, 4, 5, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22];
 
   $(document).ready(function() {
+    var mbQuery = new URLSearchParams(window.location.search).get('q');
     var table = $('#mailboxesTable').DataTable({
+      "stateSaveParams": function (settings, data) {
+        if (mbQuery && data && data.search) { data.search.search = ''; }
+      },
       // 0 Actions, 1 S/MIME, 2 PGP, 3 Email, 4 Send As, 5 Delegates,
       // 6 Display Name, 7 Domain, then the rest. Send As and later
       // Delegates were inserted after Email, each shifting every index after
@@ -1660,6 +1664,14 @@ This file is part of Hermes Secure Email Gateway Community Edition.
         { "visible": false, "targets": MB_DETAIL_COLS }
       ]
     });
+
+    // view_mailboxes.cfm?q=<address> (links from Mailbox Rules > Redirects
+    // and Forwards, #414): open with the table searched for that mailbox.
+    // stateSaveParams below keeps that search out of the saved state, so
+    // the next plain visit is not still filtered.
+    if (mbQuery) {
+      table.search(mbQuery).draw();
+    }
 
     // Row details: the hidden columns as label / value pairs, built from the
     // cells the server rendered, so chips, badges and buttons look the same

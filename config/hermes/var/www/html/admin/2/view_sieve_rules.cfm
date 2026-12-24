@@ -68,6 +68,8 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 
 <cfif action EQ "add_rule" OR action EQ "edit_rule" OR action EQ "delete_rule" OR action EQ "toggle_rule" OR action EQ "reorder_rule">
   <cfinclude template="./inc/sieve_rule_actions.cfm">
+<cfelseif action EQ "toggle_redirect">
+  <cfinclude template="./inc/redirect_forward_actions.cfm">
 </cfif>
 
 <cfif m EQ 1>
@@ -153,6 +155,24 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
     <h4><i class="icon fa fa-ban"></i> Error</h4>
     System rules cannot be deleted.
+  </div>
+<cfelseif m EQ 50 OR m EQ 51>
+  <div class="alert alert-success alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-check"></i> Success!</h4>
+    <cfif m EQ 50>Redirect disabled<cfelse>Redirect enabled</cfif> and the mailbox's sieve script regenerated.
+  </div>
+<cfelseif m EQ 52>
+  <div class="alert alert-danger alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-ban"></i> Error</h4>
+    That redirect or forward was not found. Reload the page and try again.
+  </div>
+<cfelseif m EQ 53>
+  <div class="alert alert-warning alert-dismissible">
+    <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
+    <h4><i class="icon fa fa-exclamation-triangle"></i> Saved, but not applied</h4>
+    The change was saved, but the mailbox's sieve script could not be regenerated, so the previous script is still active. Check System Logs (facility <code>console</code>).
   </div>
 <cfelseif m EQ 30>
   <div class="alert alert-warning alert-dismissible">
@@ -323,6 +343,92 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     </table>
   </div>
 </div>
+
+<!--- ============================================================
+     REDIRECTS AND FORWARDS (#414)
+     ============================================================ --->
+<cfinclude template="./inc/get_redirects_forwards.cfm">
+<div class="card mt-4" id="redirectsForwards">
+  <div class="card-header">
+    <h3 class="card-title"><i class="fas fa-share me-2"></i>Redirects and Forwards (<cfoutput>#rfRows.recordcount#</cfoutput>)</h3>
+  </div>
+  <div class="card-body">
+    <p class="text-muted small">Every place mail is sent on to another address: users' <strong>Forwarding</strong>, Redirect actions in users' <strong>Mail Filters</strong>, and global rules above that redirect. Disabling a mail filter rule disables the whole rule, the same as the user's own switch.</p>
+    <cfif rfRows.recordcount EQ 0>
+      <p class="mb-0">No mailbox redirects or forwards its mail.</p>
+    <cfelse>
+    <div class="row mb-2">
+      <div class="col-sm-4">
+        <select class="form-select form-select-sm" id="rfDomainFilter" aria-label="Filter by domain">
+          <option value="">All domains</option>
+          <cfoutput><cfloop array="#rfDomains#" index="rfDom"><option value="#HTMLEditFormat(rfDom)#">#HTMLEditFormat(rfDom)#</option></cfloop></cfoutput>
+        </select>
+      </div>
+    </div>
+    <table id="redirectsTable" class="table table-bordered table-striped" style="width:100%">
+      <thead>
+        <tr>
+          <th>Mailbox</th>
+          <th>Domain</th>
+          <th>Source</th>
+          <th>Rule</th>
+          <th>Destination</th>
+          <th>Copy Kept</th>
+          <th>Status</th>
+          <th>Actions</th>
+        </tr>
+      </thead>
+      <tbody>
+        <cfoutput query="rfRows">
+        <tr>
+          <td>
+            <cfif src EQ "global">
+              <em>All mailboxes</em>
+            <cfelse>
+              <a href="view_mailboxes.cfm?q=#EncodeForURL(mailbox)#" title="Open in Mailboxes">#HTMLEditFormat(mailbox)#</a>
+            </cfif>
+          </td>
+          <td>#HTMLEditFormat(Find("@", mailbox) ? LCase(ListLast(mailbox, "@")) : "")#</td>
+          <td>
+            <cfif src EQ "forwarding"><span class="badge bg-info">Forwarding</span>
+            <cfelseif src EQ "rule"><span class="badge bg-secondary">Mail Filter</span>
+            <cfelse><span class="badge bg-primary">Global rule</span></cfif>
+          </td>
+          <td>#HTMLEditFormat(rule_name)#</td>
+          <td>
+            #HTMLEditFormat(destination)#
+            <cfif Val(dest_has_mailbox) EQ 0><span class="badge bg-warning text-dark ms-1" title="No mailbox has this address">No mailbox</span></cfif>
+          </td>
+          <td><cfif Val(copy_kept) GT 0>Yes<cfelse>No</cfif></td>
+          <td>
+            <cfif Val(enabled) EQ 1><span class="badge bg-success">Enabled</span><cfelse><span class="badge bg-secondary">Disabled</span></cfif>
+          </td>
+          <td class="text-nowrap">
+            <cfif src EQ "global">
+              <button type="button" class="btn btn-sm btn-primary" title="Edit the global rule" onclick="loadEditRuleModal(#Val(rule_id)#)"><i class="fas fa-edit"></i></button>
+            <cfelse>
+              <button type="button" class="btn btn-sm <cfif Val(enabled) EQ 1>btn-outline-danger<cfelse>btn-outline-success</cfif> rf-toggle"
+                      data-source="#src#" data-key="#HTMLEditFormat(src EQ 'forwarding' ? mailbox : Val(rule_id))#"
+                      data-enable="#Val(enabled) EQ 1 ? 0 : 1#" data-mailbox="#HTMLEditFormat(mailbox)#"
+                      data-rule="#HTMLEditFormat(rule_name)#" data-dest="#HTMLEditFormat(destination)#">
+                <cfif Val(enabled) EQ 1>Disable<cfelse>Enable</cfif>
+              </button>
+            </cfif>
+          </td>
+        </tr>
+        </cfoutput>
+      </tbody>
+    </table>
+    </cfif>
+  </div>
+</div>
+
+<form id="rfToggleForm" method="post" action="view_sieve_rules.cfm" style="display:none;">
+  <input type="hidden" name="action" value="toggle_redirect">
+  <input type="hidden" name="rf_source" id="rfSource">
+  <input type="hidden" name="rf_key" id="rfKey">
+  <input type="hidden" name="rf_enable" id="rfEnable">
+</form>
 
 <!--- ============================================================
      RULE MODAL (used for both add and edit)
@@ -674,6 +780,39 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     $('#deleteRuleName').text(ruleName);
     new bootstrap.Modal(document.getElementById('deleteRuleModal')).show();
   }
+
+  // Redirects and Forwards (#414)
+  $(document).ready(function() {
+    if (!$('#redirectsTable').length) { return; }
+    var rfTable = $('#redirectsTable').DataTable({
+      "order": [[0, "asc"]],
+      "pageLength": 25,
+      // 0 Mailbox, 1 Domain (hidden, for the filter), 2 Source, 3 Rule,
+      // 4 Destination, 5 Copy Kept, 6 Status, 7 Actions
+      "columnDefs": [
+        { "visible": false, "targets": [1] },
+        { "orderable": false, "targets": [7] }
+      ]
+    });
+    $('#rfDomainFilter').on('change', function() {
+      var v = $(this).val();
+      rfTable.column(1).search(v ? '^' + $.fn.dataTable.util.escapeRegex(v) + '$' : '', true, false).draw();
+    });
+    $('#redirectsTable').on('click', '.rf-toggle', function() {
+      var d = $(this).data();
+      var enable = String(d.enable) === '1';
+      var what = d.source === 'forwarding'
+        ? 'forwarding of ' + d.mailbox + ' to ' + d.dest
+        : 'the mail filter rule "' + d.rule + '" of ' + d.mailbox + ' (redirects to ' + d.dest + ')';
+      var msg = (enable ? 'Enable ' : 'Disable ') + what + '?';
+      if (!enable && d.source === 'rule') { msg += '\n\nThe whole rule is disabled, including its other actions.'; }
+      if (!confirm(msg)) { return; }
+      $('#rfSource').val(d.source);
+      $('#rfKey').val(d.key);
+      $('#rfEnable').val(d.enable);
+      document.getElementById('rfToggleForm').submit();
+    });
+  });
 
   function toggleRule(ruleId) {
     $('#toggleRuleId').val(ruleId);
