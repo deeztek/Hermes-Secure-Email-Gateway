@@ -3,6 +3,7 @@
 Admin path: **Email Server > Mail Import**
 (`view_mail_import.cfm`, `inc/mail_import_actions.cfm`,
 `inc/mail_import_validate.cfm`, `inc/mail_import_test.cfm`,
+`inc/calendar_contacts_import.cfm`,
 `schedule/mail_import.cfm`, `scripts/mail_import_run.sh` in `hermes_dovecot`,
 `/opt/hermes/scripts/dav_import_run.sh` and `dav_import.php` in
 `hermes_nextcloud`).
@@ -17,8 +18,10 @@ folders and subscriptions. Use it when you move a mailbox to Hermes.
 
 Calendars and contacts can be copied too, from the source's CalDAV and
 CardDAV server into the mailbox's Nextcloud account. See
-[Import calendars and contacts](#import-calendars-and-contacts). Sieve rules
-are not imported.
+[Import calendars and contacts](#import-calendars-and-contacts). Calendar and
+contact files, and published calendar links, are imported separately; see
+[Import a calendar or contacts file](#import-a-calendar-or-contacts-file).
+Sieve rules are not imported.
 
 ## Before you start
 
@@ -115,6 +118,76 @@ What is copied:
   user's default one in Nextcloud. Others are created with the same name.
 - An event or contact already in Nextcloud is not copied again, so repeated
   runs only add what is new.
+
+## Import a calendar or contacts file
+
+Added v261214 (#389). Use it when the old provider can export calendars and
+contacts to files but has no CalDAV / CardDAV access with a password, for
+example Google or Microsoft 365, or when a calendar is published as a link.
+It imports straight away; it is not an import job.
+
+1. Make sure the Hermes mailbox has Nextcloud on (**Email Server >
+   Mailboxes**). Only those mailboxes are listed.
+2. Click **Import Calendar or Contacts**.
+3. Choose the **Mailbox**.
+4. Under **Import**, choose one of:
+   - **Calendar file (.ics)**: an iCalendar export, up to 20 MB.
+   - **Calendar link**: a published calendar address (`https://`, `http://`
+     or `webcal://`). It is read once; later changes on the source are not
+     followed unless you import again.
+   - **Contacts file (.vcf)**: a vCard export, up to 20 MB. One file can hold
+     many contacts.
+5. Under **Into**, choose the default calendar or address book, or enter a
+   name. A calendar or address book with that name is created if the user does
+   not have one yet.
+6. Click **Import** and keep the window open. The result shows how many items
+   were imported, how many were skipped because they are already there, and
+   how many could not be read.
+
+Importing the same file or link again does not create duplicates: an event or
+contact whose UID is already in that calendar or address book is skipped.
+Items without a UID get one made from their content, so they are recognised
+too. Deleting something on the source does not delete it in Nextcloud.
+Each contact in a `.vcf` file is read on its own, so one contact that cannot be
+read is counted as failed and the rest are still imported. A value that runs
+over two lines in the export (Google writes some names this way) is joined back
+into one line.
+
+### Google Calendar links
+
+A link copied from the Google Calendar page, or a sharing link
+(`https://calendar.google.com/calendar/u/0?cid=...`), opens a web page, not
+the calendar, and the import says so. Use the calendar's iCal address:
+
+1. In Google Calendar on the web, open **Settings** (gear icon) > **Settings
+   for my calendars** and choose the calendar.
+2. Under **Integrate calendar**, copy **Secret address in iCal format**. It
+   works for a private calendar and always includes the event details.
+   **Public address in iCal format** works only for a public calendar.
+3. Paste it into **Calendar link**.
+
+**Important:** Anyone with the secret address can read the calendar. Treat it
+like a password, and reset it in the same place after the import if it was
+shared to do the import.
+
+- **Events come in as "Busy".** The calendar is public with **See only
+  free/busy (hide details)**, so Google's public address hides every title.
+  Choose **See all event details** next to **Make available to public**, or use
+  the secret address. Delete the "Busy" events in Nextcloud before importing
+  again: an event that is already there is skipped, not updated.
+- **A calendar someone else shared with you** has no secret address for you.
+  Ask the owner for it, or for an export (the calendar's settings >
+  **Export calendar**), and import the `.ics` file.
+
+A link is fetched by `hermes_nextcloud` without a login. It may redirect to
+another server, but no hop may go to this server's own containers, loopback or
+link-local addresses (such as cloud metadata). Addresses on your own LAN are
+allowed, for on-premises servers. The uploaded file is deleted as soon as the
+import ends.
+
+**Important:** Users can also import `.ics` and `.vcf` files themselves in the
+Nextcloud Calendar and Contacts apps. This dialog is for importing on their
+behalf, for example during a migration.
 
 ### Which servers the import connects to
 
@@ -215,6 +288,7 @@ The most useful:
 |---|---|
 | `docker exec hermes_dovecot sh -c 'tail -n 50 /logs/mail_import/*.log'` | doveadm output of a running mail import |
 | `docker exec hermes_nextcloud sh -c 'tail -n 50 /opt/hermes/tmp/dav_import/*.log'` | Output of a running calendar and contact import |
+| `docker exec -u www-data hermes_nextcloud php occ dav:list-calendars user@domain.tld` | The user's calendars, to check where a file import went |
 | `docker exec -u www-data hermes_nextcloud php /opt/hermes/scripts/dav_import.php selftest user@domain.tld` | Whether calendar and contact import works for that mailbox's Nextcloud account. It imports one event and one contact into a temporary calendar and address book, then deletes them. Prints `SELFTEST_OK` on success |
 
 In the selftest command, replace `user@domain.tld` with the Hermes mailbox

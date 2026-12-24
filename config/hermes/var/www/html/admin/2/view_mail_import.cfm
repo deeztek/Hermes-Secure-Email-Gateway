@@ -97,7 +97,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
   <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
   <h5><i class="icon fas fa-info-circle"></i> About Mail Import</h5>
   <p class="mb-1">Copies mail from another IMAP server into a Hermes mailbox. The source is only read, and mail already in the Hermes mailbox is kept. Repeat runs copy only what is new.</p>
-  <p class="mb-1">It can also copy the account's calendars and contacts from the source's CalDAV / CardDAV server into the mailbox's Nextcloud account, after the mail. Events and contacts already there are skipped. Google and Microsoft 365 do not allow this with a password; export their calendars and contacts to files and import those in Nextcloud instead.</p>
+  <p class="mb-1">It can also copy the account's calendars and contacts from the source's CalDAV / CardDAV server into the mailbox's Nextcloud account, after the mail. Events and contacts already there are skipped. Google and Microsoft 365 do not allow this with a password; export their calendars and contacts to files and use <strong>Import Calendar or Contacts</strong> instead, which also takes a published calendar link.</p>
   <p class="mb-0">The source password is stored encrypted and deleted when the import finishes or is stopped. Check that the mailbox quota can hold the source account before you start.</p>
 </div>
 
@@ -241,6 +241,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
 <!--- ADD BUTTON --->
 <div class="mb-3">
   <button type="button" class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addImportModal" onclick="resetImportForm()"><i class="fa fa-plus fa-lg"></i>&nbsp;&nbsp;Add Import</button>
+  <button type="button" class="btn btn-outline-primary ms-2" data-bs-toggle="modal" data-bs-target="#ccImportModal" onclick="resetCcForm()"><i class="fas fa-calendar-plus fa-lg"></i>&nbsp;&nbsp;Import Calendar or Contacts</button>
 </div>
 
 <!--- JOBS --->
@@ -599,6 +600,74 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     </div>
   </main>
 
+<!--- IMPORT CALENDAR OR CONTACTS (#389). Sent by script to
+     inc/calendar_contacts_import.cfm, which checks everything again. --->
+<div class="modal fade" id="ccImportModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <form id="ccForm" enctype="multipart/form-data" onsubmit="return false;">
+        <div class="modal-header">
+          <h5 class="modal-title"><i class="fas fa-calendar-plus me-2"></i>Import Calendar or Contacts</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted">Into the mailbox's Nextcloud account. Events and contacts already there are skipped, so importing the same file again adds nothing twice.</p>
+          <div class="mb-3">
+            <label class="form-label" for="ccMailbox">Mailbox</label>
+            <select class="form-select" name="cc_mailbox_id" id="ccMailbox">
+              <option value="">Choose a mailbox</option>
+              <cfoutput query="getMailboxes"><cfif Val(nextcloud_enabled) EQ 1><option value="#id#">#HTMLEditFormat(username)#</option></cfif></cfoutput>
+            </select>
+            <div class="form-text">Only mailboxes with Nextcloud on are listed.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Import</label>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="cc_kind" id="ccKindCalFile" value="calendar_file">
+              <label class="form-check-label" for="ccKindCalFile">Calendar file (.ics)</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="cc_kind" id="ccKindCalLink" value="calendar_link">
+              <label class="form-check-label" for="ccKindCalLink">Calendar link (a published ICS address)</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="cc_kind" id="ccKindCards" value="contacts_file">
+              <label class="form-check-label" for="ccKindCards">Contacts file (.vcf)</label>
+            </div>
+          </div>
+          <div class="mb-3" id="ccFileGroup">
+            <label class="form-label" for="ccFile">File</label>
+            <input class="form-control" type="file" name="cc_file" id="ccFile">
+            <div class="form-text">Up to 20 MB.</div>
+          </div>
+          <div class="mb-3" id="ccUrlGroup" style="display:none">
+            <label class="form-label" for="ccUrl">Link</label>
+            <input class="form-control" type="text" name="cc_url" id="ccUrl" maxlength="2000" placeholder="https://calendar.domain.tld/published/calendar.ics" autocomplete="off">
+            <div class="form-text">An http, https or webcal address. It is read once; later changes to the source calendar are not followed unless you import again.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label">Into</label>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="cc_target" id="ccTargetDefault" value="default" checked>
+              <label class="form-check-label" for="ccTargetDefault" id="ccTargetDefaultLabel">The default calendar</label>
+            </div>
+            <div class="form-check">
+              <input class="form-check-input" type="radio" name="cc_target" id="ccTargetNew" value="new">
+              <label class="form-check-label" for="ccTargetNew">A calendar or address book with this name (created if missing)</label>
+            </div>
+            <input class="form-control mt-1" type="text" name="cc_name" id="ccName" maxlength="100" autocomplete="off" disabled>
+          </div>
+          <div class="alert mb-0" id="ccResult" style="display:none"></div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
+          <button type="button" class="btn btn-primary" id="ccSubmit" onclick="submitCcImport()"><i class="fas fa-file-import me-1"></i>Import</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
   <cfinclude template="./inc/main_footer.cfm" />
 
 </div>
@@ -759,6 +828,52 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       }
     });
     $('#davSelection').val(lines.join('\n'));
+  }
+
+  // Import Calendar or Contacts (#389). The server repeats every check.
+  function ccShow(state, text) {
+    var cls = { ok: 'alert-success', warn: 'alert-warning', fail: 'alert-danger', wait: 'alert-info' }[state] || 'alert-danger';
+    $('#ccResult').removeClass('alert-success alert-warning alert-danger alert-info').addClass(cls).text(text).show();
+  }
+  function ccSync() {
+    var kind = $('input[name=cc_kind]:checked').val() || '';
+    $('#ccFileGroup').toggle(kind !== 'calendar_link');
+    $('#ccUrlGroup').toggle(kind === 'calendar_link');
+    $('#ccFile').attr('accept', kind === 'contacts_file' ? '.vcf,.vcard,text/vcard' : '.ics,.ical,text/calendar');
+    $('#ccTargetDefaultLabel').text(kind === 'contacts_file' ? 'The default address book' : 'The default calendar');
+    $('#ccName').prop('disabled', !$('#ccTargetNew').prop('checked'));
+  }
+  function resetCcForm() {
+    $('#ccForm')[0].reset();
+    $('#ccResult').hide().text('');
+    ccSync();
+  }
+  $(document).on('change', 'input[name=cc_kind], input[name=cc_target]', ccSync);
+  function submitCcImport() {
+    var kind = $('input[name=cc_kind]:checked').val() || '';
+    if (!$('#ccMailbox').val()) { ccShow('fail', 'Choose a mailbox.'); return; }
+    if (!kind) { ccShow('fail', 'Choose Calendar file, Calendar link or Contacts file.'); return; }
+    if (kind === 'calendar_link') {
+      if (!/^(https?|webcals?):\/\/\S+$/i.test($.trim($('#ccUrl').val()))) { ccShow('fail', 'Enter the calendar link as an http, https or webcal address.'); return; }
+    } else {
+      var f = $('#ccFile')[0].files[0];
+      if (!f) { ccShow('fail', 'Choose a file to import.'); return; }
+      if (f.size > 20 * 1024 * 1024) { ccShow('fail', 'The file is larger than 20 MB.'); return; }
+    }
+    if ($('#ccTargetNew').prop('checked') && !$.trim($('#ccName').val())) { ccShow('fail', 'Enter a name for the new calendar or address book.'); return; }
+    var data = new FormData($('#ccForm')[0]);
+    if (kind === 'calendar_link') { data.delete('cc_file'); }
+    var btn = $('#ccSubmit').prop('disabled', true);
+    ccShow('wait', 'Importing. A large file can take a few minutes; keep this window open.');
+    $.ajax({ url: './inc/calendar_contacts_import.cfm', method: 'POST', data: data, processData: false, contentType: false,
+             dataType: 'json', timeout: 660000, headers: { 'X-Requested-With': 'XMLHttpRequest' } })
+      .done(function(r) {
+        r = r || {};
+        if (r.error) { ccShow('fail', r.error); return; }
+        ccShow(r.state || 'fail', r.text || 'No answer from the import.');
+      })
+      .fail(function() { ccShow('fail', 'The import did not finish. Check the calendar or address book in Nextcloud, then try again: what is already there is skipped.'); })
+      .always(function() { btn.prop('disabled', false); });
   }
 
   // Test Connection: sends the form as it stands, copies nothing. The

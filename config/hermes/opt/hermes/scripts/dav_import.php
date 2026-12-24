@@ -8,6 +8,8 @@
  *   php dav_import.php run <jobdir> <statusfile>
  *   php dav_import.php probe <jobdir>          (Test Connection, read-only)
  *   php dav_import.php selftest <nextcloud-user>
+ *   php dav_import.php file                    (file or link import, #389)
+ *   php dav_import.php dropselftest <nextcloud-user>   (its release test)
  *
  * WHAT IT DOES
  *
@@ -56,6 +58,9 @@ final class DavError extends RuntimeException {}
 final class Dav {
     /** Origins ("scheme://host:port") requests may go to. See allow(). */
     private array $origins = [];
+    /** A published link (#389): no login is sent, so a redirect may go to
+        another server. The address check still applies to every hop. */
+    private bool $anyOrigin = false;
 
     public function __construct(
         private string $user,
@@ -70,6 +75,12 @@ final class Dav {
      * Nothing else the source server names (other redirects, hrefs in its
      * answers) can take the import, or the DAV login, to another server.
      */
+    public function allowAnyOrigin(): void {
+        if ($this->user === '') {
+            $this->anyOrigin = true;
+        }
+    }
+
     public function allow(string $url): void {
         if ($url !== '') {
             $this->origins[originOf($url)] = true;
@@ -85,7 +96,7 @@ final class Dav {
     public function request(string $method, string $url, ?string $body = null, ?string $depth = null): array {
         for ($hop = 0; $hop < 6; $hop++) {
             $origin = originOf($url);
-            if (!isset($this->origins[$origin])) {
+            if (!$this->anyOrigin && !isset($this->origins[$origin])) {
                 throw new DavError("The DAV server sent the import to another server ($origin). Only the server in the DAV Server URL and Contacts URL is used.");
             }
             $p = parse_url($url);
@@ -100,13 +111,17 @@ final class Dav {
             if ($depth !== null) {
                 $headers[] = 'Depth: ' . $depth;
             }
+            if ($this->user !== '') {
+                curl_setopt_array($ch, [
+                    CURLOPT_HTTPAUTH => CURLAUTH_BASIC,
+                    CURLOPT_USERPWD => $this->user . ':' . $this->pass,
+                ]);
+            }
             curl_setopt_array($ch, [
                 CURLOPT_CUSTOMREQUEST => $method,
                 CURLOPT_RETURNTRANSFER => true,
                 CURLOPT_HEADER => true,
                 CURLOPT_FOLLOWLOCATION => false,
-                CURLOPT_HTTPAUTH => CURLAUTH_BASIC,
-                CURLOPT_USERPWD => $this->user . ':' . $this->pass,
                 CURLOPT_HTTPHEADER => $headers,
                 CURLOPT_CONNECTTIMEOUT => 30,
                 CURLOPT_TIMEOUT => $this->timeout,
@@ -128,7 +143,6 @@ final class Dav {
             if ($raw === false) {
                 $errno = curl_errno($ch);
                 $err = curl_error($ch);
-                curl_close($ch);
                 if ($errno === CURLE_ABORTED_BY_CALLBACK) {
                     throw new DavError("The answer from $url is larger than " . (MAX_RESPONSE >> 20) . ' MB.');
                 }
@@ -136,7 +150,8 @@ final class Dav {
             }
             $status = (int)curl_getinfo($ch, CURLINFO_RESPONSE_CODE);
             $hsize = (int)curl_getinfo($ch, CURLINFO_HEADER_SIZE);
-            curl_close($ch);
+            // No curl_close(): a no-op since PHP 8.0, deprecated in 8.5
+            // (Nextcloud 35), and its warning lands in the importer output.
             $head = substr($raw, 0, $hsize);
             $content = substr($raw, $hsize);
 
@@ -877,7 +892,228 @@ function selfTest(string $target): int {
     return $ok ? 0 : 1;
 }
 
+/**
+ * File or link import (#389), from Mail Import's Import Calendar or Contacts
+ * dialog. Reads the job from stdin: KEY=VALUE lines, an empty line, then the
+ * uploaded file (nothing for a link).
+ *
+ *   KIND=calendar|contacts   TARGET=<mailbox>   COLL=<name, empty = default>
+ *   URL=<published ICS link> (calendar only; the body is then empty)
+ *
+ * Into the default calendar ("personal") or address book ("contacts"), or one
+ * named COLL, created if missing. Items without a UID get one made from their
+ * content, so importing the same file again skips them like the rest.
+ * Prints key=value lines: exit (0 ok, 1 error, 3 nothing found), reason,
+ * created, skipped, failed.
+ */
+const FILE_MAX = 20 << 20;
+
+function stableUid(string $user, \Sabre\VObject\Component $item): string {
+    $copy = clone $item;
+    // Exports rewrite DTSTAMP / REV every time; they are not the item.
+    unset($copy->DTSTAMP, $copy->REV, $copy->{'LAST-MODIFIED'}, $copy->PRODID);
+    return 'hermes-import-' . sha1($user . '|' . $copy->serialize());
+}
+
+/**
+ * Exports from some address books (Google among them) put a raw line break
+ * inside a value, so the next line ("and Mike") is neither a property nor a
+ * folded continuation and the parser refuses the whole card. Join such a
+ * line onto the one before it, with a space.
+ */
+function repairBrokenLines(string $text): string {
+    $out = [];
+    foreach (explode("\n", $text) as $line) {
+        if ($out && $line !== '' && $line[0] !== ' ' && $line[0] !== "\t"
+            && !preg_match('/^[A-Za-z0-9-]+(\.[A-Za-z0-9-]+)?[;:]/', $line)) {
+            $out[count($out) - 1] .= ' ' . $line;
+            continue;
+        }
+        $out[] = $line;
+    }
+    return implode("\n", $out);
+}
+
+/** Parse one vCard or iCalendar text; repaired once if it does not parse. */
+function readObject(string $text): \Sabre\VObject\Document {
+    try {
+        return \Sabre\VObject\Reader::read($text, \Sabre\VObject\Reader::OPTION_FORGIVING);
+    } catch (\Sabre\VObject\ParseException) {
+        return \Sabre\VObject\Reader::read(repairBrokenLines($text), \Sabre\VObject\Reader::OPTION_FORGIVING);
+    }
+}
+
+function fileJob(): int {
+    $res = ['exit' => 1, 'reason' => '', 'created' => 0, 'skipped' => 0, 'failed' => 0];
+    $work = '';
+    try {
+        $in = fopen('php://stdin', 'rb');
+        $job = [];
+        while (($line = fgets($in, 4096)) !== false) {
+            $line = rtrim($line, "\r\n");
+            if ($line === '') {
+                break;
+            }
+            $eq = strpos($line, '=');
+            if ($eq !== false) {
+                $job[substr($line, 0, $eq)] = substr($line, $eq + 1);
+            }
+        }
+        $body = (string)stream_get_contents($in, FILE_MAX + 1);
+        fclose($in);
+
+        $kind = $job['KIND'] ?? '';
+        $url = $job['URL'] ?? '';
+        $coll = trim($job['COLL'] ?? '');
+        if (!in_array($kind, ['calendar', 'contacts'], true)) {
+            throw new DavError('Unknown import type.');
+        }
+        if (mb_strlen($coll) > 100 || preg_match('/[\x00-\x1F\x7F]/', $coll)) {
+            throw new DavError('The calendar or address book name is not valid.');
+        }
+        if ($url !== '') {
+            if ($kind !== 'calendar' || !preg_match('#^https?://[^\s]{1,2000}$#i', $url)) {
+                throw new DavError('The link must be an http or https address of a calendar.');
+            }
+            $dav = new Dav('', '', true, 300);
+            $dav->allow($url);
+            $dav->allowAnyOrigin();
+            [$status, $body] = $dav->request('GET', $url);
+            if ($status !== 200) {
+                throw new DavError("The link answered with HTTP $status.");
+            }
+        }
+        if (strlen($body) > FILE_MAX) {
+            throw new DavError('The calendar or contacts data is larger than ' . (FILE_MAX >> 20) . ' MB.');
+        }
+        // A calendar's web page (a sharing link, a sign-in page) instead of
+        // its iCal address: say so, rather than "not an iCalendar file".
+        if ($url !== '' && preg_match('/^\s*(<!doctype\s+html|<html|<head|<\?xml[^>]*>\s*<html)/i', ltrim($body, "\xEF\xBB\xBF"))) {
+            throw new DavError('The link opens a web page, not a calendar. Use the calendar\'s iCal address instead.'
+                . ' In Google Calendar: Settings, Settings for my calendars, the calendar, Integrate calendar,'
+                . ' then Secret address in iCal format (or Public address in iCal format for a public calendar).');
+        }
+        $marker = $kind === 'calendar' ? 'BEGIN:VCALENDAR' : 'BEGIN:VCARD';
+        if (stripos(substr(ltrim($body, "\xEF\xBB\xBF \t\r\n"), 0, 64), $marker) !== 0) {
+            throw new DavError($kind === 'calendar'
+                ? 'This is not an iCalendar (.ics) file: it does not start with BEGIN:VCALENDAR.'
+                : 'This is not a vCard (.vcf) file: it does not start with BEGIN:VCARD.');
+        }
+
+        // One line ending, so the repairs and the card split below see the
+        // same lines as the parser.
+        $body = str_replace(["\r\n", "\r"], "\n", ltrim($body, "\xEF\xBB\xBF"));
+
+        bootNextcloud();
+        $user = resolveUser($job['TARGET'] ?? '');
+
+        if ($kind === 'calendar') {
+            $uri = $coll === '' ? 'personal' : slug($coll, 'imported');
+            try {
+                $cal = readObject($body);
+            } catch (\Sabre\VObject\ParseException $e) {
+                throw new DavError('The calendar file could not be read: ' . $e->getMessage());
+            }
+            $items = 0;
+            foreach ($cal->children() as $child) {
+                if ($child instanceof \Sabre\VObject\Component
+                    && in_array($child->name, ['VEVENT', 'VTODO', 'VJOURNAL'], true)) {
+                    $items++;
+                    if (!isset($child->UID) || trim((string)$child->UID) === '') {
+                        $child->UID = stableUid($user, $child);
+                    }
+                }
+            }
+            if ($items === 0) {
+                $res['exit'] = 3;
+                $res['reason'] = 'The calendar holds no events or tasks.';
+            } else {
+                $work = sys_get_temp_dir() . '/hermes-file-import-' . bin2hex(random_bytes(8));
+                mkdir($work, 0700);
+                ensureCalendar($user, $uri, $coll === '' ? 'Personal' : $coll);
+                [$res['created'], $res['skipped'], $res['failed']] = importEvents($user, $uri, ['file' => $cal->serialize()], $work);
+                $res['exit'] = 0;
+            }
+        } else {
+            $uri = $coll === '' ? 'contacts' : slug($coll, 'imported');
+            $cards = [];
+            $bad = 0;
+            // Card by card, so one card the parser refuses does not stop the
+            // rest of the file.
+            preg_match_all('/^BEGIN:VCARD[ \t]*$.*?^END:VCARD[ \t]*$/ims', $body, $blocks);
+            foreach ($blocks[0] as $block) {
+                try {
+                    $card = readObject($block . "\n");
+                } catch (Throwable) {
+                    $bad++;
+                    continue;
+                }
+                if (!$card instanceof \Sabre\VObject\Component\VCard) {
+                    $bad++;
+                    continue;
+                }
+                if (!isset($card->UID) || trim((string)$card->UID) === '') {
+                    $card->UID = stableUid($user, $card);
+                }
+                // importCards() names the card after the key's file name:
+                // the same UID always lands on the same card.
+                $cards['/import/' . sha1((string)$card->UID) . '.vcf'] = $card->serialize();
+            }
+            if (!$cards) {
+                $res['exit'] = 3;
+                $res['failed'] = $bad;
+                $res['reason'] = $bad > 0
+                    ? "None of the $bad contacts in the file could be read."
+                    : 'The file holds no contacts.';
+            } else {
+                $abId = ensureAddressBook($user, $uri, $coll === '' ? 'Contacts' : $coll);
+                [$res['created'], $res['skipped'], $res['failed']] = importCards($abId, $user, $cards);
+                $res['failed'] += $bad;
+                $res['exit'] = 0;
+            }
+        }
+    } catch (Throwable $e) {
+        $res['exit'] = 1;
+        $res['reason'] = substr($e->getMessage(), 0, 1000);
+    } finally {
+        if ($work !== '') {
+            @array_map('unlink', glob($work . '/*') ?: []);
+            @rmdir($work);
+        }
+    }
+    foreach ($res as $k => $v) {
+        echo $k, '=', str_replace(["\r", "\n"], ' ', (string)$v), "\n";
+    }
+    return 0;
+}
+
+/**
+ * Release test cleanup (tests/v261214/calendar-contacts-file-import.sh):
+ * deletes the calendar and address book named hermes-file-selftest, and
+ * nothing else.
+ */
+function dropFileSelftest(string $target): int {
+    bootNextcloud();
+    $principal = 'principals/users/' . resolveUser($target);
+    $cal = \OCP\Server::get(\OCA\DAV\CalDAV\CalDavBackend::class);
+    $card = \OCP\Server::get(\OCA\DAV\CardDAV\CardDavBackend::class);
+    if ($c = $cal->getCalendarByUri($principal, 'hermes-file-selftest')) {
+        $cal->deleteCalendar($c['id'], true);
+    }
+    if ($b = $card->getAddressBooksByUri($principal, 'hermes-file-selftest')) {
+        $card->deleteAddressBook($b['id']);
+    }
+    echo "DROPPED\n";
+    return 0;
+}
+
 $mode = $argv[1] ?? '';
+if ($mode === 'dropselftest' && isset($argv[2])) {
+    exit(dropFileSelftest($argv[2]));
+}
+if ($mode === 'file') {
+    exit(fileJob());
+}
 if ($mode === 'run' && isset($argv[2], $argv[3])) {
     exit(runJob($argv[2], $argv[3]));
 }
@@ -887,5 +1123,5 @@ if ($mode === 'probe' && isset($argv[2])) {
 if ($mode === 'selftest' && isset($argv[2])) {
     exit(selfTest($argv[2]));
 }
-fwrite(STDERR, "usage: dav_import.php run <jobdir> <statusfile> | probe <jobdir> | selftest <nextcloud-user>\n");
+fwrite(STDERR, "usage: dav_import.php run <jobdir> <statusfile> | probe <jobdir> | selftest <nextcloud-user> | file | dropselftest <nextcloud-user>\n");
 exit(64);

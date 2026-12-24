@@ -100,6 +100,15 @@ background jobs have enough memory for large mailboxes.
   [Scheduled Tasks](https://github.com/deeztek/Hermes-Secure-Email-Gateway/blob/main/docs/admin/01-system/scheduled-tasks.md#edit-schedule).
   (#343)
 
+- **Import calendar and contact files.** Mail Import has a new **Import
+  Calendar or Contacts** button: import an `.ics` file, a published calendar
+  link or a `.vcf` file into a mailbox's Nextcloud calendar or address book,
+  the default one or one you name. Importing the same file again creates no
+  duplicates. Useful for Google and Microsoft 365, which can export to files
+  but cannot be copied with a password. See
+  [Mail Import](https://github.com/deeztek/Hermes-Secure-Email-Gateway/blob/main/docs/admin/03-email-server/mail-import.md#import-a-calendar-or-contacts-file).
+  (#389)
+
 ## Bug fixes
 
 - **Missing pages showed Lucee's error page** (#317). A missing `.cfm` now
