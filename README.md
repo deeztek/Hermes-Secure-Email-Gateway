@@ -87,7 +87,7 @@ Hermes Secure Email Gateway is a Free Open Source Secure Email Gateway **and** E
 
 It provides spam, virus, and malware protection through Apache SpamAssassin, ClamAV, and Amavisd-new; full in-transit and at-rest email encryption via SMTP TLS, S/MIME, PGP, encrypted PDF (powered by CipherMail), and Dovecot mail-crypt; full email archiving of every processed message, with self-service recovery for users and administrators; integrated mailbox hosting on Dovecot with per-user quotas, aliases, shared folders, Sieve rules, vacation auto-reply, and mobile-device autoconfiguration; file sync, webmail, calendars (CalDAV), and contacts (CardDAV) through Nextcloud; a local user directory and single sign-on via OpenLDAP and Authelia, with multi-factor authentication via TOTP, WebAuthn, and Duo Push; and modern email authentication standards including SPF, DKIM signing and verification, DMARC, and ARC through OpenDKIM, OpenDMARC, and OpenARC.
 
-Hermes combines these Open Source technologies under one unified web-based administration console for easy management of your organization's inbound and outbound email, mailbox users, encryption keys, and authentication policies. End users get a self-service portal for managing their own signatures, sieve rules, vacation messages, app passwords, and mobile-device profiles.
+Hermes combines these Open Source technologies under one unified web-based administration console for easy management of your organization's inbound and outbound email, mailbox users, encryption keys, and authentication policies. End users get a self-service portal for managing their own signatures, sieve rules, forwarding, vacation messages, app passwords, and mobile-device profiles. Moving to Hermes is built in: Mail Import copies mailboxes, calendars, and contacts from another server, and calendar and contact files can be imported directly.
 
 Hermes can be deployed three ways:
 
@@ -106,7 +106,7 @@ Hermes ships in two editions:
 | Edition | License | What you get |
 |---|---|---|
 | **Community** | [AGPL v3](https://www.gnu.org/licenses/agpl.html), free and open source | The entire mail gateway and email server stack. All core security, encryption, mailbox hosting, and administration features. |
-| **Pro** | Commercial, see [EULA](https://docs.deeztek.com/books/hermes-seg-general-documentation/page/hermes-secure-email-gateway-pro-end-user-license-agreement-eula) | Everything in Community plus 6 advanced features (see [Pro Features](#pro-features) below). |
+| **Pro** | Commercial, see [EULA](https://docs.deeztek.com/books/hermes-seg-general-documentation/page/hermes-secure-email-gateway-pro-end-user-license-agreement-eula) | Everything in Community plus 7 advanced features (see [Pro Features](#pro-features) below). |
 
 A Pro license is purchased separately. Community Edition needs no license file and works fully without one.
 
@@ -152,10 +152,14 @@ A condensed list. See [hermesseg.io/features](https://www.hermesseg.io/features/
 - Local mailbox hosting (Dovecot 2.4) with IMAPS / POP3S / Submission (587/465) / LMTP
 - Per-domain and per-mailbox quotas
 - Mailbox aliases and forwarders
+- **Mail Import**: copy a mailbox from another IMAP server, once or kept in sync until cutover, with a Test Connection that logs in and lists what will be copied. Calendars and contacts come along from the source's CalDAV / CardDAV server into the user's Nextcloud account. Repeat runs copy only what is new
+- **Calendar and contact file import**: import an `.ics` file, a published calendar link, or a `.vcf` file into a mailbox's Nextcloud calendar or address book, for providers such as Google and Microsoft 365 that export to files. Importing again creates no duplicates
+- **Mailbox delegates**: give one mailbox Full Access to another (every folder appears in the delegate's mail app) or Send As rights, across all mailbox domains on the install
+- **Forwarding**: users forward their mail to another mailbox on their domain, keeping a copy by default; administrators see every forward and redirect, from any source, in one list and can switch them off
 - Shared mailboxes and shared folders, with subfolders shared and subscribed automatically
 - **Per-recipient delivery on a single domain**: relay some recipients to an external provider and deliver others to a local mailbox, chosen per address. Convert a relay recipient to a hosted mailbox in place, individually or in bulk, and convert back again
 - Convert a departing user's mailbox into a shared mailbox, keeping their mail reachable instead of orphaned
-- User-defined Sieve rules
+- User-defined Sieve rules (Mail Filters), plus administrator-defined global rules
 - Vacation auto-reply with date scoping and per-address filtering
 - Mobile device autoconfiguration via signed `.mobileconfig` profiles (iOS) and CalDAV/CardDAV autodiscovery
 - Personal email signatures (rich HTML, with template gallery)
@@ -176,9 +180,12 @@ A condensed list. See [hermesseg.io/features](https://www.hermesseg.io/features/
 - Modern AdminLTE 4 / Bootstrap 5 administrator console
 - User self-service portal (per-mailbox)
 - Real-time dashboard with system-resource monitoring
-- Message statistics with visual charts
-- Scheduled tasks UI (DB-backed Ofelia job management)
-- Searchable system event logs
+- Message statistics with visual charts (messages processed by type or by direction, inbound and outbound, from 15 minutes to 30 days)
+- Dashboard cards for the top spam senders and recipients (spam sent from inside is flagged) and certificate expiry
+- **System Logs**: every service in one searchable log (mail flow, content filter, web requests, IMAP, logins and MFA, Nextcloud, Link Guard, the scheduler, Fail2Ban, and more), with tokens in web addresses stored masked. Search by address, queue ID or IP across the whole date range
+- Per-message processing log: which disclaimer, signature, external banner, or Link Guard step applied to a message, opened from Message History
+- **Health checks**: disk space on every storage tier and mail queue size, e-mailed to the administrator and optionally pushed via Pushover, with adjustable warning levels. Archive cleanup thresholds are configurable and alert when cleanup cannot free enough space
+- Scheduled tasks UI (DB-backed Ofelia job management): enable, disable, run now, and change schedules
 - Internal CA management (S/MIME)
 - DNS resolver (Unbound, local-recursive)
 - Console host and domain management
@@ -191,10 +198,11 @@ Pro Edition adds the following capabilities on top of everything in Community.
 |---|---|
 | **Email disclaimers** | Per-domain outbound disclaimer templates, applied at the milter level. Form-based template renderer with reusable templates. |
 | **Organizational signatures** | Centrally-managed per-domain employee signature templates with placeholder substitution (employee name, title, phone, email, department, organization info). Renders on every outbound message. Community Edition has Personal Signatures (per-user, free-form) only. |
-| **Intrusion Prevention (IPS)** | Web UI for managing Fail2ban jails, ban thresholds, ban duration, whitelists. Real-time view of active bans. |
+| **Intrusion Prevention (IPS)** | Web UI for managing Fail2ban jails, ban thresholds, ban duration, whitelists. Real-time view of active bans, a 90-day ban history, and a dashboard activity chart (bans over time by jail, top jails, repeat offenders). Includes a jail for addresses that keep requesting invalid Link Guard links. |
 | **Console firewall** | Web UI for managing the host firewall protecting the admin console (port allowlisting, source-IP restriction). |
 | **LDAP RemoteAuth** | Per-domain pass-through authentication to one or more external directories: Active Directory, OpenLDAP, FreeIPA, 389 Directory Server, and **Google Workspace** via Secure LDAP (Business Plus and above). End users sign in with the password they already have, and Hermes never stores it. **Microsoft 365 cannot be a target directly**, because Entra ID exposes no LDAP endpoint; in a hybrid deployment Hermes authenticates against the on-premises Active Directory those accounts synchronise from. Recipients must exist in Hermes before they can sign in, which [Recipient auto-provisioning](#mail-security-community) can do for you from the same directory. Transport is chosen per mapping, plain LDAP or LDAPS with certificate verification, and directories requiring mutual TLS are supported. |
-| **Link Guard** | Time-of-click URL protection for inbound mail, comparable to Microsoft Safe Links and Proofpoint URL Defense. Links are rewritten to a Hermes redirect and the destination's reputation is checked at the moment the user clicks, catching links weaponized after delivery. Layered verdicts (heuristics + URLhaus / OpenPhish blocklist feeds + optional Google Safe Browsing / VirusTotal), open-redirect detection, an operator-managed list of abused cloud-storage / redirector hosts, and optional guarded redirect-chain following. Admin-configurable per-tier actions and outbound link restoration. Runs in-stack or on a separate host. |
+| **Link Guard** | Time-of-click URL protection for inbound mail, comparable to Microsoft Safe Links and Proofpoint URL Defense. Links are rewritten to a Hermes redirect and the destination's reputation is checked at the moment the user clicks, catching links weaponized after delivery. Layered verdicts (heuristics + URLhaus / OpenPhish blocklist feeds + optional Google Safe Browsing / VirusTotal), open-redirect detection, an operator-managed list of abused cloud-storage / redirector hosts, and optional guarded redirect-chain following. Admin-configurable per-tier actions and outbound link restoration (outside recipients always get the original links). A dashboard activity chart shows clicks by result and how many were blocked or warned. Runs in-stack or on a separate host. |
+| **Remote Syslog (SIEM forwarding)** | Forwards every System Logs line to a SIEM or syslog server over UDP, TCP, or TLS, in RFC 5424, RFC 3164, or JSON, masked like the stored lines. Over TCP and TLS, lines are queued while the server is unreachable. A test message confirms a working connection. |
 
 ## Architecture
 
