@@ -104,6 +104,7 @@ Outlook gets your email over IMAP, set up by hand. For your calendar, contacts a
    1. Outlook shows **Add account** by itself the first time it starts; otherwise **File** > **Add Account**.
    2. Enter your email address, click **Advanced options**, tick **Let me set up my account manually**, and click **Connect**.
    3. Choose **IMAP**. Enter the server name shown in the wizard, incoming port **993** with **SSL/TLS**, outgoing port **587** with **STARTTLS** (or 465 with SSL/TLS). Leave **Secure Password Authentication (SPA)** unticked. Click **Next**, then paste the app password.
+   4. **Large mailbox:** Outlook copies the whole mailbox to the computer and gets slow and unreliable when it is very large. In **File** > **Account Settings** > **Account Settings**, double-click the account and set **Keep mail offline for** to 12 months or less. Older mail stays on the server and in webmail.
 6. **Install CalDAV Synchronizer:** close Outlook, download it from caldavsynchronizer.org (the wizard links to it), unzip it and run the installer, then open Outlook again. The ribbon now has a **Caldav Synchronizer** section.
 7. The wizard lists **your calendars, task lists and address books**, including ones shared with you, and tells you how many profiles to add. CalDAV Synchronizer syncs one of them per profile.
 8. **Add the profiles.** Quickest is to import them all at once:

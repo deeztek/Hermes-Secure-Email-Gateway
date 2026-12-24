@@ -35,7 +35,7 @@ the password.
 <cfset profileCount = profileCount + ArrayLen(addressbooks)>
 
 <!--- Profiles file (phase 2): also gives the per-row folder names, unique
-     across kinds, that Step 4 shows. --->
+     across kinds, that Step 3 shows. --->
 <cfset cdspXml = "">
 <cfset outlookFolders = {}>
 <cfif os.listOk AND profileCount GT 0>
@@ -88,7 +88,8 @@ the password.
             <tr><td>Outgoing mail</td><td>the server above</td><td>587</td><td>STARTTLS</td></tr>
           </tbody>
         </table>
-        <p class="mb-0 text-muted"><small>If Outlook fills in other server names, such as <code>imap.</code> or <code>smtp.</code> followed by your domain, replace them. Outgoing also works on port 465 with SSL/TLS.</small></p>
+        <p class="mb-2 text-muted"><small>If Outlook fills in other server names, such as <code>imap.</code> or <code>smtp.</code> followed by your domain, replace them. Outgoing also works on port 465 with SSL/TLS.</small></p>
+        <p class="mb-0 mt-2"><strong>Large mailbox?</strong> Outlook copies the whole mailbox to this computer and gets slow and unreliable when it is very large. In <strong>File</strong> &gt; <strong>Account Settings</strong> &gt; <strong>Account Settings</strong>, double-click your account and set <strong>Keep mail offline for</strong> to 12 months or less. Older mail stays on the server and in webmail.</p>
       </div>
     </div>
 
@@ -104,44 +105,12 @@ the password.
     </div>
 
     <div class="card mb-3">
-      <div class="card-header"><h3 class="card-title m-0">Step 3: Settings to paste</h3></div>
-      <div class="card-body">
-        <table class="table table-borderless table-sm align-middle mb-0" style="max-width: 760px;">
-          <tbody>
-            <tr>
-              <th scope="row" class="text-nowrap" style="width: 9rem;"><label for="osDav">DAV URL</label></th>
-              <td>
-                <div class="input-group">
-                  <input type="text" id="osDav" class="form-control font-monospace" readonly value="#encodeForHTMLAttribute(davBaseUrl)#">
-                  <button type="button" class="btn btn-outline-secondary" onclick="osCopy('osDav', this)" title="Copy"><i class="fa fa-copy"></i></button>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <th scope="row" class="text-nowrap"><label for="osUser">Username</label></th>
-              <td>
-                <div class="input-group">
-                  <input type="text" id="osUser" class="form-control font-monospace" readonly value="#encodeForHTMLAttribute(session.email)#">
-                  <button type="button" class="btn btn-outline-secondary" onclick="osCopy('osUser', this)" title="Copy"><i class="fa fa-copy"></i></button>
-                </div>
-              </td>
-            </tr>
-            <tr>
-              <th scope="row" class="text-nowrap">Password</th>
-              <td>the app password at the top of this page</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-    </div>
-
-    <div class="card mb-3">
-      <div class="card-header"><h3 class="card-title m-0">Step 4: Your calendars and address books</h3></div>
+      <div class="card-header"><h3 class="card-title m-0">Step 3: Your calendars and address books</h3></div>
       <div class="card-body">
 <cfif NOT os.listOk>
-        <div class="alert alert-info mb-0">Your calendars and address books could not be listed here. That is fine: in Step 5, <strong>Test or discover settings</strong> shows the same list.</div>
+        <div class="alert alert-info mb-0">Your calendars and address books could not be listed here. That is fine: in Step 4, <strong>Test or discover settings</strong> shows the same list.</div>
 <cfelseif profileCount EQ 0>
-        <div class="alert alert-info mb-0">You have no calendars or address books yet. Open webmail once (<code>/nc</code>) so your default calendar and address book are created, then continue with Step 5.</div>
+        <div class="alert alert-info mb-0">You have no calendars or address books yet. Open webmail once (<code>/nc</code>) so your default calendar and address book are created, then continue with Step 4.</div>
 <cfelse>
         <p>CalDAV Synchronizer syncs <strong>one calendar, task list or address book per profile</strong>. You need <strong>#profileCount# profile<cfif profileCount NEQ 1>s</cfif></strong>, one per line below. Skip the <strong>Tasks</strong> lines if you do not use Outlook tasks.</p>
         <table class="table table-sm mb-0">
@@ -171,27 +140,54 @@ the password.
     </div>
 
     <div class="card mb-3">
-      <div class="card-header"><h3 class="card-title m-0">Step 5: Add the profiles</h3></div>
+      <div class="card-header"><h3 class="card-title m-0">Step 4: Add the profiles</h3></div>
       <div class="card-body">
 <cfif cdspXml NEQ "">
         <h5>Quickest: import them all at once</h5>
         <ol>
-          <li><strong>Create the new folders first</strong>, named exactly as in Step 4 (skip this if Step 4 lists only the "(This computer only)" folders). In Outlook's folder list, right-click your account's <strong>Calendar</strong>, <strong>Contacts</strong> or <strong>Tasks</strong>, choose <strong>New Folder</strong>, and type the name.</li>
+          <li><strong>Create the new folders first</strong>, named exactly as in Step 3 (skip this if Step 3 lists only the "(This computer only)" folders). In Outlook's folder list, right-click your account's <strong>Calendar</strong>, <strong>Contacts</strong> or <strong>Tasks</strong>, choose <strong>New Folder</strong>, and type the name.</li>
           <li><button type="button" class="btn btn-primary btn-sm" onclick="osDownloadProfiles()"><i class="fas fa-download"></i> Download profiles file</button> <small class="text-muted">(<code>hermes-outlook-profiles.cdsp</code>; it holds no password)</small></li>
           <li>In the <strong>Caldav Synchronizer</strong> ribbon, click <strong>Synchronization Profiles</strong>, then the <strong>Import profiles</strong> button, and choose the downloaded file.</li>
-          <li>Click through the imported profiles (their names start with <strong>Hermes:</strong>). Each one should show its <strong>Outlook Folder</strong>. If one is empty, pick the folder Step 4 names for it. This happens when Outlook is not in English, because the folders are found by name.</li>
+          <li>Click through the imported profiles (their names start with <strong>Hermes:</strong>). Each one should show its <strong>Outlook Folder</strong>. If one is empty, pick the folder Step 3 names for it. This happens when Outlook is not in English, because the folders are found by name.</li>
           <li>Click <strong>OK</strong>, then <strong>Synchronize now</strong>. If a profile reports <em>Unauthorized</em> or <em>Username or password was incorrect</em>, close and reopen Outlook, then <strong>Synchronize now</strong> again: the add-in reads the saved mail password when Outlook starts.</li>
         </ol>
         <p class="text-muted"><small>The profiles use the password Outlook saved for your email account (the app password above), so you do not type it again. If Calendar, Contacts or Tasks (This computer only) already hold items, back them up first: what the first sync does with items already there is not documented.</small></p>
         <h5>Or add each profile by hand</h5>
 </cfif>
+        <p>Each profile needs these settings:</p>
+        <table class="table table-borderless table-sm align-middle mb-3" style="max-width: 760px;">
+          <tbody>
+            <tr>
+              <th scope="row" class="text-nowrap" style="width: 9rem;"><label for="osDav">DAV URL</label></th>
+              <td>
+                <div class="input-group">
+                  <input type="text" id="osDav" class="form-control font-monospace" readonly value="#encodeForHTMLAttribute(davBaseUrl)#">
+                  <button type="button" class="btn btn-outline-secondary" onclick="osCopy('osDav', this)" title="Copy"><i class="fa fa-copy"></i></button>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" class="text-nowrap"><label for="osUser">Username</label></th>
+              <td>
+                <div class="input-group">
+                  <input type="text" id="osUser" class="form-control font-monospace" readonly value="#encodeForHTMLAttribute(session.email)#">
+                  <button type="button" class="btn btn-outline-secondary" onclick="osCopy('osUser', this)" title="Copy"><i class="fa fa-copy"></i></button>
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <th scope="row" class="text-nowrap">Password</th>
+              <td>the app password at the top of this page</td>
+            </tr>
+          </tbody>
+        </table>
         <ol>
           <li>In the <strong>Caldav Synchronizer</strong> ribbon, click <strong>Synchronization Profiles</strong>, then <strong>Add new profile</strong>.</li>
           <li>Choose <strong>Nextcloud</strong> and click <strong>OK</strong>.</li>
           <li>Give the profile a name, for example the calendar's name.</li>
-          <li>Paste the <strong>DAV URL</strong>, <strong>Username</strong> and app password from Step 3.</li>
+          <li>Paste the <strong>DAV URL</strong> and <strong>Username</strong> above, and the app password from the top of this page.</li>
           <li>Click <strong>Test or discover settings</strong> and pick the calendar, task list or address book for this profile.</li>
-          <li>Under <strong>Outlook Folder</strong>, pick the folder Step 4 names for this line.
+          <li>Under <strong>Outlook Folder</strong>, pick the folder Step 3 names for this line.
             <ul>
               <li><strong>Calendar (This computer only)</strong>, <strong>Contacts (This computer only)</strong>, <strong>Tasks (This computer only)</strong>: Outlook's own folders under your email account; Outlook adds "(This computer only)" to them for IMAP accounts. If they already hold items, back them up first: what the first sync does with items already there is not documented.</li>
               <li><strong>New ... folder</strong>: create it before you add the profile. In Outlook's folder list, right-click your account's <strong>Calendar</strong>, <strong>Contacts</strong> or <strong>Tasks</strong> and choose <strong>New Folder</strong>, and give it the name shown.</li>

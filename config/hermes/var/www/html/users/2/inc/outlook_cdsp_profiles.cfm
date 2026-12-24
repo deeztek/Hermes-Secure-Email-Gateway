@@ -2,7 +2,7 @@
 SETUP DEVICES - OUTLOOK: CALDAV SYNCHRONIZER PROFILES FILE (#417 phase 2)
 
 Builds the text of a CalDAV Synchronizer "Import profiles" file (.cdsp): one
-profile per row of Step 4. The format is the add-in's XML-serialized
+profile per row of Step 3. The format is the add-in's XML-serialized
 ArrayOfOptions (CalDavSynchronizer/Contracts/Options.cs), element order as
 declared there; fixed values are the ones the add-in's Nextcloud profile type
 writes for a new profile.
@@ -15,7 +15,7 @@ Folders: on import the add-in looks a folder up by NAME across all of
 Outlook's data files, first match wins; a name it cannot find leaves the
 folder empty for the user to pick. So the main rows use Outlook's own IMAP
 folder names, and every other row gets a folder name that is unique across
-calendars, task lists and address books. Step 4 shows the name to type;
+calendars, task lists and address books. Step 3 shows the name to type;
 Outlook adds " (This computer only)" to a folder made inside an IMAP
 account, so the file asks for the name with that suffix.
 
@@ -25,7 +25,7 @@ HERMES_EVENT_TZ with the browser's zone when the file is downloaded.
 Inputs:  calendars, addressbooks (from dav_import.php list),
          davBaseUrl, session.email
 Outputs: cdspXml (ASCII text, CRLF), outlookFolders (array of
-         {key, folder, isMain} in Step 4 order)
+         {key, folder, isMain} in Step 3 order)
 --->
 
 <cfset cdspNl = Chr(13) & Chr(10)>
@@ -42,7 +42,7 @@ Outputs: cdspXml (ASCII text, CRLF), outlookFolders (array of
     return out;
 }>
 
-<!--- Rows in Step 4 order: calendar, tasks (per calendar), then address books. --->
+<!--- Rows in Step 3 order: calendar, tasks (per calendar), then address books. --->
 <cfset cdspRows = []>
 <cfloop array="#calendars#" index="c">
     <cfset isMainCal = (c.uri EQ "personal" AND NOT c.shared)>
