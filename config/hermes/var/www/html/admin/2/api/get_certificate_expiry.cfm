@@ -24,7 +24,9 @@ This file is part of Hermes Secure Email Gateway Community Edition.
      domain). The file paths are the ones view_system_certificates.cfm uses.
      The end date is read with Java's X.509 parser from the first
      CERTIFICATE block of the file, so no shell command runs and any private
-     key in the same file is never parsed. --->
+     key in the same file is never parsed. A file Java cannot read (another
+     PEM label, DER, an encoding Java rejects) falls back to openssl, which is
+     how System Certificates reads it, so the card and that page agree. --->
 
 <cfcontent type="application/json">
 <cfheader name="Cache-Control" value="no-cache, no-store, must-revalidate">
@@ -91,6 +93,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfif path NEQ "" AND NOT FileExists(path)>
         <cfset item.state = "pending">
     <cfelseif path NEQ "">
+        <cfset notAfter = "">
         <cftry>
             <cfset pem = FileRead(path, "utf-8")>
             <cfset block = REMatch("-----BEGIN CERTIFICATE-----[A-Za-z0-9+/=\s]+-----END CERTIFICATE-----", pem)>
@@ -99,9 +102,34 @@ This file is part of Hermes Secure Email Gateway Community Edition.
             </cfif>
             <cfset b64 = REReplace(block[1], "-----(BEGIN|END) CERTIFICATE-----|\s", "", "all")>
             <cfset stream = CreateObject("java", "java.io.ByteArrayInputStream").init(BinaryDecode(b64, "base64"))>
-            <cfset x509 = certFactory.generateCertificate(stream)>
-            <cfset notAfterMs = x509.getNotAfter().getTime()>
-            <cfset item.expires = DateTimeFormat(x509.getNotAfter(), "yyyy-mm-dd HH:nn")>
+            <cfset notAfter = certFactory.generateCertificate(stream).getNotAfter()>
+            <cfcatch type="any">
+                <cfset notAfter = "">
+            </cfcatch>
+        </cftry>
+
+        <!--- Fallback: openssl prints "notAfter=Mar  1 12:00:00 2027 GMT".
+             Arguments go as an array, so no shell parses the path. --->
+        <cfif NOT IsDate(notAfter)>
+            <cftry>
+                <cfset opensslOut = "">
+                <cfexecute name="/usr/bin/openssl"
+                    arguments="#['x509', '-in', path, '-noout', '-enddate']#"
+                    variable="opensslOut"
+                    timeout="15">
+                </cfexecute>
+                <cfset endText = REReplace(Trim(ListRest(Trim(opensslOut), "=")), "\s+", " ", "all")>
+                <cfset fmt = CreateObject("java", "java.text.SimpleDateFormat").init("MMM d HH:mm:ss yyyy z", CreateObject("java", "java.util.Locale").US)>
+                <cfset notAfter = fmt.parse(endText)>
+                <cfcatch type="any">
+                    <cfset notAfter = "">
+                </cfcatch>
+            </cftry>
+        </cfif>
+
+        <cfif IsDate(notAfter)>
+            <cfset notAfterMs = notAfter.getTime()>
+            <cfset item.expires = DateTimeFormat(notAfter, "yyyy-mm-dd HH:nn")>
             <cfset item.daysLeft = Int((notAfterMs - nowMs) / 86400000)>
             <cfif notAfterMs LTE nowMs>
                 <cfset item.state = "expired">
@@ -112,10 +140,9 @@ This file is part of Hermes Secure Email Gateway Community Edition.
             <cfelse>
                 <cfset item.state = "ok">
             </cfif>
-            <cfcatch type="any">
-                <cfset item.state = "error">
-            </cfcatch>
-        </cftry>
+        <cfelse>
+            <cfset item.state = "error">
+        </cfif>
     </cfif>
     <cfset ArrayAppend(certs, item)>
 </cfloop>

@@ -263,8 +263,11 @@ yellow or red Acme certificate means renewal has failed: check the
 certificate on System Certificates. Imported certificates must be replaced
 by hand.
 
-The end date is read from the certificate file with Java's X.509 parser,
-not from the database, so it is always the date of the file in use. The
+The end date is read from the certificate file, not from the database, so
+it is always the date of the file in use. Java's X.509 parser reads it; a
+file Java cannot read (another PEM label, DER) is read with openssl, the
+same way System Certificates reads it, so the card and that page agree.
+**Unreadable** means neither could read it. The
 card refreshes every hour. Endpoint: `api/get_certificate_expiry.cfm`.
 
 ## Link Guard Activity card (Pro)
