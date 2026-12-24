@@ -152,6 +152,13 @@ background jobs have enough memory for large mailboxes.
   left before it expires and what it is used for, yellow under 14 days and
   red under 7. (#439)
 
+- **Defaults sized for larger installs.** The IMAP process limit is now 4096
+  (was 1024), MariaDB allows 500 connections (was 300) and its buffer pool is
+  set to about 20% of the host's RAM (was 256 MB), and the Nextcloud PHP
+  memory limit is 2 GB. The upgrade applies the MariaDB values without a
+  database restart, and only where they are still the old defaults, so values
+  you set yourself are kept. New guide: Sizing Large Deployments. (#445)
+
 ## Bug fixes
 
 - **Missing pages showed Lucee's error page** (#317). A missing `.cfm` now
@@ -223,7 +230,7 @@ background jobs have enough memory for large mailboxes.
   no longer risks replacing the key of mail that is already encrypted: the
   previous key is kept. (#413)
 - **Nextcloud background jobs could run out of memory** with a large mailbox,
-  which left its folders empty in webmail. The PHP memory limit is now 1 GB
+  which left its folders empty in webmail. The PHP memory limit is now 2 GB
   (was 512 MB). To use another value, set `NC_PHP_MEMORY_LIMIT` in `.env` and
   run `docker compose up -d`. (#429)
 

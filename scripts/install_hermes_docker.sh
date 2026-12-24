@@ -3087,19 +3087,17 @@ create_databases() {
     fi
     log "MariaDB root authentication verified (unix_socket plugin via docker exec)"
 
-    # ---- Connection limit (#425) ----
-    # The image's /config/custom.cnf sets max_connections = 100 and is read
-    # after hermes.cnf, so raise it there (only while it is the default) and on
-    # the running server. 100 ran out under a burst of mail and Postfix deferred
-    # mail with "451 queue file write error". Rewritten in place, not sed -i,
-    # so the file keeps its owner and mode for the non-root mariadbd.
-    if docker exec hermes_db_server grep -qE '^[[:space:]]*max_connections[[:space:]]*=[[:space:]]*100[[:space:]]*$' /config/custom.cnf 2>/dev/null; then
-        docker exec hermes_db_server sh -c \
-            'new=$(sed -E "s/^([[:space:]]*max_connections[[:space:]]*=[[:space:]]*)100([[:space:]]*)$/\\1300\\2/" /config/custom.cnf) && printf "%s\\n" "$new" > /config/custom.cnf' \
-            2>> "$LOG_FILE" && log "MariaDB max_connections set to 300 in custom.cnf"
-    fi
-    if [[ "$(docker exec hermes_db_server mysql -u root -N -s -e 'SELECT @@GLOBAL.max_connections' 2>/dev/null)" == "100" ]]; then
-        docker exec hermes_db_server mysql -u root -e "SET GLOBAL max_connections = 300;" 2>> "$LOG_FILE"
+    # ---- Connection limit and buffer pool (#425, #445) ----
+    # max_connections 500 and a buffer pool of about 20% of host RAM, set in
+    # the image's custom.cnf and on the running server. Logic and the reasons
+    # are in scripts/lib/tune_mariadb.sh, shared with the updater.
+    if [[ -f "${SCRIPT_DIR}/lib/tune_mariadb.sh" ]]; then
+        # shellcheck source=lib/tune_mariadb.sh
+        source "${SCRIPT_DIR}/lib/tune_mariadb.sh"
+        _tune_db_q() { docker exec hermes_db_server mysql -u root -N -s -e "$1" 2>> "$LOG_FILE"; }
+        tune_mariadb _tune_db_q log warn
+    else
+        warn "Missing ${SCRIPT_DIR}/lib/tune_mariadb.sh; MariaDB limits left at the image defaults."
     fi
 
     # NB: LinuxServer's mariadb init has already created root@'%' with

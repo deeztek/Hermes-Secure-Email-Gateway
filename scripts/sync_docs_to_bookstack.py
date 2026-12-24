@@ -63,6 +63,7 @@ BOOKS = [
             REPO_ROOT / "docs" / "install" / "get-started-docker.md",
             REPO_ROOT / "docs" / "install" / "release-and-update-methodology.md",
             REPO_ROOT / "docs" / "install" / "storage-topology.md",
+            REPO_ROOT / "docs" / "install" / "sizing-large-deployments.md",
             REPO_ROOT / "docs" / "install" / "post-restore-steps.md",
             REPO_ROOT / "docs" / "install" / "legacy-to-docker.md",
             REPO_ROOT / "docs" / "install" / "legacy-to-docker-post-migration.md",

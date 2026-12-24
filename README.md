@@ -254,7 +254,7 @@ See the canonical reference at [docs.deeztek.com &middot; Storage Topology (5 ti
 | Host OS | Any Linux distribution capable of running Docker Engine 25.0+ and Compose v2. **Tested reference: Ubuntu 24.04 Server.** |
 | Docker | Engine 25.0+ |
 | Docker Compose | v2 |
-| CPU | 4 vCPUs minimum, more for higher mail volume |
+| CPU | 4 vCPUs minimum, more for higher mail volume. For about 1,000 mailboxes and up, see [Sizing large deployments](docs/install/sizing-large-deployments.md). |
 | RAM | 8 GB minimum, 16 GB+ recommended for production |
 | Disk | **Config / OS disk: 120 GB minimum**: OS, Docker engine, the full Hermes image set + running containers, the repo, and install/service logs. The four data tiers (**Data**, **Archive**, **Vmail**, **Nextcloud**) are sized to your anticipated usage; see [Storage topology](#storage-topology). For a small single-disk test install where all tiers collapse onto one disk, ~275 GB total (thin-provisioned) is a comfortable starting point. |
 | Network | Static IP or DHCP reservation. See [docs](https://www.hermesseg.io/download/) for the full inbound + outbound port list (anti-spam services need TCP/2703, UDP/6277, TCP/24441, etc.) |

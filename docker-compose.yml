@@ -825,9 +825,10 @@ services:
       - TZ=${TIMEZONE}
       # PHP memory limit for web requests and cron. The upstream default
       # (512M) runs out on the first Mail sync of a very large folder.
+      # 2G is a per-request ceiling, not memory held up front.
       # Override with NC_PHP_MEMORY_LIMIT in .env, then
       # docker compose up -d hermes_nextcloud (a plain restart is not enough).
-      - PHP_MEMORY_LIMIT=${NC_PHP_MEMORY_LIMIT:-1G}
+      - PHP_MEMORY_LIMIT=${NC_PHP_MEMORY_LIMIT:-2G}
       - MYSQL_HOST=hermes_db_server:3306
       - MYSQL_USER_FILE=/run/secrets/NEXTCLOUD_MYSQL_USER
       - MYSQL_PASSWORD_FILE=/run/secrets/NEXTCLOUD_MYSQL_PASSWORD

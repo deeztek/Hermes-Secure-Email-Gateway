@@ -281,39 +281,23 @@ db_root_import() {
     esac
 }
 
-# raise_db_max_connections -- #425. The MariaDB image's /config/custom.cnf
-# sets max_connections = 100 and is read AFTER Hermes' hermes.cnf, so the
-# limit can only be raised in custom.cnf itself. A burst of mail used all 100
-# (Postfix opened its own connections per process) and Postfix deferred mail
-# with "451 queue file write error". Raise it to 300 only while it is still the
-# image default, so an operator's own value is kept, and apply it live too so
-# no database restart is needed. The file is rewritten in place (not sed -i),
-# so its owner and mode are kept for the image's non-root mariadbd.
-raise_db_max_connections() {
+# tune_db_limits -- #425, #445. MariaDB max_connections 500 and a buffer pool
+# of about 20% of host RAM, each only while it is still a default, so an
+# operator's own value is kept. Logic and the reasons: scripts/lib/tune_mariadb.sh
+tune_db_limits() {
     if (( DRY_RUN )); then
-        echo -e "${CYAN}[dry-run]${NC} raise MariaDB max_connections 100 -> 300 (custom.cnf + SET GLOBAL)"
+        echo -e "${CYAN}[dry-run]${NC} MariaDB: max_connections -> 500, innodb_buffer_pool_size -> 20% of RAM (only while still the defaults)"
         return 0
     fi
-    local cnf live
-    cnf=$(docker exec hermes_db_server sh -c \
-            "sed -n -E 's/^[[:space:]]*max_connections[[:space:]]*=[[:space:]]*([0-9]+)[[:space:]]*$/\\1/p' /config/custom.cnf" \
-            2>/dev/null | head -1)
-    if [[ "$cnf" == "100" ]]; then
-        if docker exec hermes_db_server sh -c \
-               'new=$(sed -E "s/^([[:space:]]*max_connections[[:space:]]*=[[:space:]]*)100([[:space:]]*)$/\\1300\\2/" /config/custom.cnf) && printf "%s\\n" "$new" > /config/custom.cnf' \
-               2>>"$LOG_FILE"; then
-            log "  MariaDB max_connections 100 -> 300 in custom.cnf ✓"
-        else
-            warn "Could not raise max_connections in custom.cnf (still 100)."
-        fi
-    elif [[ -n "$cnf" ]]; then
-        log "  MariaDB max_connections is $cnf in custom.cnf; left as is"
+    local lib="${SCRIPT_DIR}/lib/tune_mariadb.sh"
+    if [[ ! -f "$lib" ]]; then
+        warn "Missing ${lib}; MariaDB limits not checked."
+        return 0
     fi
-    live=$(db_root_query mysql "SELECT @@GLOBAL.max_connections;")
-    if [[ "$live" == "100" ]]; then
-        db_root_query mysql "SET GLOBAL max_connections = 300;" >/dev/null
-        log "  MariaDB max_connections raised to 300 on the running server ✓"
-    fi
+    # shellcheck source=lib/tune_mariadb.sh
+    source "$lib"
+    _tune_db_q() { db_root_query mysql "$1"; }
+    tune_mariadb _tune_db_q log warn
 }
 
 # Read current build_no from the live database.
@@ -1315,10 +1299,10 @@ phase4_finalize() {
         fi
     fi
 
-    # MariaDB connection limit (#425). Runs every upgrade; only acts while the
-    # limit is still the image default of 100.
-    log "Checking the MariaDB connection limit..."
-    raise_db_max_connections
+    # MariaDB connection limit and buffer pool (#425, #445). Runs every
+    # upgrade; only acts while each value is still a default.
+    log "Checking the MariaDB connection limit and buffer pool..."
+    tune_db_limits
 
     # NCVERSION change detection + automated upgrade (#264).
     # If .env's NCVERSION differs from what NC is currently running,
