@@ -208,6 +208,16 @@ DELETE a FROM mailbox_aliases a
 CREATE INDEX IF NOT EXISTS idx_msgs_time_orig_content ON msgs (time_num, originating, content) ALGORITHM=INPLACE LOCK=NONE;
 
 -- ---------------------------------------------------------------------
+-- Link Guard VirusTotal settings
+-- FRESH-INSTALL: covered-by config/database/hermes_install.sql  parameters2 linkguard seed rows
+--
+-- VirusTotal engines needed to block a link (1-10) and whether
+-- fewer hits warn instead of passing as clean. Pushed to the engine on the
+-- next Link Guard save or reload.
+INSERT INTO `parameters2` (`parameter`,`value2`,`module`,`active`,`applied`) SELECT 'vt_block_engines','2','linkguard',1,1 WHERE NOT EXISTS (SELECT 1 FROM `parameters2` WHERE `module`='linkguard' AND `parameter`='vt_block_engines');
+INSERT INTO `parameters2` (`parameter`,`value2`,`module`,`active`,`applied`) SELECT 'vt_below_threshold_warn','1','linkguard',1,1 WHERE NOT EXISTS (SELECT 1 FROM `parameters2` WHERE `module`='linkguard' AND `parameter`='vt_below_threshold_warn');
+
+-- ---------------------------------------------------------------------
 -- Version stamp -- MUST be the last statement (advances build_no so
 -- the update orchestrator records this release as applied).
 -- FRESH-INSTALL: n/a  the installer sets build_no directly for a fresh install

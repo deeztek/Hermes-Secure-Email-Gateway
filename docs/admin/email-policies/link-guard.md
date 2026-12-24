@@ -134,6 +134,8 @@ Settings live in the `parameters2` table under `module = 'linkguard'` (not `syst
 | `webrisk_enabled` / `webrisk_api_key` | `0` / empty | Google Web Risk lookups (optional key) |
 | `gsb_enabled` / `gsb_api_key` | `0` / empty | Google Safe Browsing lookups (optional key) |
 | `vt_enabled` / `vt_api_key` | `0` / empty | VirusTotal lookups (optional key) |
+| `vt_block_engines` | `2` | VirusTotal engines that must flag a link before it is blocked (1 to 10). **Settings > VirusTotal > Engines to block** |
+| `vt_below_threshold_warn` | `1` | A link flagged by at least one engine but fewer than `vt_block_engines` is treated as suspicious (warn) instead of clean. **Settings > VirusTotal > Warn on fewer hits** |
 | `clicks_retention_days` | `90` | How long clicks are kept for Recent activity |
 
 Three lists are managed on the page as well:
@@ -171,7 +173,7 @@ The key is never shown in the feed status or logs. Link Guard's key is separate 
 | VirusTotal | 4/minute, 500/day | Free key is not for commercial products or business workflows | [Public vs Premium API](https://docs.virustotal.com/reference/public-vs-premium-api) |
 | URLhaus (abuse.ch) | Free with an Auth-Key | Commercial use may need a paid subscription | [abuse.ch terms](https://abuse.ch/terms-of-use/) |
 
-Web Risk is the recommended main check: it is built for lookups at click time, and its free limit suits most sites. VirusTotal's free limits are too low to be the main check on a busy site, but it works as a second opinion. Link Guard queries the enabled providers in this order: Web Risk, Safe Browsing, VirusTotal.
+Web Risk is the recommended main check: it is built for lookups at click time, and its free limit suits most sites. VirusTotal's free limits are too low to be the main check on a busy site, but it works as a second opinion. Link Guard queries the enabled providers in this order: Web Risk, Safe Browsing, VirusTotal. For VirusTotal, **Settings > VirusTotal** sets how many engines must flag a link to block it (default 2) and whether fewer hits warn (default on). One engine flagging a legitimate tracking or marketing link is common, so lowering **Engines to block** to 1 blocks more good mail links.
 
 All are **optional**: Link Guard works without them. Each sends the URL **as text** to the provider (the site itself is not contacted). Each is enabled the moment you save its key (no Save & Reload), and a malicious result **blocks even a link that would only have warned**.
 

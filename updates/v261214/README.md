@@ -60,6 +60,16 @@ background jobs have enough memory for large mailboxes.
   cannot be reached, the card says so. On Community, one line says the
   Link Guard and Intrusion Prevention charts are available in Pro. (#430)
 
+- **Link Guard checks more about a link's destination (Pro).** Better at
+  catching phishing links that pass the existing checks. Nothing to
+  configure.
+
+- **Link Guard VirusTotal settings (Pro).** Under Link Guard > Settings >
+  VirusTotal: **Engines to block** (how many VirusTotal engines must flag a
+  link before it is blocked, 1 to 10, default 2) and **Warn on fewer hits**
+  (default on: a link flagged by fewer engines than that warns instead of
+  passing as clean). Both apply only with a VirusTotal key set.
+
 - **Intrusion Prevention Activity chart (Pro).** A second new dashboard card
   shows bans over time stacked by jail, how many addresses are banned now,
   the top 5 jails, and repeat offenders (addresses banned 3 or more times

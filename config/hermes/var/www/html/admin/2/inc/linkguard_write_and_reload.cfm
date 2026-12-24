@@ -188,6 +188,8 @@ Sets session.linkguardApplySuccess (boolean) and session.linkguardApplyError.
     "webrisk_enabled": (getC("webrisk_enabled","0") EQ "1"),
     "gsb_enabled": (getC("gsb_enabled","0") EQ "1"),
     "vt_enabled": (getC("vt_enabled","0") EQ "1"),
+    "vt_block_engines": Val(getC("vt_block_engines","2")),
+    "vt_below_threshold_warn": (getC("vt_below_threshold_warn","1") EQ "1"),
     "webrisk_api_key": webriskKey,
     "gsb_api_key": gsbKey,
     "vt_api_key": vtKey,

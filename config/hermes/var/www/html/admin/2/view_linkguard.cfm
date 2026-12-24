@@ -78,6 +78,8 @@ only the in-stack container.
                 <cfset lgSetErr = "Redirect Base URL must be an https:// address made of a host name, an optional port and a path (letters, digits, . _ ~ / -).">
             <cfelseif NOT ListFind("warn,allow,block", form.action_suspicious) OR NOT ListFind("block,block_override,warn", form.action_malicious)>
                 <cfset lgSetErr = "Choose the suspicious and malicious actions from the lists.">
+            <cfelseif NOT StructKeyExists(form, "vt_block_engines") OR NOT REFind("^([1-9]|10)$", Trim(form.vt_block_engines))>
+                <cfset lgSetErr = "VirusTotal engines to block must be a whole number from 1 to 10.">
             </cfif>
             <cfif Len(lgSetErr)>
                 <cfset session.m = 1><cfset session.alerttype = "danger"><cfset session.alertmsg = lgSetErr>
@@ -95,6 +97,8 @@ only the in-stack container.
                 "flag_cloud_storage": (StructKeyExists(form,'flag_cloud_storage') ? '1' : '0'),
                 "follow_redirects": (StructKeyExists(form,'follow_redirects') ? '1' : '0'),
                 "follow_max_hops": Val(form.follow_max_hops),
+                "vt_block_engines": Trim(form.vt_block_engines),
+                "vt_below_threshold_warn": (StructKeyExists(form,'vt_below_threshold_warn') ? '1' : '0'),
                 "feed_refresh_minutes": Val(form.feed_refresh_minutes),
                 "clicks_retention_days": Val(form.clicks_retention_days),
                 "cache_ttl_clean_hours": Val(form.cache_ttl_clean_hours),
@@ -796,6 +800,17 @@ $(function(){ $('#lgRules').DataTable({dom:'lfrtip', order:[[1,'asc']], columnDe
     </div>
     <div class="row">
       <div class="col-md-3 mb-2"><label class="form-label">Max redirect hops</label><input type="number" class="form-control" name="follow_max_hops" value="#gv('follow_max_hops','5')#"></div>
+    </div>
+    <hr>
+    <p class="mb-2"><strong>VirusTotal</strong> <small class="text-muted">-- used when a VirusTotal key is set under Reputation sources.</small></p>
+    <div class="row">
+      <div class="col-md-3 mb-2"><label class="form-label" for="vt_block_engines">Engines to block</label><input type="number" class="form-control" id="vt_block_engines" name="vt_block_engines" min="1" max="10" step="1" required value="#EncodeForHTMLAttribute(gv('vt_block_engines','2'))#"><small class="text-muted d-block">How many VirusTotal engines must flag a link before it is blocked (1 to 10). Lower catches more and blocks more legitimate tracking and marketing links.</small></div>
+      <div class="col-md-9 mb-2 d-flex align-items-center">
+        <div class="form-check form-switch">
+          <input class="form-check-input" type="checkbox" id="vt_below_threshold_warn" name="vt_below_threshold_warn" #(gv('vt_below_threshold_warn','1') EQ '1' ? 'checked' : '')#>
+          <label class="form-check-label" for="vt_below_threshold_warn"><strong>Warn on fewer hits</strong> <small class="text-muted">-- a link flagged by at least one engine, but fewer than the number to block, is treated as suspicious instead of clean.</small></label>
+        </div>
+      </div>
     </div>
     <hr>
     <p class="mb-2"><strong>Advanced</strong> <small class="text-muted">-- verdict cache lifetime (how long a checked URL is reused before re-checking the sources) and click-log retention.</small></p>
