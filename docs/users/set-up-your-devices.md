@@ -11,7 +11,7 @@ There are seven options on the picker:
 - **iPhone, iPad, or Mac (Apple apps)** — generates a downloadable profile that sets up Mail, Calendar, and Contacts in one tap. The wizard mints the app password for you automatically.
 - **Android** — install two apps (DAVx5 for calendar/contacts, K-9 Mail or Thunderbird for Android for mail), then sign in with one app password.
 - **Thunderbird (Windows / Mac / Linux)** — Thunderbird auto-discovers everything from your email address; you just paste the app password.
-- **Microsoft Outlook (Windows)** — Outlook autodiscovers mail; the free CalDAV Synchronizer add-in handles calendar and contacts.
+- **Microsoft Outlook (Windows)**: classic Outlook, guided. Manual IMAP setup for mail (so nothing goes through the Microsoft cloud), and the free CalDAV Synchronizer add-in for calendar and contacts.
 - **Microsoft Outlook (Mac)** — Outlook handles mail only; the built-in macOS Calendar and Contacts apps handle the rest (Outlook for Mac has no calendar/contacts sync of its own).
 - **Linux desktop** — a reference card with server, port, and encryption settings for Evolution, KMail, Geary, Claws, or any other Linux client.
 - **Web only** — skip device setup entirely and use webmail in your browser. No app password needed.
@@ -82,14 +82,39 @@ If "Connect your linked services" doesn't appear (some Thunderbird versions skip
 
 ## Setting up Microsoft Outlook (Windows)
 
-Outlook on Windows handles email natively. For calendar and contacts you'll install the free **CalDAV Synchronizer** add-in.
+> **Consider a different mail app.** Outlook is built mainly for Microsoft's own services. Standard email (IMAP), calendars and contacts are second-class in it: email has to be set up by hand to keep it out of the Microsoft cloud, and calendars and contacts need a separate add-in with one profile for each calendar and address book. **Thunderbird** is free and sets up email, calendar and contacts by itself from your email address (see [Setting up Thunderbird](#setting-up-thunderbird-windows--mac--linux)). If you want to use Outlook anyway, follow the steps below.
+
+Outlook gets your email over IMAP, set up by hand. For your calendar, contacts and tasks it needs the free **CalDAV Synchronizer** add-in, which only runs in **classic** Outlook. The wizard guides you through it.
+
+> **Important: do not let Outlook sync this account to the Microsoft cloud.**
+> If Outlook shows **Sync your IMAP account**, or says your email will be synced or saved to the **Microsoft Cloud**, click **Cancel**. The new Outlook always does this, and Outlook's automatic account setup can too. Syncing to the Microsoft cloud means:
+>
+> - a copy of your email, calendar and contacts is kept in Microsoft's data centers, outside this server;
+> - Microsoft's servers, not your computer, sign in to this server with your app password, so Microsoft holds that password;
+> - your mail is also subject to Microsoft's terms and privacy policy, and may break your organization's rules on where its mail may be stored.
+>
+> Already clicked Continue? Remove the account in Outlook and choose **Remove from all devices** (that also removes Microsoft's copy), revoke the app password in My App Passwords, and start again.
 
 1. On the device picker, click **Microsoft Outlook (Windows)**.
-2. **Mint an app password** for this computer and copy it.
-3. In Outlook, choose **File** → **Add Account**, enter your full email address, and paste the app password when prompted.
-4. Close Outlook, download **CalDAV Synchronizer** from the link on the wizard page, and run the installer.
-5. Re-open Outlook. A new *CalDav Synchronizer* ribbon tab appears. Open **Synchronization Profiles** → **Add new Profile**, pick **Nextcloud** as the profile type, and fill in your email and the same app password.
-6. Click *Test or discover settings* — you'll see a list of your calendars and address books. Pick one calendar (or address book) per profile, choose the matching Outlook folder, save, and repeat for each one you want to sync.
+2. Say which Outlook you have. In the Windows **Start** menu, classic Outlook is listed as **Outlook (classic)**; the new one is just **Outlook**, and shows a **New Outlook** switch at the top right of its window.
+   - **New Outlook:** do not add the account there. Switch back with that switch (**Switch back to classic Outlook**) or **Help** > **Go to classic Outlook**, then choose **Classic Outlook** in the wizard. Or use Thunderbird or webmail instead.
+3. **Classic Outlook:** enter a name for this computer and click **Create app password and continue**.
+4. **Copy the app password** at the top of the next page. It is shown only once; if you leave or refresh the page, revoke it in My App Passwords and start again.
+5. **Email, set up by hand** (Outlook's automatic setup can hand the account to the Microsoft cloud):
+   1. Outlook shows **Add account** by itself the first time it starts; otherwise **File** > **Add Account**.
+   2. Enter your email address, click **Advanced options**, tick **Let me set up my account manually**, and click **Connect**.
+   3. Choose **IMAP**. Enter the server name shown in the wizard, incoming port **993** with **SSL/TLS**, outgoing port **587** with **STARTTLS** (or 465 with SSL/TLS). Leave **Secure Password Authentication (SPA)** unticked. Click **Next**, then paste the app password.
+6. **Install CalDAV Synchronizer:** close Outlook, download it from caldavsynchronizer.org (the wizard links to it), unzip it and run the installer, then open Outlook again. The ribbon now has a **Caldav Synchronizer** section.
+7. The wizard lists **your calendars, task lists and address books**, including ones shared with you, and tells you how many profiles to add. CalDAV Synchronizer syncs one of them per profile.
+8. **Add the profiles.** Quickest is to import them all at once:
+   1. Create the new folders the wizard lists, named exactly as shown (right-click your account's Calendar, Contacts or Tasks folder > **New Folder**).
+   2. Click **Download profiles file** on the wizard page (`hermes-outlook-profiles.cdsp`; it holds no password).
+   3. In the **Caldav Synchronizer** ribbon: **Synchronization Profiles** > **Import profiles**, and choose the file.
+   4. Check each imported profile (names start with **Hermes:**) shows its **Outlook Folder**; pick the one the wizard names if it is empty (this happens when Outlook is not in English, because folders are found by name). Click **OK**, then **Synchronize now**. If a profile reports *Unauthorized* or *Username or password was incorrect*, close and reopen Outlook and click **Synchronize now** again: the add-in reads the saved mail password when Outlook starts.
+
+   The imported profiles use the password Outlook saved for your email account (the same app password), so you do not type it again. Read-only items are set to **Outlook <- Server (Merge)**.
+
+   Or add each profile by hand: For each line: **Synchronization Profiles** > **Add new profile** > **Nextcloud** > **OK**. Paste the **DAV URL**, **Username** and app password from the wizard (each has a copy button), click **Test or discover settings**, pick the item, and choose the **Outlook Folder** the wizard names for that line: Outlook's own **Calendar (This computer only)**, **Tasks (This computer only)** and **Contacts (This computer only)** for your main calendar (`personal`) and address book (`contacts`); Outlook adds "(This computer only)" to them for IMAP accounts, so new appointments, accepted invitations and reminders use the synced folder; a new folder named after the item for everything else (create it first: right-click your account's Calendar, Contacts or Tasks folder > **New Folder**). If those folders already hold items, back them up first. For an item marked **read only**, set the synchronization mode to **Outlook <- Server (Merge)**.
 
 ## Setting up Microsoft Outlook (Mac)
 

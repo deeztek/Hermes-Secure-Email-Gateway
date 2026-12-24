@@ -48,6 +48,8 @@ existing rows is intentionally not offered.
      binary content + cfabort, or set session.m and redirect back. --->
 <cfif form.action EQ "generate_apple_profile">
     <cfinclude template="./inc/setup_apple_action.cfm">
+<cfelseif form.action EQ "generate_outlook_setup" AND session.theGroups CONTAINS "mailboxes">
+    <cfinclude template="./inc/setup_outlook_action.cfm">
 </cfif>
 
 <html lang="en">
@@ -180,7 +182,7 @@ existing rows is intentionally not offered.
         <div class="card-body text-center">
           <div class="mb-3"><i class="fab fa-windows fa-3x text-body"></i></div>
           <h5 class="card-title d-block w-100 text-center mb-2">Microsoft Outlook (Windows)</h5>
-          <p class="card-text text-muted mb-0">Outlook autodiscover for mail; CalDAV Synchronizer (built-in Nextcloud preset) for calendar &amp; contacts.</p>
+          <p class="card-text text-muted mb-0">Classic Outlook: guided setup for mail, calendar, contacts and tasks (free CalDAV Synchronizer add-in).</p>
         </div>
       </div>
     </a>
@@ -245,6 +247,9 @@ existing rows is intentionally not offered.
     </cfcase>
     <cfcase value="outlook">
         <cfinclude template="./inc/setup_outlook.cfm">
+    </cfcase>
+    <cfcase value="outlook-result">
+        <cfinclude template="./inc/setup_outlook_result.cfm">
     </cfcase>
     <cfcase value="outlook-mac">
         <cfinclude template="./inc/setup_outlook_mac.cfm">

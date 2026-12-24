@@ -117,6 +117,17 @@ background jobs have enough memory for large mailboxes.
   [Mailbox Rules](https://github.com/deeztek/Hermes-Secure-Email-Gateway/blob/main/docs/admin/03-email-server/mailbox-rules.md#redirects-and-forwards).
   (#414)
 
+- **Guided Outlook setup (Windows).** Set Up Your Devices asks which Outlook
+  the user has (the new Outlook cannot run the calendar add-in, and the page
+  says what to do instead), creates the app password, walks through manual
+  IMAP setup with copy buttons, warns prominently against letting Outlook
+  sync the account to the Microsoft cloud, and lists the user's calendars, task lists and address books,
+  including shared ones, with the Outlook folder for each. A **Download
+  profiles file** button creates a CalDAV Synchronizer import file with every
+  profile filled in (no password in it: the add-in uses the one Outlook saved
+  for the mail account), so the user imports once instead of adding profiles
+  one by one. (#417)
+
 - **Inbound and outbound on the dashboard.** Messages Processed shows how
   many messages came in from outside and how many your users sent, and a
   **By direction** switch draws the chart as inbound and outbound lines.

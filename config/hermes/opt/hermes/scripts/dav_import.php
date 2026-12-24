@@ -10,6 +10,9 @@
  *   php dav_import.php selftest <nextcloud-user>
  *   php dav_import.php file                    (file or link import, #389)
  *   php dav_import.php dropselftest <nextcloud-user>   (its release test)
+ *   php dav_import.php list <nextcloud-user>   (Outlook setup wizard, #417;
+ *                                               JSON of the user's calendars
+ *                                               and address books, read-only)
  *
  * WHAT IT DOES
  *
@@ -1107,7 +1110,59 @@ function dropFileSelftest(string $target): int {
     return 0;
 }
 
+/**
+ * List a user's calendars and address books, own and shared, as JSON for
+ * the Outlook setup wizard (#417): one CalDAV Synchronizer profile is
+ * needed per entry. Read only.
+ */
+function listCollections(string $target): int {
+    bootNextcloud();
+    $principal = 'principals/users/' . resolveUser($target);
+    $cal = \OCP\Server::get(\OCA\DAV\CalDAV\CalDavBackend::class);
+    $card = \OCP\Server::get(\OCA\DAV\CardDAV\CardDavBackend::class);
+    $ro = '{http://owncloud.org/ns}read-only';
+    $owner = '{http://owncloud.org/ns}owner-principal';
+    $out = ['calendars' => [], 'addressbooks' => []];
+    $birthdayUri = defined('\\OCA\\DAV\\CalDAV\\BirthdayService::BIRTHDAY_CALENDAR_URI')
+        ? \OCA\DAV\CalDAV\BirthdayService::BIRTHDAY_CALENDAR_URI : 'contact_birthdays';
+    foreach ($cal->getCalendarsForUser($principal) as $c) {
+        $components = [];
+        $set = $c['{urn:ietf:params:xml:ns:caldav}supported-calendar-component-set'] ?? null;
+        if (is_object($set) && method_exists($set, 'getValue')) {
+            $components = array_values((array)$set->getValue());
+        }
+        $out['calendars'][] = [
+            'name' => (string)($c['{DAV:}displayname'] ?? $c['uri']),
+            'uri' => (string)$c['uri'],
+            'shared' => isset($c[$owner]) && $c[$owner] !== $principal,
+            // The birthday calendar is generated from contacts and is
+            // read-only to every client through its ACL, not the flag.
+            'readOnly' => !empty($c[$ro]) || $c['uri'] === $birthdayUri,
+            'events' => $components === [] || in_array('VEVENT', $components, true),
+            'tasks' => in_array('VTODO', $components, true),
+        ];
+    }
+    foreach ($card->getAddressBooksForUser($principal) as $b) {
+        $out['addressbooks'][] = [
+            'name' => (string)($b['{DAV:}displayname'] ?? $b['uri']),
+            'uri' => (string)$b['uri'],
+            'shared' => isset($b[$owner]) && $b[$owner] !== $principal,
+            'readOnly' => !empty($b[$ro]),
+        ];
+    }
+    echo json_encode($out, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";
+    return 0;
+}
+
 $mode = $argv[1] ?? '';
+if ($mode === 'list' && isset($argv[2])) {
+    try {
+        exit(listCollections($argv[2]));
+    } catch (\Throwable $e) {
+        fwrite(STDERR, $e->getMessage() . "\n");
+        exit(1);
+    }
+}
 if ($mode === 'dropselftest' && isset($argv[2])) {
     exit(dropFileSelftest($argv[2]));
 }
@@ -1123,5 +1178,5 @@ if ($mode === 'probe' && isset($argv[2])) {
 if ($mode === 'selftest' && isset($argv[2])) {
     exit(selfTest($argv[2]));
 }
-fwrite(STDERR, "usage: dav_import.php run <jobdir> <statusfile> | probe <jobdir> | selftest <nextcloud-user> | file | dropselftest <nextcloud-user>\n");
+fwrite(STDERR, "usage: dav_import.php run <jobdir> <statusfile> | probe <jobdir> | selftest <nextcloud-user> | file | dropselftest <nextcloud-user> | list <nextcloud-user>\n");
 exit(64);
