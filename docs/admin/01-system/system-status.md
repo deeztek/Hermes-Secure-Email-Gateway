@@ -46,7 +46,12 @@ Hermes and the page renders at all, the page is doing its job.
 +--------------------------------------------------------------+
 | Messages Processed card                                      |
 |   Line chart + counts (Clean/Spam/Virus/Banned/              |
-|   Bad Header/Other), Past 15 Minutes to Past 30 Days         |
+|   Bad Header/Other; Inbound/Outbound), Past 15 Minutes to    |
+|   Past 30 Days; By type / By direction switch                |
++--------------------------------------------------------------+
+| Top Spam card                     | Certificates card        |
+|   Top 10 spam senders and         |   Every certificate,     |
+|   recipients, own period select   |   days left, bound to    |
 +--------------------------------------------------------------+
 | Link Guard Activity card (Pro)                               |
 |   Line chart + counts (Clean/Suspicious/Malicious/           |
@@ -63,8 +68,9 @@ Hermes and the page renders at all, the page is doing its job.
 +--------------------------------------------------------------+
 ```
 
-The cards that show live data (Messages Processed, Link Guard
-Activity, Intrusion Prevention Activity and System Resources) poll their own JSON endpoints in the background; the rest
+The cards that show live data (Messages Processed, Top Spam,
+Certificates, Link Guard Activity, Intrusion Prevention Activity and
+System Resources) poll their own JSON endpoints in the background; the rest
 of the page is rendered server-side once per load.
 
 ## Self-healing on first load
@@ -210,6 +216,57 @@ The endpoint reads from the `msgs` table (Amavis-fed; covered in more
 detail under [System Logs](system-logs.md)) filtered to the selected
 window. Every message in the window is counted.
 
+**By direction.** The **By type** / **By direction** switch in the card
+header redraws the chart with two lines instead: **Inbound** (blue,
+`#0d6efd`), mail from outside, and **Outbound** (purple, `#6f42c1`), mail
+your users or networks sent through Hermes. The Inbound and Outbound
+counts are always shown under the type counts. Direction is Amavis's
+`msgs.originating` flag (`Y` = outbound): mail from the networks and
+authenticated users Amavis treats as internal. The index
+`idx_msgs_time_orig_content (time_num, originating, content)` keeps the
+query on the index alone.
+
+## Top Spam card
+
+The 10 envelope senders that sent the most spam in the chosen period, and
+the 10 local recipients that received the most. Spam means the same as the
+Spam line of Messages Processed (`msgs.content = 'S'`). The card has its
+own period select (last hour, 24 hours, 7 days, 30 days) and refreshes
+every 5 minutes; results are cached for up to 5 minutes.
+
+A sender marked **Sent from inside** sent spam through Hermes from your own
+networks or users (`msgs.originating = 'Y'`). That usually means a
+compromised account or an infected device: change the account's password
+and check the device.
+
+**Message History** opens Message History for the same period with the
+Spam type selected.
+
+Endpoint: `api/get_top_spam.cfm?period=<hours>`.
+
+## Certificates card
+
+Every certificate on [System Certificates](system-certificates.md), soonest
+expiry first, with the days left and what it is bound to (Console, SMTP,
+Webmail, Mailbox domain).
+
+| Badge | Meaning |
+|---|---|
+| Green | 14 days or more left |
+| Yellow | Under 14 days |
+| Red | Under 7 days, or expired |
+| Pending | Acme certificate requested but not issued yet (no file) |
+| Unreadable | The file could not be read as a certificate |
+
+Acme certificates renew on their own about 30 days before they expire, so a
+yellow or red Acme certificate means renewal has failed: check the
+certificate on System Certificates. Imported certificates must be replaced
+by hand.
+
+The end date is read from the certificate file with Java's X.509 parser,
+not from the database, so it is always the date of the file in use. The
+card refreshes every hour. Endpoint: `api/get_certificate_expiry.cfm`.
+
 ## Link Guard Activity card (Pro)
 
 Shows link clicks over the selected period, one line per result, with
@@ -323,7 +380,9 @@ does not surface:
 | `config/hermes/var/www/html/admin/2/inc/check_system_update.cfm` | `hermes_commandbox` | Cache-file reader (Docker path) |
 | `config/hermes/var/www/html/admin/2/inc/get_system_*.cfm` | `hermes_commandbox` | Per-widget data fetchers |
 | `config/hermes/var/www/html/admin/2/api/get_system_resources.cfm` | `hermes_commandbox` | JSON endpoint for progress-ring auto-refresh |
-| `config/hermes/var/www/html/admin/2/api/get_message_stats.cfm` | `hermes_commandbox` | JSON endpoint for message-stats card |
+| `config/hermes/var/www/html/admin/2/api/get_message_stats.cfm` | `hermes_commandbox` | JSON endpoint for message-stats card (per type and per direction) |
+| `config/hermes/var/www/html/admin/2/api/get_top_spam.cfm` | `hermes_commandbox` | JSON endpoint for the Top Spam card; reads `msgs`, `msgrcpt`, `maddr` |
+| `config/hermes/var/www/html/admin/2/api/get_certificate_expiry.cfm` | `hermes_commandbox` | JSON endpoint for the Certificates card; reads `system_certificates` and the certificate files |
 | `config/hermes/var/www/html/admin/2/inc/dashboard_pro_activity.cfm` | `hermes_commandbox` | Link Guard and Intrusion Prevention Activity cards (Pro) or the Community line |
 | `config/hermes/var/www/html/admin/2/api/get_ips_stats.cfm` | `hermes_commandbox` | JSON endpoint for the Intrusion Prevention Activity card; reads `fail2ban_ban_log` and `fail2ban_ips` |
 | `config/hermes/var/www/html/admin/2/api/get_linkguard_stats.cfm` | `hermes_commandbox` | JSON endpoint for the Link Guard Activity card; calls `hermes_linkguard` `GET /api/stats` |

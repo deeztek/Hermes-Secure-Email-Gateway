@@ -197,6 +197,17 @@ DELETE a FROM mailbox_aliases a
        );
 
 -- ---------------------------------------------------------------------
+-- Index for the dashboard's inbound / outbound split (#437)
+-- FRESH-INSTALL: covered-by config/database/hermes_install.sql  msgs DDL carries idx_msgs_time_orig_content
+--
+-- Messages Processed now also counts per direction (msgs.originating).
+-- (time_num, originating, content) answers that GROUP BY from the index
+-- alone, as idx_msgs_time_content does for the per-type counts. Built
+-- online; on a large archive it can take a few minutes.
+-- ---------------------------------------------------------------------
+CREATE INDEX IF NOT EXISTS idx_msgs_time_orig_content ON msgs (time_num, originating, content) ALGORITHM=INPLACE LOCK=NONE;
+
+-- ---------------------------------------------------------------------
 -- Version stamp -- MUST be the last statement (advances build_no so
 -- the update orchestrator records this release as applied).
 -- FRESH-INSTALL: n/a  the installer sets build_no directly for a fresh install

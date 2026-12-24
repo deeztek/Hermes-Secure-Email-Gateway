@@ -109,6 +109,20 @@ background jobs have enough memory for large mailboxes.
   [Mail Import](https://github.com/deeztek/Hermes-Secure-Email-Gateway/blob/main/docs/admin/03-email-server/mail-import.md#import-a-calendar-or-contacts-file).
   (#389)
 
+- **Inbound and outbound on the dashboard.** Messages Processed shows how
+  many messages came in from outside and how many your users sent, and a
+  **By direction** switch draws the chart as inbound and outbound lines.
+  (#437)
+
+- **Top Spam card.** The dashboard lists the 10 senders that sent the most
+  spam and the 10 recipients that received the most, for the last hour, 24
+  hours, 7 days or 30 days. Spam sent from inside your organization is
+  marked, since that usually means a compromised account. (#438)
+
+- **Certificates card.** The dashboard lists every certificate with the days
+  left before it expires and what it is used for, yellow under 14 days and
+  red under 7. (#439)
+
 ## Bug fixes
 
 - **Missing pages showed Lucee's error page** (#317). A missing `.cfm` now
@@ -235,6 +249,10 @@ What changes after the upgrade:
   `sudo bash updates/v261214/scripts/20-syslog-table.sh` from the install
   folder. Logging goes on during the conversion, which takes roughly 15
   seconds per million rows.
+- **New index on the message log** (#437). The upgrade adds an index to
+  the `msgs` table for the dashboard's inbound and outbound counts. It is
+  built while mail keeps flowing; on a large message log it can take a few
+  minutes.
 - **Nextcloud Office stays off** (#423). Nothing changes unless you run
   `sudo ./scripts/office.sh enable` afterwards.
 - The upgrade shows these notes before it changes anything and again at the end.

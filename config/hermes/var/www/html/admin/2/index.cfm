@@ -302,7 +302,14 @@ select property, value from encryption_settings where property='user.systemMailS
       <i class="fas fa-envelope"></i>
       Messages Processed
     </h3>
-    <div class="card-tools">
+    <div class="card-tools d-flex gap-2 align-items-center">
+      <!--- #437: the chart by message type (default) or by direction. --->
+      <div class="btn-group btn-group-sm" role="group" aria-label="Chart view">
+        <input type="radio" class="btn-check" name="messageView" id="messageViewType" value="type" checked>
+        <label class="btn btn-outline-secondary" for="messageViewType">By type</label>
+        <input type="radio" class="btn-check" name="messageView" id="messageViewDirection" value="direction">
+        <label class="btn btn-outline-secondary" for="messageViewDirection">By direction</label>
+      </div>
       <select id="messagePeriodSelect" class="form-select form-select-sm" style="width: auto;">
         <option value="0.25">Past 15 Minutes</option>
         <option value="1">Past Hour</option>
@@ -353,6 +360,14 @@ select property, value from encryption_settings where property='user.systemMailS
                 <td><span class="badge" style="background-color: #17a2b8;">&nbsp;&nbsp;</span> Other</td>
                 <td class="text-end fw-bold" id="stat-other">0</td>
               </tr>
+              <tr class="border-top">
+                <td><span class="badge" style="background-color: #0d6efd;">&nbsp;&nbsp;</span> Inbound <small class="text-muted">(from outside)</small></td>
+                <td class="text-end fw-bold" id="stat-inbound">0</td>
+              </tr>
+              <tr>
+                <td><span class="badge" style="background-color: #6f42c1;">&nbsp;&nbsp;</span> Outbound <small class="text-muted">(sent by your users)</small></td>
+                <td class="text-end fw-bold" id="stat-outbound">0</td>
+              </tr>
             </tbody>
           </table>
           <small id="stat-limit-note" class="text-muted" style="display: none;">
@@ -363,6 +378,63 @@ select property, value from encryption_settings where property='user.systemMailS
     </div>
   </div>
   <!--- /DIV class="card" --->
+</div>
+
+<!--- Top Spam (#438) and Certificates (#439). Both load from their API
+     after the page renders. --->
+<div class="row">
+  <div class="col-lg-8">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title"><i class="fas fa-ban"></i> Top Spam</h3>
+        <div class="card-tools d-flex gap-2 align-items-center">
+          <a id="topSpamHistoryLink" href="view_message_history.cfm" class="btn btn-sm btn-outline-secondary" title="Open this period's spam in Message History">Message History</a>
+          <select id="topSpamPeriodSelect" class="form-select form-select-sm" style="width: auto;" aria-label="Top Spam period">
+            <option value="1">Last hour</option>
+            <option value="24" selected>Last 24 hours</option>
+            <option value="168">Last 7 days</option>
+            <option value="720">Last 30 days</option>
+          </select>
+        </div>
+      </div>
+      <div class="card-body">
+        <div class="row">
+          <div class="col-md-6">
+            <h6 class="text-muted">Senders</h6>
+            <table class="table table-sm mb-0">
+              <thead><tr><th>Address</th><th class="text-end">Spam</th></tr></thead>
+              <tbody id="topSpamSenders"><tr><td colspan="2" class="text-muted">Loading...</td></tr></tbody>
+            </table>
+          </div>
+          <div class="col-md-6">
+            <h6 class="text-muted">Recipients</h6>
+            <table class="table table-sm mb-0">
+              <thead><tr><th>Address</th><th class="text-end">Spam</th></tr></thead>
+              <tbody id="topSpamRecipients"><tr><td colspan="2" class="text-muted">Loading...</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+        <small class="text-muted d-block mt-2"><span class="badge text-bg-danger">Sent from inside</span> marks spam sent through this server by your own users or networks. That usually means a compromised account or device.</small>
+      </div>
+    </div>
+  </div>
+  <div class="col-lg-4">
+    <div class="card mb-4">
+      <div class="card-header d-flex justify-content-between align-items-center">
+        <h3 class="card-title"><i class="fas fa-certificate"></i> Certificates</h3>
+        <div class="card-tools">
+          <a href="view_system_certificates.cfm" class="btn btn-sm btn-outline-secondary">System Certificates</a>
+        </div>
+      </div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <thead><tr><th>Certificate</th><th class="text-end">Expires</th></tr></thead>
+          <tbody id="certExpiryRows"><tr><td colspan="2" class="text-muted">Loading...</td></tr></tbody>
+        </table>
+        <small class="text-muted d-block mt-2">Acme certificates renew on their own about 30 days before they expire. Imported certificates must be replaced by hand.</small>
+      </div>
+    </div>
+  </div>
 </div>
 
 <!--- Link Guard / Intrusion Prevention activity (Pro; one line on Community) --->
@@ -703,6 +775,8 @@ document.addEventListener('DOMContentLoaded', function() {
 (function() {
   var messageStatsChart = null;
   var currentPeriod = '24';
+  var currentView = 'type';
+  var lastMessageData = null;
 
   // Function to fetch and update message statistics
   function refreshMessageStats(period) {
@@ -724,6 +798,8 @@ document.addEventListener('DOMContentLoaded', function() {
           document.getElementById('stat-banned').textContent = data.banned.toLocaleString();
           document.getElementById('stat-badheader').textContent = data.badHeader.toLocaleString();
           document.getElementById('stat-other').textContent = data.other.toLocaleString();
+          document.getElementById('stat-inbound').textContent = (data.inbound || 0).toLocaleString();
+          document.getElementById('stat-outbound').textContent = (data.outbound || 0).toLocaleString();
 
           // Show/hide limited note
           var limitNote = document.getElementById('stat-limit-note');
@@ -766,9 +842,17 @@ document.addEventListener('DOMContentLoaded', function() {
     return d.toLocaleTimeString(undefined, { hour: '2-digit', minute: '2-digit' });
   }
 
+  // By direction (#437): inbound and outbound share one axis; they are of
+  // the same order of magnitude, unlike clean vs everything else.
+  var directionSeriesDefs = [
+    { key: 'inbound',  label: 'Inbound',  color: '#0d6efd' },
+    { key: 'outbound', label: 'Outbound', color: '#6f42c1' }
+  ];
+
   function updateMessageChart(data) {
     var canvas = document.getElementById('messageStatsChart');
     if (!canvas) return;
+    lastMessageData = data;
 
     // Ensure Chart.js is available
     if (typeof Chart === 'undefined') {
@@ -780,7 +864,25 @@ document.addEventListener('DOMContentLoaded', function() {
     var series = data.series || {};
     var labels = buckets.map(function(t) { return formatBucketLabel(t, data.bucketSeconds); });
 
-    var chartData = {
+    var byDirection = currentView === 'direction';
+    var direction = data.direction || {};
+    var chartData = byDirection ? {
+      labels: labels,
+      datasets: directionSeriesDefs.map(function(def) {
+        return {
+          label: def.label,
+          data: direction[def.key] || [],
+          borderColor: def.color,
+          backgroundColor: def.color,
+          yAxisID: 'y',
+          borderWidth: 2.5,
+          pointRadius: buckets.length > 24 ? 0 : 2,
+          pointHoverRadius: 4,
+          tension: 0.25,
+          fill: false
+        };
+      })
+    } : {
       labels: labels,
       datasets: messageSeriesDefs.map(function(def) {
         return {
@@ -820,9 +922,10 @@ document.addEventListener('DOMContentLoaded', function() {
           position: 'left',
           beginAtZero: true,
           ticks: { precision: 0 },
-          title: { display: true, text: 'Spam / Virus / Other' }
+          title: { display: true, text: byDirection ? 'Messages' : 'Spam / Virus / Other' }
         },
         yClean: {
+          display: !byDirection,
           position: 'right',
           beginAtZero: true,
           ticks: { precision: 0, color: '#28a745' },
@@ -857,11 +960,90 @@ document.addEventListener('DOMContentLoaded', function() {
       });
     }
 
+    document.querySelectorAll('input[name="messageView"]').forEach(function(el) {
+      el.addEventListener('change', function() {
+        currentView = this.value;
+        if (lastMessageData) { updateMessageChart(lastMessageData); }
+      });
+    });
+
     // Initial load of message stats immediately
     refreshMessageStats();
 
     // Auto-refresh message stats every 60 seconds
     setInterval(function() { refreshMessageStats(); }, 60000);
+
+    // Top Spam (#438) and Certificates (#439)
+    function escHtml(v) {
+      return String(v == null ? '' : v).replace(/[&<>"']/g, function(c) {
+        return {'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'}[c];
+      });
+    }
+    function spamRows(list, withInside) {
+      if (!list || !list.length) {
+        return '<tr><td colspan="2" class="text-muted">No spam in this period</td></tr>';
+      }
+      return list.map(function(r) {
+        var badge = (withInside && r.fromInside > 0)
+          ? ' <span class="badge text-bg-danger" title="' + r.fromInside + ' sent from inside">Sent from inside</span>' : '';
+        return '<tr><td class="text-break">' + escHtml(r.address) + badge + '</td><td class="text-end">' + Number(r.count).toLocaleString() + '</td></tr>';
+      }).join('');
+    }
+    function refreshTopSpam() {
+      var period = document.getElementById('topSpamPeriodSelect').value;
+      fetch('/admin/2/api/get_top_spam.cfm?period=' + encodeURIComponent(period) + '&_=' + Date.now())
+        .then(function(r) { return r.json(); })
+        .then(function(raw) {
+          var data = raw;
+          var s = document.getElementById('topSpamSenders');
+          var rc = document.getElementById('topSpamRecipients');
+          if (!data.success) {
+            s.innerHTML = rc.innerHTML = '<tr><td colspan="2" class="text-muted">' + escHtml(data.error) + '</td></tr>';
+            return;
+          }
+          s.innerHTML = spamRows(data.senders, true);
+          rc.innerHTML = spamRows(data.recipients, false);
+          if (data.historyUrl) { document.getElementById('topSpamHistoryLink').href = data.historyUrl; }
+        })
+        .catch(function() {});
+    }
+    function refreshCertExpiry() {
+      fetch('/admin/2/api/get_certificate_expiry.cfm?_=' + Date.now())
+        .then(function(r) { return r.json(); })
+        .then(function(raw) {
+          var data = raw;
+          var body = document.getElementById('certExpiryRows');
+          if (!data.success) {
+            body.innerHTML = '<tr><td colspan="2" class="text-muted">' + escHtml(data.error) + '</td></tr>';
+            return;
+          }
+          if (!data.certificates || !data.certificates.length) {
+            body.innerHTML = '<tr><td colspan="2" class="text-muted">No certificates</td></tr>';
+            return;
+          }
+          var badges = {
+            ok: 'text-bg-success', warning: 'text-bg-warning', danger: 'text-bg-danger', expired: 'text-bg-danger',
+            pending: 'text-bg-secondary', error: 'text-bg-secondary', na: 'text-bg-secondary'
+          };
+          body.innerHTML = data.certificates.map(function(c) {
+            var when;
+            if (c.state === 'expired') { when = 'Expired'; }
+            else if (c.state === 'pending') { when = 'Pending'; }
+            else if (c.state === 'error') { when = 'Unreadable'; }
+            else if (c.state === 'na') { when = 'N/A'; }
+            else { when = c.daysLeft + (c.daysLeft === 1 ? ' day' : ' days'); }
+            var used = (c.usedFor && c.usedFor.length) ? '<br><small class="text-muted">' + c.usedFor.map(escHtml).join(', ') + '</small>' : '';
+            return '<tr><td class="text-break">' + escHtml(c.name || c.domain) + ' <span class="badge text-bg-light border">' + escHtml(c.type) + '</span>' + used +
+              '</td><td class="text-end"><span class="badge ' + (badges[c.state] || 'text-bg-secondary') + '" title="' + escHtml(c.expires) + '">' + when + '</span></td></tr>';
+          }).join('');
+        })
+        .catch(function() {});
+    }
+    document.getElementById('topSpamPeriodSelect').addEventListener('change', refreshTopSpam);
+    refreshTopSpam();
+    refreshCertExpiry();
+    setInterval(refreshTopSpam, 300000);
+    setInterval(refreshCertExpiry, 3600000);
   }
 
   // Wait for DOM to be ready before initializing

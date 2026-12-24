@@ -35,7 +35,13 @@ This file is part of Hermes Secure Email Gateway Community Edition.
      The dashboard polls every 60 seconds. The window end is rounded up to a
      bucket boundary, which keeps the query parameters identical between polls
      inside one bucket, so cachedwithin can serve repeats: a 30-day view hits
-     the database at most every 5 minutes however many dashboards are open. --->
+     the database at most every 5 minutes however many dashboards are open.
+
+     Direction (#437): the same counts split by msgs.originating, which
+     Amavis sets to Y for mail from the networks and users it treats as
+     internal (sent by this organization) and leaves N for mail from
+     outside. Grouped in the same query; idx_msgs_time_orig_content
+     (time_num, originating, content) covers it. --->
 
 <cfcontent type="application/json">
 <cfheader name="Cache-Control" value="no-cache, no-store, must-revalidate">
@@ -97,11 +103,12 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     SELECT
         FLOOR((time_num + <cfqueryparam cfsqltype="cf_sql_integer" value="#tzShift#">) / <cfqueryparam cfsqltype="cf_sql_integer" value="#bucketSeconds#">) AS bucket_key,
         content,
+        originating,
         COUNT(*) AS n
     FROM msgs
     WHERE time_num >= <cfqueryparam cfsqltype="cf_sql_integer" value="#windowStart#">
       AND time_num <  <cfqueryparam cfsqltype="cf_sql_integer" value="#windowEnd#">
-    GROUP BY bucket_key, content
+    GROUP BY bucket_key, originating, content
 </cfquery>
 
 <!--- Zero-filled series, one slot per bucket. --->
@@ -115,9 +122,17 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <cfset totals[name] = 0>
 </cfloop>
 
+<cfset direction = {"inbound": [], "outbound": []}>
+<cfset ArraySet(direction.inbound, 1, bucketCount, 0)>
+<cfset ArraySet(direction.outbound, 1, bucketCount, 0)>
+<cfset directionTotals = {"inbound": 0, "outbound": 0}>
+
 <cfloop query="getBuckets">
     <cfset slot = getBuckets.bucket_key - firstBucketKey + 1>
     <cfif slot GTE 1 AND slot LE bucketCount>
+        <cfset dir = (UCase(Trim(getBuckets.originating)) EQ "Y") ? "outbound" : "inbound">
+        <cfset direction[dir][slot] = direction[dir][slot] + getBuckets.n>
+        <cfset directionTotals[dir] = directionTotals[dir] + getBuckets.n>
         <cfset code = UCase(Trim(getBuckets.content))>
         <cfset name = StructKeyExists(codeToSeries, code) ? codeToSeries[code] : "other">
         <cfset series[name][slot] = series[name][slot] + getBuckets.n>
@@ -150,6 +165,9 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     "banned": totals.banned,
     "badHeader": totals.badHeader,
     "other": totals.other,
+    "direction": direction,
+    "inbound": directionTotals.inbound,
+    "outbound": directionTotals.outbound,
     "limited": false
 }>
 
