@@ -168,6 +168,11 @@ background jobs have enough memory for large mailboxes. Nextcloud moves to
 
 ## Bug fixes
 
+- **Documentation links opened the old docs.** The Documentation button at
+  the top of the Admin Console, the Help button in the User Console, and the
+  links on System Settings (telemetry) and Authentication Settings (Storage
+  Encryption Key) now open the current Administrator Guide and User Guide.
+
 - **Missing pages showed Lucee's error page** (#317). A missing `.cfm` now
   shows a Hermes "Page not found" page, and a page error outside the Admin
   Console shows a generic error page, instead of Lucee's page with its

@@ -41,7 +41,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
     <ul class="navbar-nav ms-auto">
 
       <li class="nav-item">
-        <a class="nav-link" onclick="window.open('https://docs.deeztek.com/books/hermes-seg-user-guide')" role="button" title="Help">
+        <a class="nav-link" onclick="window.open('https://docs.deeztek.com/books/user-guide')" role="button" title="Help">
           <i class="fas fa-book fa-lg"></i>
         </a>
       </li>

@@ -53,7 +53,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       </li>
 
       <li class="nav-item">
-        <a class="nav-link" onclick="window.open('https://docs.deeztek.com/books/hermes-seg-administrator-guide')" role="button" title="Documentation">
+        <a class="nav-link" onclick="window.open('https://docs.deeztek.com/books/administrator-guide')" role="button" title="Documentation">
           <i class="fas fa-book fa-lg"></i>
         </a>
       </li>

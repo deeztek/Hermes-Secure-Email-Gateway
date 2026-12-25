@@ -183,7 +183,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
             </button>
           </div>
           <div class="callout callout-danger mt-2">
-            <p class="mb-0"><small><i class="icon fas fa-exclamation-triangle"></i> <strong>DO NOT</strong> generate a new Storage Encryption Key unless compromised. This will break authentication and remove all user 2FA devices. See <a href="#" onclick="window.open('https://docs.deeztek.com/books/hermes-seg-administrator-guide/page/admin-authentication#bkmrk-storage-encryption-k', '_blank')">documentation</a>.</small></p>
+            <p class="mb-0"><small><i class="icon fas fa-exclamation-triangle"></i> <strong>DO NOT</strong> generate a new Storage Encryption Key unless compromised. This will break authentication and remove all user 2FA devices. See <a href="#" onclick="window.open('https://docs.deeztek.com/books/administrator-guide/page/authentication-settings#bkmrk-do-not-rotate-the-st', '_blank')">documentation</a>.</small></p>
           </div>
         </div>
       </div>
