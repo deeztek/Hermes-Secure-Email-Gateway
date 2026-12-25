@@ -190,7 +190,9 @@ $(document).ready(function() {
 
 <!--- Initialize variables --->
 <cfparam name="m" default="0">
-<cfparam name="action" default="">
+<!--- Actions come from a POSTed form only. cfparam alone would pick up
+     ?action= from the URL, so a link or image could run an action. --->
+<cfset action = "">
 
 <cfif StructKeyExists(session, "m")>
     <cfif session.m NEQ "">
@@ -622,7 +624,7 @@ $(document).ready(function() {
     <div class="alert alert-danger alert-dismissible">
         <button type="button" class="btn-close" data-bs-dismiss="alert"></button>
         <h4><i class="icon fa fa-ban"></i> Error!</h4>
-        Failed to sync to fail2ban: <cfoutput>#session.syncError#</cfoutput>
+        Failed to sync to fail2ban: <cfoutput>#EncodeForHTML(session.syncError)#</cfoutput>
     </div>
     <cfset session.m = 0>
     <cfset session.syncError = "">

@@ -2,10 +2,13 @@
 
 ## Synopsis
 
-In progress. Outbound mail is encrypted again whenever the other server
-supports it. Mailbox encryption at rest works on every install, and webmail
-background jobs have enough memory for large mailboxes. Nextcloud moves to
-35.0.4.
+A large feature release. Nextcloud moves to 35.0.4, with optional Nextcloud
+Office; every service now logs to one searchable System Logs page, with
+forwarding to a SIEM (Pro); the dashboard gets new cards; and Outlook,
+calendar and contact setup is guided. Defaults are sized for larger installs.
+It also fixes outbound TLS, mailbox encryption at rest, and webmail memory
+for large mailboxes. Upgrade recommended: read Upgrading first, because old
+archived mail may be deleted within an hour of the upgrade.
 
 ## New features
 
@@ -251,6 +254,12 @@ background jobs have enough memory for large mailboxes. Nextcloud moves to
   which left its folders empty in webmail. The PHP memory limit is now 2 GB
   (was 512 MB). To use another value, set `NC_PHP_MEMORY_LIMIT` in `.env` and
   run `docker compose up -d`. (#429)
+- **System backup and restore failed at once on hosts with BusyBox tools**
+  (Alpine Linux), with `mktemp: Invalid argument` and then "Could not read
+  build_no from system_settings". The scripts now create their log file in a
+  form BusyBox accepts.
+- **Security hardening** across the admin console, user portal and Link
+  Guard.
 
 ## Upgrading
 

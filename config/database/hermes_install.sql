@@ -2834,7 +2834,7 @@ INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES ('arc_mode', 
 -- rather than an edit in every consumer query.
 INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES ('alias_ipv6_enabled', '0');
 INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES ('version_no', 'Docker');
-INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES ('build_no', 'v261130');
+INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES ('build_no', 'v261214');
 
 -- Remote syslog forwarding (System Logs, Pro, #435): off until set up
 INSERT IGNORE INTO `system_settings` (`parameter`, `value`) VALUES

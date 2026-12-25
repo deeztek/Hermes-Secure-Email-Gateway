@@ -181,8 +181,10 @@ _msg_ref = threading.local()
 
 
 def _clean_ref(value: str, limit: int) -> str:
-    # One log line, one token: no whitespace or control characters.
-    return re.sub(r'[\x00-\x20\x7f]+', '', value or '')[:limit]
+    # One log line, one token: no whitespace or control characters, and no
+    # '[', ']' or '=' so a sender cannot forge a second "[qid=... msgid=...]"
+    # tag inside their Message-ID (System Logs searches match on the tag).
+    return re.sub(r'[\x00-\x20\x7f\[\]=]+', '', value or '')[:limit]
 
 
 def set_message_ref(qid: str, msgid: str) -> None:

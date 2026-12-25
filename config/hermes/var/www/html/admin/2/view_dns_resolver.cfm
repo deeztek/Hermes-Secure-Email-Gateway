@@ -829,8 +829,10 @@ This file is part of Hermes Secure Email Gateway Community Edition.
            admins to publish (#304).
            This allowlist is also the injection guard -- lookupDomain is
            interpolated into a shell script below. Underscore is not a shell
-           metacharacter, so it is safe to add; do NOT widen this further. --->
-      <cfif lookupDomain NEQ "" AND REFind("^[a-zA-Z0-9\._\-]+$", lookupDomain)>
+           metacharacter, so it is safe to add; do NOT widen this further.
+           The first character may not be "-": drill would read the name as
+           an option. --->
+      <cfif lookupDomain NEQ "" AND REFind("^[a-zA-Z0-9_][a-zA-Z0-9\._\-]*$", lookupDomain)>
         <cfif containerRunning>
           <cftry>
             <cfinclude template="./inc/generate_customtrans.cfm">

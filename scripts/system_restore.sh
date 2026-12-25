@@ -46,7 +46,10 @@ fi
 # install-logs directory once HERMES_ROOT is known. We don't write into the
 # backup directory -- the backup is read-only conceptually (operator may
 # even mount it read-only) and may be a different mount than the host.
-LOG_FILE="$(mktemp /tmp/hermes-restore-XXXXXX.log)"
+# The X's must come last: BusyBox mktemp (Alpine hosts) rejects a suffix after
+# them with "Invalid argument", which left LOG_FILE empty and broke every log
+# line and the database reads that append stderr to it.
+LOG_FILE="$(mktemp /tmp/hermes-restore.log.XXXXXX)" || { echo "mktemp failed; cannot create a log file in /tmp" >&2; exit 1; }
 
 # ---- Colors ----
 GREEN=$'\033[0;32m'

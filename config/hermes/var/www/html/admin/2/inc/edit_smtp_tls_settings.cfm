@@ -80,7 +80,7 @@ select enabled from parameters where parameter = 'relayhost' and child = '2'
 <cfset session.m=1>
           
 <cfoutput>
-<cflocation url="#cgi.http_referer#" addtoken="no">
+<cflocation url="view_smtp_tls_settings.cfm" addtoken="no">
 </cfoutput>
 
 <!--- /CFIF #form.tlsmode# --->
@@ -92,7 +92,7 @@ select enabled from parameters where parameter = 'relayhost' and child = '2'
 <cfset session.m=3>
           
 <cfoutput>
-<cflocation url="#cgi.http_referer#" addtoken="no">
+<cflocation url="view_smtp_tls_settings.cfm" addtoken="no">
 </cfoutput>
 
 <cfelse>
@@ -107,7 +107,7 @@ select type, file_name from system_certificates where id=<cfqueryparam value = #
 <cfset session.m=2>
           
 <cfoutput>
-<cflocation url="#cgi.http_referer#" addtoken="no">
+<cflocation url="view_smtp_tls_settings.cfm" addtoken="no">
 </cfoutput>
 
 <cfelse>

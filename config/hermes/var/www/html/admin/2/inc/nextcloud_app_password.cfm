@@ -57,7 +57,10 @@ Why this is more involved than it looks:
   rotates the NC internal password as a free side benefit.
 
 Debug log: /opt/hermes/tmp/nc_app_password_debug.log records every attempt
-with raw occ output so silent failures are diagnosable.
+(action, user, token length, token id, step results). It never records occ
+output: `occ user:auth-tokens:add` prints the new app password in clear
+text, and v260612 to v261130 logged it here (post_upgrade.cfm removes those
+old logs).
 --->
 
 <cfparam name="ncAppPasswordAction" default="">
@@ -338,21 +341,17 @@ with raw occ output so silent failures are diagnosable.
         </cfif>
 
         <!--- Debug log: always write an entry so silent failures are
-             diagnosable. Records the hash-lookup output so an admin
-             can immediately tell whether the extracted plaintext was
-             real or noise (empty result = noise). --->
+             diagnosable. NEVER log occ stdout (it holds the plaintext app
+             password) or the hash lookup output; lengths and ids only. --->
         <cftry>
             <cfset logBody = "[" & DateTimeFormat(now(), "yyyy-mm-dd HH:nn:ss") & "] " &
                 ncAppPasswordAction & " for " & ncAppPasswordUser & chr(10) &
-                "resetpassword STDOUT: " & Left(isDefined("resetResult") ? resetResult : "", 500) & chr(10) &
-                "resetpassword STDERR: " & Left(isDefined("resetError") ? resetError : "", 500) & chr(10) &
-                "occ STDOUT:" & chr(10) & Left(addResult, 2000) & chr(10) &
-                "occ STDERR:" & chr(10) & Left(isDefined("addError") ? addError : "", 2000) & chr(10) &
+                "resetpassword STDERR: " & Left(REReplace(isDefined("resetError") ? resetError : "", "[\r\n]+", " ", "all"), 300) & chr(10) &
+                "occ STDOUT length: " & Len(addResult) & chr(10) &
+                "occ STDERR: " & Left(REReplace(isDefined("addError") ? addError : "", "[\r\n]+", " ", "all"), 300) & chr(10) &
                 "Extracted token length: " & Len(extracted) & chr(10) &
-                "Hash lookup STDOUT: " & Left(hashLookupResult, 500) & chr(10) &
                 "ncAppPasswordTokenId: " & ncAppPasswordTokenId & chr(10) &
-                "Rename STDOUT: " & Left(renameResult, 500) & chr(10) &
-                "Rename STDERR: " & Left(renameError, 500) & chr(10) &
+                "Rename STDERR: " & Left(REReplace(renameError, "[\r\n]+", " ", "all"), 300) & chr(10) &
                 "---" & chr(10)>
             <cffile action="append" file="#ncAppPasswordDebugLog#" output="#logBody#" charset="utf-8">
         <cfcatch type="any"></cfcatch>
@@ -391,7 +390,7 @@ with raw occ output so silent failures are diagnosable.
     <cfset ncAppPasswordError = cfcatch.detail>
     <cftry>
         <cffile action="append" file="#ncAppPasswordDebugLog#"
-            output="[#DateTimeFormat(now(), "yyyy-mm-dd HH:nn:ss")#] EXCEPTION: #cfcatch.message# / #cfcatch.detail#
+            output="[#DateTimeFormat(now(), "yyyy-mm-dd HH:nn:ss")#] EXCEPTION: #Left(REReplace(cfcatch.message, "[\r\n]+", " ", "all"), 300)#
 ---
 "
             charset="utf-8">

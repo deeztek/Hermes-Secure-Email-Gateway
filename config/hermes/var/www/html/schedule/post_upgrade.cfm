@@ -133,11 +133,13 @@ every existing install without requiring anyone to notice.
 <cfset repairsRun = []>
 <cfset repairErrors = []>
 
-<!--- Debug logs left by v260612 to v261123. nc_mail_debug.log held the
-     occ command of the last Nextcloud Mail account created, including its
-     app password in clear text. Nothing writes them any more; remove any
+<!--- Debug logs left by v260612 to v261130. nc_mail_debug.log held the
+     occ command of the last Nextcloud Mail account created, and
+     nc_app_password_debug.log the occ output of every app password created,
+     both with the app password in clear text. Nothing writes them any more
+     (the app password log now records lengths and ids only); remove any
      copy on every upgrade. --->
-<cfloop list="/opt/hermes/tmp/nc_mail_debug.log,/opt/hermes/tmp/nc_mail_debug_entry.log" index="staleDebugLog">
+<cfloop list="/opt/hermes/tmp/nc_mail_debug.log,/opt/hermes/tmp/nc_mail_debug_entry.log,/opt/hermes/tmp/nc_app_password_debug.log" index="staleDebugLog">
     <cftry>
         <cfif FileExists(staleDebugLog)>
             <cffile action="delete" file="#staleDebugLog#">

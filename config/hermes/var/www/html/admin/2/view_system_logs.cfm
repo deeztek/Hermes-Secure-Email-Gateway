@@ -55,7 +55,9 @@ This file is part of Hermes Secure Email Gateway Community Edition.
       <div class="container-fluid">
 
 <cfparam name="m" default="0">
-<cfparam name="action" default="">
+<!--- Actions come from a POSTed form only. cfparam alone would pick up
+     ?action= from the URL, so a link or image could run an action. --->
+<cfset action = "">
 
 <cfif StructKeyExists(session, "m") AND session.m is not "">
   <cfset m = session.m>
@@ -311,7 +313,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
             <label class="form-label"><strong>Start Date/Time</strong></label>
             <div class="input-group" id="startdatetime" data-td-target-input="nearest" data-td-target-toggle="nearest">
               <cfoutput>
-              <input type="text" name="startdate" value="#startdate#" class="form-control" data-td-target="##startdatetime"/>
+              <input type="text" name="startdate" value="#EncodeForHTMLAttribute(startdate)#" class="form-control" data-td-target="##startdatetime"/>
               </cfoutput>
               <span class="input-group-text" data-td-target="#startdatetime" data-td-toggle="datetimepicker">
                 <i class="fa fa-calendar"></i>
@@ -324,7 +326,7 @@ This file is part of Hermes Secure Email Gateway Community Edition.
             <label class="form-label"><strong>End Date/Time</strong></label>
             <div class="input-group" id="enddatetime" data-td-target-input="nearest" data-td-target-toggle="nearest">
               <cfoutput>
-              <input type="text" name="enddate" value="#enddate#" class="form-control" data-td-target="##enddatetime"/>
+              <input type="text" name="enddate" value="#EncodeForHTMLAttribute(enddate)#" class="form-control" data-td-target="##enddatetime"/>
               </cfoutput>
               <span class="input-group-text" data-td-target="#enddatetime" data-td-toggle="datetimepicker">
                 <i class="fa fa-calendar"></i>

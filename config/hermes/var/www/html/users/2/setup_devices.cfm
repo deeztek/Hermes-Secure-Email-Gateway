@@ -46,7 +46,7 @@ existing rows is intentionally not offered.
 
 <!--- Action dispatch: form POSTs land here first. Handlers may serve
      binary content + cfabort, or set session.m and redirect back. --->
-<cfif form.action EQ "generate_apple_profile">
+<cfif form.action EQ "generate_apple_profile" AND session.theGroups CONTAINS "mailboxes">
     <cfinclude template="./inc/setup_apple_action.cfm">
 <cfelseif form.action EQ "generate_outlook_setup" AND session.theGroups CONTAINS "mailboxes">
     <cfinclude template="./inc/setup_outlook_action.cfm">

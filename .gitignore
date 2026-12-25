@@ -1,6 +1,9 @@
 sync.ffs*
 .gitignore
 .env
+# .env copies left by scripts/office.sh and update pre-scripts (.env.pre-*)
+.env.*
+!.env.template
 
 # Backup files
 *.bak

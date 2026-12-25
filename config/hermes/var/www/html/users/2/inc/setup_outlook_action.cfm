@@ -57,6 +57,21 @@ only). If listing fails the wizard still works: CalDAV Synchronizer's
 <cfset newPlain = ncAppPassword>
 <cfset newNcTokenId = ncAppPasswordTokenId>
 
+<!--- A failure after this point must not leave a working Nextcloud token
+     that My App Passwords does not list (the user could not revoke it).
+     Deletes this one token by id (the helper's delete mode goes by label and
+     would also remove an older token with the same name). The user name and
+     id are positional parameters, never spliced into the command. --->
+<cfset dropNewNcToken = function() {
+    if (NOT REFind("^[0-9]+$", newNcTokenId)) { return; }
+    try {
+        cfexecute(name="/bin/sh", timeout="30", variable="dropOut",
+            arguments=["-c", "exec /usr/local/bin/docker exec -u www-data hermes_nextcloud php /var/www/html/occ user:auth-tokens:delete ""$1"" ""$2"" 2>&1", "sh", thisUsername, newNcTokenId]);
+    } catch (any e) {
+        cflog(file="hermes", type="warning", text="setup_outlook_action: could not delete Nextcloud token " & newNcTokenId & ": " & e.message);
+    }
+}>
+
 <!--- 2. Hash for Dovecot (IMAP/SMTP) --->
 <cftry>
     <cfexecute name="/usr/local/bin/docker"
@@ -69,6 +84,7 @@ only). If listing fails the wizard still works: CalDAV Synchronizer's
         <cfthrow message="doveadm pw returned unexpected output">
     </cfif>
 <cfcatch type="any">
+    <cfset dropNewNcToken()>
     <cfset session.setupDevicesError = "Could not finish creating the app password (mail side). Try again.">
     <cfset session.m = 60>
     <cflocation url="#backUrl#" addtoken="no">
@@ -87,6 +103,7 @@ only). If listing fails the wizard still works: CalDAV Synchronizer's
         )
     </cfquery>
 <cfcatch type="any">
+    <cfset dropNewNcToken()>
     <cfset session.setupDevicesError = "Could not save the app password. Try again.">
     <cfset session.m = 60>
     <cflocation url="#backUrl#" addtoken="no">
