@@ -189,7 +189,7 @@ background jobs have enough memory for large mailboxes. Nextcloud moves to
 - **Add ARC Key, Import ARC Key and Replace ARC Key did nothing.** On
   ARC Settings the buttons now open their dialogs. The same fix applies to
   **Delete Mapping** on a Remote Auth mapping and the Nextcloud Maintenance
-  Mode link on Email Server Settings.
+  Mode link on Email Server Settings. (#446)
 - **Link Guard: Follow redirects hardened.**
 - **Remote Syslog ignored DNS Resolver overrides.** `hermes_syslog` now uses
   Unbound, so a SIEM name with a local override resolves to the local
