@@ -206,13 +206,14 @@ Pro Edition adds the following capabilities on top of everything in Community.
 
 ## Architecture
 
-Hermes SEG Docker Edition runs as **19 containers** orchestrated by Docker Compose:
+Hermes SEG Docker Edition runs as **20 containers** (plus the optional Collabora) orchestrated by Docker Compose:
 
 | Container | Purpose |
 |---|---|
 | `hermes_unbound` | Recursive DNS resolver for the stack |
 | `hermes_db_server` | MariaDB: Hermes, Authelia, Nextcloud, OpenDMARC, CipherMail, Syslog databases |
 | `hermes_ofelia` | Scheduled task runner (cron replacement) |
+| `hermes_syslog` | Log collector (rsyslog): gathers every service's log into the System Logs database and forwards to a SIEM (Pro) |
 | `hermes_nginx` | Reverse proxy + SSL termination (admin console, user portal, Nextcloud, CipherMail UI) |
 | `hermes_authelia` | SSO portal with MFA (TOTP / WebAuthn / Duo Push) |
 | `hermes_authelia_redis` | Session store for Authelia |
@@ -224,7 +225,7 @@ Hermes SEG Docker Edition runs as **19 containers** orchestrated by Docker Compo
 | `hermes_body_milter` | Body-modification milter: signatures, disclaimers, external-sender banners, and Link Guard link rewriting / restore |
 | `hermes_linkguard` | Link Guard time-of-click safe-links endpoint (URL rewriting + click-time reputation) |
 | `hermes_ciphermail` | S/MIME, PGP, encrypted-PDF encryption gateway |
-| `hermes_fail2ban` | Brute-force prevention (Dovecot, Authelia jails) |
+| `hermes_fail2ban` | Brute-force prevention (Dovecot, Postfix, Authelia and Link Guard jails) |
 | `hermes_dovecot` | IMAP / POP3 / Submission / LMTP / Sieve server |
 | `hermes_ldap` | OpenLDAP: local user directory (admins, mailboxes, relay users) |
 | `hermes_nextcloud` | File sync, webmail, CalDAV, CardDAV |
