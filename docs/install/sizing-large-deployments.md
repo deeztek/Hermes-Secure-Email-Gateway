@@ -86,14 +86,14 @@ Run these on the Docker host as root, in the folder you installed Hermes in (for
 1. In `config/hermes/opt/hermes/conf_files/50-user.HERMES` (the template the console rebuilds the live file from), add this line above the final `1;` line:
 
    ```text
-   $max_servers = 6;
+   $max_servers = 8;
    ```
 
 2. Add the same line to the live file, `config/mail_filter/etc/amavis/conf.d/50-user`.
 3. In `config/postfix-dkim/etc/postfix/master.cf`, change the `2` on the `amavis` line to the same number:
 
    ```text
-   amavis unix - - - - 6 smtp
+   amavis unix - - - - 8 smtp
    ```
 
 4. Apply both:
