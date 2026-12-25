@@ -161,7 +161,10 @@ background jobs have enough memory for large mailboxes. Nextcloud moves to
   set to about 20% of the host's RAM (was 256 MB), and the Nextcloud PHP
   memory limit is 2 GB. The upgrade applies the MariaDB values without a
   database restart, and only where they are still the old defaults, so values
-  you set yourself are kept. New guide: Sizing Large Deployments. (#445)
+  you set yourself are kept. New guide: Sizing Large Deployments. The
+  upgrade now also keeps hand edits to the Postfix `master.cf` and the
+  Amavis `50-user.HERMES` template, so Amavis children tuned per the
+  guide survive upgrades. (#445)
 
 ## Bug fixes
 

@@ -43,6 +43,9 @@ runtime_owned_path() {
         config/hermes/opt/hermes/arc/TrustedHosts)                      return 0 ;;
         config/postfix-dkim/etc/opendkim.conf)                          return 0 ;;
         config/postfix-dkim/etc/postfix-policyd-spf-python/policyd-spf.conf) return 0 ;;
+        # Hand-tuned for large installs (docs/install/sizing-large-deployments.md, #445)
+        config/postfix-dkim/etc/postfix/master.cf)                      return 0 ;;
+        config/hermes/opt/hermes/conf_files/50-user.HERMES)             return 0 ;;
         config/dovecot/conf/dovecot.conf)                               return 0 ;;
         config/ofelia/config.ini)                                       return 0 ;;
         config/hermes/opt/hermes/config/security.conf)                  return 0 ;;
@@ -63,6 +66,8 @@ runtime_owner_page() {
         config/mail_filter/*)        echo "the malware feeds page" ;;
         config/openarc/*|config/hermes/opt/hermes/arc/*) echo "ARC Settings" ;;
         config/postfix-dkim/etc/opendkim.conf) echo "Content Checks > DKIM Settings" ;;
+        config/postfix-dkim/etc/postfix/master.cf|config/hermes/opt/hermes/conf_files/50-user.HERMES)
+                                     echo "a manual edit (docs/install/sizing-large-deployments.md)" ;;
         config/postfix-dkim/*)       echo "Content Checks > SPF Settings" ;;
         config/dovecot/*)            echo "Email Server Settings" ;;
         config/ofelia/*)             echo "the scheduled tasks regeneration (schedule/regen_ofelia_config.cfm)" ;;

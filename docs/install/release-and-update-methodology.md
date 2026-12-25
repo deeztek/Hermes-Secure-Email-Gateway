@@ -183,7 +183,7 @@ Some tracked files are written by admin pages or services (DNS Resolver override
 | changed other lines | both are kept |
 | changed the same lines | the release version is kept, and the upgrade log names the page to save again |
 
-The list of admin-owned paths is in `scripts/lib/restore_runtime_config.sh`. Anything not on it, code and templates included, always takes the release version.
+The list of admin-owned paths is in `scripts/lib/restore_runtime_config.sh`. Anything not on it, code and templates included, always takes the release version. Two release-owned files are on it on purpose, the Postfix `master.cf` and the Amavis `50-user.HERMES` template, so the large-install tuning in the sizing guide survives upgrades (#445).
 
 ### Phase 2 — Update containers
 

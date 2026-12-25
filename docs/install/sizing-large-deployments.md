@@ -79,7 +79,7 @@ Two settings still need attention on large installs: the Amavis children (below)
 
 Amavis scans one message per child process, and runs 2 children by default. Postfix is set to hand Amavis at most 2 messages at a time to match. With heavy mail volume, mail queues up in front of the filter. Raise both to the same number: 4 for 250 to 1,000 mailboxes, 6 to 8 for 1,000 to 3,000, more if the queue still builds up. Each child uses roughly 100 to 150 MB of RAM all the time, which is why Hermes does not raise this on its own.
 
-**Important:** these are manual edits to files that Hermes manages. An upgrade puts them back to the release version (it saves what it discarded to a `*_discarded-tracked-drift.patch` file next to the upgrade log, but does not re-apply these lines). After every upgrade, check the values and apply them again. A console setting for this is planned (#445).
+**Important:** these edits are kept across upgrades. The upgrade carries your changes to `master.cf` and `50-user.HERMES` over to the new release, together with any changes the release makes to other lines. If a release changes the same line, the release version wins and the upgrade log lists the file. In that case, apply the edit again. A console setting for this is planned (#445).
 
 Run these on the Docker host as root, in the folder you installed Hermes in (for example `/opt/Hermes-Secure-Email-Gateway`):
 
