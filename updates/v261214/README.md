@@ -264,6 +264,10 @@ archived mail may be deleted within an hour of the upgrade.
   (Alpine Linux), with `mktemp: Invalid argument` and then "Could not read
   build_no from system_settings". The scripts now create their log file in a
   form BusyBox accepts.
+- **A fresh install trusted the Docker network's gateway and left out the
+  Message Rules** until an admin saved the Postfix settings and applied
+  Message Rules. The installer now writes the mail configuration the way every
+  upgrade does. Upgraded systems already had both.
 - **Security hardening** across the admin console, user portal and Link
   Guard.
 

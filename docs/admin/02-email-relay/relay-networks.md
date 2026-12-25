@@ -89,8 +89,8 @@ connections from outside, such as an IPv6 connection to the host, to Postfix
 from that address, so trusting it would let an outside client relay. Postfix,
 Amavis and the body milter therefore get it as an exclusion, `!172.16.32.1`,
 ahead of everything else, and the first match wins. Nothing needs to be
-configured: it is added when the Postfix configuration is written, and every
-upgrade rewrites it. A script on the Docker host that sends mail through the
+configured: the installer writes it, it is added whenever the Postfix
+configuration is written, and every upgrade rewrites it. A script on the Docker host that sends mail through the
 published port 25 or 587 without logging in is refused for the same reason;
 send through a Hermes container or log in instead.
 

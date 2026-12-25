@@ -24,7 +24,9 @@ while read -r cand; do
         user="$cand"; break
     fi
 done < <(db "SELECT username FROM mailboxes WHERE nextcloud_enabled = 1 AND active = 1 AND mailbox_type = 'user' ORDER BY id")
-[[ -n "$user" ]] || { fail "no Nextcloud-enabled mailbox has a Nextcloud account to test with"; done_check; }
+# A fresh install has no mailboxes yet: nothing to test with is a skip, not a
+# failure (the checks above already ran).
+[[ -n "$user" ]] || { echo "  SKIP  no Nextcloud-enabled mailbox has a Nextcloud account to test with"; done_check; }
 
 ics=$'BEGIN:VCALENDAR\r\nVERSION:2.0\r\nPRODID:-//Hermes//Test//EN\r\n'
 ics+=$'BEGIN:VEVENT\r\nUID:hermes-file-selftest-1\r\nDTSTAMP:20260101T000000Z\r\nDTSTART:20270105T100000Z\r\nDTEND:20270105T110000Z\r\nSUMMARY:With UID\r\nEND:VEVENT\r\n'

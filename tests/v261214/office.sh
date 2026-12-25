@@ -29,9 +29,15 @@ if [[ "$profiles" != *",office,"* ]]; then
         || fail "Office is off in .env but hermes_collabora is running"
     [[ ! -f config/nginx/etc/nginx/snippets/office.conf ]] \
         && pass "no Office paths in nginx" || fail "snippets/office.conf exists while Office is off"
-    c="$(code /hosting/discovery)"
-    [[ "$c" != 200 ]] && pass "/hosting/discovery is not served (HTTP $c)" \
-        || fail "/hosting/discovery answers 200 while Office is off"
+    # With Office off the path falls through to "location /", which proxies to
+    # Authelia and gets its portal page (200), so the status code says nothing.
+    # What must not come back is Collabora's discovery XML.
+    if curl -sk --max-time 10 --resolve "${host}:443:127.0.0.1" "https://${host}/hosting/discovery" 2>/dev/null \
+            | grep -q 'wopi-discovery'; then
+        fail "/hosting/discovery serves Collabora's discovery while Office is off"
+    else
+        pass "/hosting/discovery does not serve Collabora's discovery"
+    fi
     done_check
 fi
 

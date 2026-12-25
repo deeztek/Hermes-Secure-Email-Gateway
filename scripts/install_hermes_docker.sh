@@ -2390,7 +2390,7 @@ generate_postfix_configs() {
         sed \
             -e "s|^myhostname = .*|myhostname = ${postfix_hostname}|" \
             -e "s|^myorigin = .*|myorigin = ${postfix_origin}|" \
-            -e "s|^mynetworks = .*|mynetworks = 127.0.0.1, ${ipv4_subnet}.0/24|" \
+            -e "s|^mynetworks = .*|mynetworks = !${ipv4_subnet}.1, 127.0.0.1, ${ipv4_subnet}.0/24|" \
             -e "s|^smtpd_tls_cert_file = .*|smtpd_tls_cert_file = /opt/hermes/ssl/bootstrap_hermes.pem|" \
             -e "s|^smtpd_tls_key_file = .*|smtpd_tls_key_file = /opt/hermes/ssl/bootstrap_hermes.key|" \
             -e "s|^smtpd_tls_CAfile = .*|smtpd_tls_CAfile = /opt/hermes/ssl/bootstrap_hermes.chain.pem|" \
@@ -4229,6 +4229,22 @@ render_ofelia_config() {
     else
         warn "Mailbox rules script build did not confirm success (see $LOG_FILE)."
         warn "Toggle any global rule off and on in Admin, System, Mailbox Rules to rebuild it."
+    fi
+
+    # Render the mail configuration the way every upgrade does (post_upgrade
+    # runs the same two generators): the seeded Message Rules go into
+    # SpamAssassin's local.cf, and Postfix, Amavis and the body milter get
+    # their network lists with the Docker gateway excluded. Without this a
+    # fresh box trusted the gateway (relay from the host) and left the
+    # Message Rules out until an admin saved the right pages.
+    out=$(docker exec hermes_commandbox curl -s --max-time 600 \
+              http://localhost:8888/schedule/regen_mail_config.cfm 2>>"$LOG_FILE")
+    echo "$out" >> "$LOG_FILE"
+    if [[ "$out" == *MAIL_CONFIG_REGEN_OK* ]]; then
+        log "  Mail configuration rendered (Message Rules, trusted networks)"
+    else
+        warn "Mail configuration render did not confirm success (see $LOG_FILE)."
+        warn "Re-run with:  docker exec hermes_commandbox curl -s http://localhost:8888/schedule/regen_mail_config.cfm"
     fi
 }
 

@@ -36,7 +36,9 @@ while read -r cand; do
         user="$cand"; break
     fi
 done < <(db "SELECT username FROM mailboxes WHERE nextcloud_enabled = 1 AND active = 1 AND mailbox_type = 'user' ORDER BY id")
-[[ -n "$user" ]] || { fail "no Nextcloud-enabled mailbox has a Nextcloud account to test with"; done_check; }
+# A fresh install has no mailboxes yet: nothing to test with is a skip, not a
+# failure (the checks above already ran).
+[[ -n "$user" ]] || { echo "  SKIP  no Nextcloud-enabled mailbox has a Nextcloud account to test with"; done_check; }
 
 # The importer must not connect to Hermes' own containers, whatever URL it is
 # given or sent to: a source server could otherwise point it at internal
