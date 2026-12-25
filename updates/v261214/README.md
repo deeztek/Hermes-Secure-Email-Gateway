@@ -4,7 +4,8 @@
 
 In progress. Outbound mail is encrypted again whenever the other server
 supports it. Mailbox encryption at rest works on every install, and webmail
-background jobs have enough memory for large mailboxes.
+background jobs have enough memory for large mailboxes. Nextcloud moves to
+35.0.4.
 
 ## New features
 
@@ -152,6 +153,9 @@ background jobs have enough memory for large mailboxes.
   left before it expires and what it is used for, yellow under 14 days and
   red under 7. (#439)
 
+- **Nextcloud 35.** Nextcloud moves from 34 to 35.0.4 (PHP 8.5.14). The
+  upgrade raises it automatically.
+
 - **Defaults sized for larger installs.** The IMAP process limit is now 4096
   (was 1024), MariaDB allows 500 connections (was 300) and its buffer pool is
   set to about 20% of the host's RAM (was 256 MB), and the Nextcloud PHP
@@ -293,6 +297,9 @@ What changes after the upgrade:
   the `msgs` table for the dashboard's inbound and outbound counts. It is
   built while mail keeps flowing; on a large message log it can take a few
   minutes.
+- **Nextcloud is upgraded from 34 to 35.0.4**, which adds a few minutes, and
+  Nextcloud is unavailable while it runs. If Nextcloud is still on 33, this
+  upgrade takes it to 34 only; 35 follows with a later release.
 - **Nextcloud Office stays off** (#423). Nothing changes unless you run
   `sudo ./scripts/office.sh enable` afterwards.
 - The upgrade shows these notes before it changes anything and again at the end.

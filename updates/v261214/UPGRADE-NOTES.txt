@@ -31,3 +31,7 @@ log database grows faster than before. Check System > System Logs > Log
 Retention. Lines from before the upgrade stay in the log files only.
 Postfix, the mail filter, DMARC and LDAP now send their log lines through
 hermes_syslog too; the upgrade rewrites their rsyslog mysql.conf files.
+
+Nextcloud: upgraded from 34 to 35.0.4. Nextcloud is unavailable for a few
+minutes while it runs. If Nextcloud is still on 33, it goes to 34 only this
+time; 35 follows with a later release.
