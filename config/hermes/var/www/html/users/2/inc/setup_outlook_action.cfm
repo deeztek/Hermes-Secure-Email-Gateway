@@ -1,9 +1,11 @@
 <!---
-SETUP DEVICES - OUTLOOK (WINDOWS) ACTION (#417)
+SETUP DEVICES - OUTLOOK ACTION (#417; Mac added in v261214)
 
-Creates the app password for this computer and reads the user's calendars
-and address books from Nextcloud, then sends the browser to the result page
-(setup_devices.cfm?device=outlook-result).
+Creates the app password for this computer and, for Windows, reads the
+user's calendars and address books from Nextcloud, then sends the browser to
+the result page: device=outlook-result (Windows) or outlook-mac-result (Mac,
+form.platform=mac). The Mac result page needs no collection list: macOS
+Calendar and Contacts find every calendar and address book themselves.
 
 App password: the same three steps as My App Passwords
 (inc/app_password_actions.cfm "create") and the Apple wizard
@@ -20,6 +22,11 @@ only). If listing fails the wizard still works: CalDAV Synchronizer's
 --->
 
 <cfparam name="form.label" default="">
+<cfparam name="form.platform" default="windows">
+
+<!--- Allowlist: only these two values pick the pages to return to. --->
+<cfset isMac = (form.platform EQ "mac")>
+<cfset backUrl = isMac ? "setup_devices.cfm?device=outlook-mac" : "setup_devices.cfm?device=outlook">
 
 <cfset thisUsername = session.email>
 <cfset labelTrim = Trim(form.label)>
@@ -29,12 +36,12 @@ only). If listing fails the wizard still works: CalDAV Synchronizer's
 <cfif labelTrim EQ "" OR Len(labelTrim) GT 100 OR REFind("^[A-Za-z0-9 ._()@+-]{1,100}$", labelTrim) EQ 0>
     <cfset session.setupDevicesError = "The computer name may use letters, digits, spaces and . _ ( ) @ + - (up to 100 characters).">
     <cfset session.m = 60>
-    <cflocation url="setup_devices.cfm?device=outlook&client=classic" addtoken="no">
+    <cflocation url="#backUrl#" addtoken="no">
 </cfif>
 <cfif REFind("^[^@\s""'`$\\;|&<>]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}$", thisUsername) EQ 0>
     <cfset session.setupDevicesError = "Your account name could not be read. Sign out and in again, then retry.">
     <cfset session.m = 60>
-    <cflocation url="setup_devices.cfm?device=outlook&client=classic" addtoken="no">
+    <cflocation url="#backUrl#" addtoken="no">
 </cfif>
 
 <!--- 1. Nextcloud token --->
@@ -45,7 +52,7 @@ only). If listing fails the wizard still works: CalDAV Synchronizer's
 <cfif ncAppPasswordResult NEQ "success" OR Len(ncAppPassword) EQ 0>
     <cfset session.setupDevicesError = "Could not create the app password in Nextcloud. Try again, or ask your administrator to check that Nextcloud is on for your mailbox.">
     <cfset session.m = 60>
-    <cflocation url="setup_devices.cfm?device=outlook&client=classic" addtoken="no">
+    <cflocation url="#backUrl#" addtoken="no">
 </cfif>
 <cfset newPlain = ncAppPassword>
 <cfset newNcTokenId = ncAppPasswordTokenId>
@@ -64,7 +71,7 @@ only). If listing fails the wizard still works: CalDAV Synchronizer's
 <cfcatch type="any">
     <cfset session.setupDevicesError = "Could not finish creating the app password (mail side). Try again.">
     <cfset session.m = 60>
-    <cflocation url="setup_devices.cfm?device=outlook&client=classic" addtoken="no">
+    <cflocation url="#backUrl#" addtoken="no">
 </cfcatch>
 </cftry>
 
@@ -82,7 +89,7 @@ only). If listing fails the wizard still works: CalDAV Synchronizer's
 <cfcatch type="any">
     <cfset session.setupDevicesError = "Could not save the app password. Try again.">
     <cfset session.m = 60>
-    <cflocation url="setup_devices.cfm?device=outlook&client=classic" addtoken="no">
+    <cflocation url="#backUrl#" addtoken="no">
 </cfcatch>
 </cftry>
 
@@ -91,6 +98,10 @@ only). If listing fails the wizard still works: CalDAV Synchronizer's
      folded into stdout because Lucee's cfexecute throws on stderr. --->
 <cfset collections = {"calendars": [], "addressbooks": []}>
 <cfset listOk = false>
+<cfif isMac>
+    <cfset session.outlookMacSetup = {"plain": newPlain, "label": labelTrim}>
+    <cflocation url="setup_devices.cfm?device=outlook-mac-result" addtoken="no">
+</cfif>
 <cftry>
     <cfset listArgs = ["-c", "exec /usr/local/bin/docker exec -u www-data hermes_nextcloud php /opt/hermes/scripts/dav_import.php list ""$1"" 2>&1", "sh", thisUsername]>
     <cfexecute name="/bin/sh"

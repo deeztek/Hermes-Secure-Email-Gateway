@@ -128,9 +128,9 @@ background jobs have enough memory for large mailboxes. Nextcloud moves to
   [Mailbox Rules](https://github.com/deeztek/Hermes-Secure-Email-Gateway/blob/main/docs/admin/03-email-server/mailbox-rules.md#redirects-and-forwards).
   (#414)
 
-- **Guided Outlook setup (Windows).** Set Up Your Devices asks which Outlook
-  the user has (the new Outlook cannot run the calendar add-in, and the page
-  says what to do instead), creates the app password, walks through manual
+- **Guided Outlook setup (Windows).** Set Up Your Devices supports Outlook
+  (classic) only and says so up front, with how to tell it apart from the new
+  Outlook (which cannot run the calendar add-in), creates the app password, walks through manual
   IMAP setup with copy buttons, warns prominently against letting Outlook
   sync the account to the Microsoft cloud, and lists the user's calendars, task lists and address books,
   including shared ones, with the Outlook folder for each. A **Download
@@ -168,6 +168,12 @@ background jobs have enough memory for large mailboxes. Nextcloud moves to
 
 ## Bug fixes
 
+- **Outlook for Mac setup said the servers are found automatically.** They
+  are not. Outlook for Mac now has the same guided setup as Outlook for
+  Windows: the page creates an app password for the Mac, then gives the
+  manual steps (Choose the provider, IMAP, Sync directly with IMAP, then
+  the server settings with copy buttons) and the Calendar and Contacts
+  steps, and warns against the Microsoft cloud option.
 - **Documentation links opened the old docs.** The Documentation button at
   the top of the Admin Console, the Help button in the User Console, and the
   links on System Settings (telemetry) and Authentication Settings (Storage

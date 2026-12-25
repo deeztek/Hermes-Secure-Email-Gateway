@@ -86,6 +86,12 @@ If "Connect your linked services" doesn't appear (some Thunderbird versions skip
 
 Outlook gets your email over IMAP, set up by hand. For your calendar, contacts and tasks it needs the free **CalDAV Synchronizer** add-in, which only runs in **classic** Outlook. The wizard guides you through it.
 
+> **Important: only Outlook (classic) is supported.** Windows has two different Outlook apps, each with its own icon:
+>
+> - Open the Windows **Start** menu, search for *Outlook* and open **Outlook (classic)**. The app called just **Outlook** is the new Outlook (on older Office versions, classic Outlook may also show as just **Outlook**).
+> - If the window has a **New Outlook** switch at the top right, it is the new Outlook. Do not add this account there: it runs no add-ins, so your calendar and contacts cannot sync, and it syncs your email through the Microsoft cloud.
+> - No Outlook (classic) on this computer? It comes with the Microsoft 365 desktop apps; ask whoever looks after your computer. Otherwise use Thunderbird, or webmail in the browser.
+
 > **Important: do not let Outlook sync this account to the Microsoft cloud.**
 > If Outlook shows **Sync your IMAP account**, or says your email will be synced or saved to the **Microsoft Cloud**, click **Cancel**. The new Outlook always does this, and Outlook's automatic account setup can too. Syncing to the Microsoft cloud means:
 >
@@ -96,18 +102,16 @@ Outlook gets your email over IMAP, set up by hand. For your calendar, contacts a
 > Already clicked Continue? Remove the account in Outlook and choose **Remove from all devices** (that also removes Microsoft's copy), revoke the app password in My App Passwords, and start again.
 
 1. On the device picker, click **Microsoft Outlook (Windows)**.
-2. Say which Outlook you have. In the Windows **Start** menu, classic Outlook is listed as **Outlook (classic)**; the new one is just **Outlook**, and shows a **New Outlook** switch at the top right of its window.
-   - **New Outlook:** do not add the account there. Switch back with that switch (**Switch back to classic Outlook**) or **Help** > **Go to classic Outlook**, then choose **Classic Outlook** in the wizard. Or use Thunderbird or webmail instead.
-3. **Classic Outlook:** enter a name for this computer and click **Create app password and continue**.
-4. **Copy the app password** at the top of the next page. It is shown only once; if you leave or refresh the page, revoke it in My App Passwords and start again.
-5. **Email, set up by hand** (Outlook's automatic setup can hand the account to the Microsoft cloud):
+2. Enter a name for this computer and click **Create app password and continue**.
+3. **Copy the app password** at the top of the next page. It is shown only once; if you leave or refresh the page, revoke it in My App Passwords and start again.
+4. **Email, set up by hand** (Outlook's automatic setup can hand the account to the Microsoft cloud):
    1. Outlook shows **Add account** by itself the first time it starts; otherwise **File** > **Add Account**.
    2. Enter your email address, click **Advanced options**, tick **Let me set up my account manually**, and click **Connect**.
    3. Choose **IMAP**. Enter the server name shown in the wizard, incoming port **993** with **SSL/TLS**, outgoing port **587** with **STARTTLS** (or 465 with SSL/TLS). Leave **Secure Password Authentication (SPA)** unticked. Click **Next**, then paste the app password.
    4. **Large mailbox:** Outlook copies the whole mailbox to the computer and gets slow and unreliable when it is very large. In **File** > **Account Settings** > **Account Settings**, double-click the account and set **Keep mail offline for** to 12 months or less. Older mail stays on the server and in webmail.
-6. **Install CalDAV Synchronizer:** close Outlook, download it from caldavsynchronizer.org (the wizard links to it), unzip it and run the installer, then open Outlook again. The ribbon now has a **Caldav Synchronizer** section.
-7. The wizard lists **your calendars, task lists and address books**, including ones shared with you, and tells you how many profiles to add. CalDAV Synchronizer syncs one of them per profile.
-8. **Add the profiles.** Quickest is to import them all at once:
+5. **Install CalDAV Synchronizer:** close Outlook, download it from caldavsynchronizer.org (the wizard links to it), unzip it and run the installer, then open Outlook again. The ribbon now has a **Caldav Synchronizer** section.
+6. The wizard lists **your calendars, task lists and address books**, including ones shared with you, and tells you how many profiles to add. CalDAV Synchronizer syncs one of them per profile.
+7. **Add the profiles.** Quickest is to import them all at once:
    1. Create the new folders the wizard lists, named exactly as shown (right-click your account's Calendar, Contacts or Tasks folder > **New Folder**).
    2. Click **Download profiles file** on the wizard page (`hermes-outlook-profiles.cdsp`; it holds no password).
    3. In the **Caldav Synchronizer** ribbon: **Synchronization Profiles** > **Import profiles**, and choose the file.
@@ -119,7 +123,25 @@ Outlook gets your email over IMAP, set up by hand. For your calendar, contacts a
 
 ## Setting up Microsoft Outlook (Mac)
 
+> **Consider a different mail app.** Outlook is built mainly for Microsoft's own services. Standard email (IMAP) is second-class in it: it has to be set up by hand to keep it out of the Microsoft cloud, and on a Mac Outlook does not do calendars and contacts for this server at all. On a Mac you have two solid options that set up email, calendar and contacts together: **iPhone, iPad, or Mac (Apple apps)**, where one downloadable profile sets up Apple Mail, Calendar and Contacts at once (see [Setting up iPhone or iPad](#setting-up-iphone-or-ipad-and-mac-with-apple-mail)), and **Thunderbird**, which is free and sets up all three by itself (see [Setting up Thunderbird](#setting-up-thunderbird-windows--mac--linux)). If you want to use Outlook anyway, follow the steps below.
+
 Outlook for Mac doesn't speak CalDAV or CardDAV at all, so calendar and contacts have to live in macOS's own Calendar and Contacts apps. The wizard page walks you through all three apps in order. If you only use Apple Mail, Calendar, and Contacts on the Mac, the **iPhone, iPad, or Mac (Apple apps)** path is faster — one downloadable profile sets up all three.
+
+Outlook for Mac does not find the server settings by itself, so email is set up by hand. The wizard guides you through it, the same way as for Outlook on Windows.
+
+> **Important: do not let Outlook sync this account to the Microsoft cloud.** After you choose **IMAP**, Outlook asks you to sign in for a better experience with the Microsoft cloud. Choose **Sync directly with IMAP** instead. Syncing to the Microsoft cloud means a copy of your email is kept in Microsoft's data centers, and Microsoft's servers sign in to this server with your app password.
+
+1. On the device picker, click **Microsoft Outlook (Mac)**.
+2. Enter a name for this Mac and click **Create app password and continue**.
+3. **Copy the app password** at the top of the next page. It is shown only once; if you leave or refresh the page, revoke it in My App Passwords and start again.
+4. **Email in Outlook, set up by hand:**
+   1. In Outlook, go to **Outlook** > **Settings** > **Accounts** > **+** > **Add Account**.
+   2. Enter your email address and click **Continue**.
+   3. In **Choose the provider**, click **IMAP**.
+   4. When Outlook asks you to sign in for a better experience with the Microsoft cloud, choose **Sync directly with IMAP**.
+   5. On the server settings page, enter your email address as the IMAP and SMTP username, the app password as both passwords, and the server name from the wizard for **IMAP Incoming Server** (port 993) and **SMTP Outgoing Server** (port 465), with **Use SSL to connect** ticked for both. Click **Add Account**.
+5. **Calendar:** in **Calendar** > **Settings** > **Accounts** > **+**, choose **Other CalDAV Account**, Account Type **Manual**, and enter your email address, the app password and the Server Address from the wizard. Click **Sign In**.
+6. **Contacts:** in **Contacts** > **Settings** > **Accounts** > **+**, choose **Other Contacts Account**, Account Type **CardDAV**, and enter the same three values. Click **Sign In**.
 
 ## Setting up a Linux desktop
 

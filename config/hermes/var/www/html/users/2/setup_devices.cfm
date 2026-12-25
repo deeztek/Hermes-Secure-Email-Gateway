@@ -195,7 +195,7 @@ existing rows is intentionally not offered.
         <div class="card-body text-center">
           <div class="mb-3"><i class="fab fa-apple fa-3x text-body"></i></div>
           <h5 class="card-title d-block w-100 text-center mb-2">Microsoft Outlook (Mac)</h5>
-          <p class="card-text text-muted mb-0">Outlook autodiscover for mail; macOS Calendar &amp; Contacts apps for calendar / contacts (Outlook for Mac has no DAV support).</p>
+          <p class="card-text text-muted mb-0">Guided setup: email in Outlook (set up by hand), calendar and contacts in the macOS Calendar and Contacts apps.</p>
         </div>
       </div>
     </a>
@@ -253,6 +253,9 @@ existing rows is intentionally not offered.
     </cfcase>
     <cfcase value="outlook-mac">
         <cfinclude template="./inc/setup_outlook_mac.cfm">
+    </cfcase>
+    <cfcase value="outlook-mac-result">
+        <cfinclude template="./inc/setup_outlook_mac_result.cfm">
     </cfcase>
     <cfcase value="linux">
         <cfinclude template="./inc/setup_linux.cfm">

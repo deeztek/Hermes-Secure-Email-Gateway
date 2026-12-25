@@ -4,29 +4,24 @@ SETUP DEVICES - MICROSOFT OUTLOOK (WINDOWS) (#224 Phase 2b, guided in #417)
 Outlook for Windows: built-in autodiscover for IMAP/SMTP, and the free
 CalDAV Synchronizer add-in for Calendar/Contacts/Tasks against Nextcloud.
 
-Three stages on url.client:
-  ""        which Outlook? (the new Outlook cannot load the add-in)
-  "new"     what works in the new Outlook, and how to go back to classic
-  "classic" name the computer; the form posts generate_outlook_setup to
-            inc/setup_outlook_action.cfm, which creates the app password,
-            lists the user's calendars and address books, and continues on
-            inc/setup_outlook_result.cfm (device=outlook-result).
+One page, classic Outlook only: a warning at the top says how to tell the
+two Outlook apps apart (the new Outlook runs no add-ins and syncs IMAP through
+the Microsoft cloud). The user names the computer; the form posts
+generate_outlook_setup to inc/setup_outlook_action.cfm, which creates the app
+password, lists the user's calendars and address books, and continues on
+inc/setup_outlook_result.cfm (device=outlook-result). Old links with
+url.client (classic/new, from the earlier which-Outlook chooser) land here too.
 
 Outlook for Mac is a separate card: it has no CalDAV/CardDAV, and CalDAV
 Synchronizer is Windows-only.
 --->
 
-<cfparam name="url.client" default="">
-<cfif NOT ListFind("classic,new", url.client)>
-  <cfset url.client = "">
-</cfif>
-
 <cfoutput>
 <div class="row mb-3">
   <div class="col-12">
-    <a href="setup_devices.cfm<cfif url.client NEQ ''>?device=outlook</cfif>" class="btn btn-link p-0 mb-2"><i class="fas fa-arrow-left"></i> <cfif url.client EQ "">Pick a different device<cfelse>Back</cfif></a>
+    <a href="setup_devices.cfm" class="btn btn-link p-0 mb-2"><i class="fas fa-arrow-left"></i> Pick a different device</a>
     <!--- #417: Outlook treats IMAP, CalDAV and CardDAV as second-class; say so
-         before the user invests in the setup. Shown on every stage. --->
+         before the user invests in the setup. --->
     <div class="alert alert-warning border-warning border-2 mb-3" role="alert">
       <h4 class="alert-heading"><i class="icon fas fa-exclamation-triangle"></i> Consider a different mail app</h4>
       <p>Outlook is built mainly for Microsoft's own services. Standard email (IMAP), calendars and contacts are second-class in it: email has to be set up by hand to keep it out of the Microsoft cloud, and calendars and contacts need a separate add-in with one profile for each calendar and address book.</p>
@@ -37,39 +32,16 @@ Synchronizer is Windows-only.
         <h3 class="card-title m-0"><i class="fab fa-windows"></i> Microsoft Outlook (Windows)</h3>
       </div>
 
-<cfif url.client EQ "">
       <div class="card-body">
-        <cfinclude template="setup_outlook_cloud_warning.cfm">
-        <p>Outlook gets your email by itself. For your calendar, contacts and tasks it needs the free <strong>CalDAV Synchronizer</strong> add-in, and add-ins only run in <strong>classic</strong> Outlook.</p>
-        <h5>Which Outlook do you have?</h5>
-        <ul>
-          <li>Open the Windows <strong>Start</strong> menu and search for <em>Outlook</em>. Classic Outlook is listed as <strong>Outlook (classic)</strong>; the new one is just <strong>Outlook</strong>.</li>
-          <li>In the new Outlook a <strong>New Outlook</strong> switch shows at the top right of the window.</li>
-        </ul>
-        <a href="setup_devices.cfm?device=outlook&client=classic" class="btn btn-primary me-2 mb-2">Classic Outlook</a>
-        <a href="setup_devices.cfm?device=outlook&client=new" class="btn btn-outline-secondary mb-2">New Outlook</a>
-      </div>
-
-<cfelseif url.client EQ "new">
-      <div class="card-body">
-        <cfinclude template="setup_outlook_cloud_warning.cfm">
-        <div class="alert alert-warning">
-          <h5 class="mb-1"><i class="icon fas fa-exclamation-triangle"></i> The new Outlook cannot sync your calendar and contacts</h5>
-          <p class="mb-0">It does not run add-ins such as CalDAV Synchronizer.</p>
+        <div class="alert alert-danger border-danger border-2" role="alert">
+          <h4 class="alert-heading"><i class="icon fas fa-exclamation-triangle"></i> Only Outlook (classic) is supported</h4>
+          <p>Windows has two different Outlook apps, each with its own icon. Use <strong>Outlook (classic)</strong>:</p>
+          <ul>
+            <li>Open the Windows <strong>Start</strong> menu, search for <em>Outlook</em> and open <strong>Outlook (classic)</strong>. The app called just <strong>Outlook</strong> is the new Outlook (on older Office versions, classic Outlook may also show as just <strong>Outlook</strong>).</li>
+            <li>If the window has a <strong>New Outlook</strong> switch at the top right, it is the new Outlook. Do not add this account there: it runs no add-ins, so your calendar and contacts cannot sync, and it syncs your email through the Microsoft cloud.</li>
+            <li>No Outlook (classic) on this computer? It comes with the Microsoft 365 desktop apps; ask whoever looks after your computer. Otherwise use <a href="setup_devices.cfm?device=thunderbird" class="alert-link">Thunderbird</a>, or webmail in the browser at <code>/nc</code>.</li>
+          </ul>
         </div>
-        <h5>Option 1: switch to classic Outlook (recommended)</h5>
-        <ol>
-          <li>In the new Outlook, use the <strong>New Outlook</strong> switch at the top right and choose <strong>Switch back to classic Outlook</strong>, or go to <strong>Help</strong> &rarr; <strong>Go to classic Outlook</strong>.</li>
-          <li>If neither is there, classic Outlook is not installed on this computer. It comes with Microsoft 365 desktop apps; ask whoever looks after your computer.</li>
-          <li>Then <a href="setup_devices.cfm?device=outlook&client=classic">set up classic Outlook</a>.</li>
-        </ol>
-        <h5>Option 2: use another mail app, or webmail</h5>
-        <p class="mb-2">Use <a href="setup_devices.cfm?device=thunderbird">Thunderbird</a>, which sets up email, calendar and contacts by itself, or use everything in the browser in webmail at <code>/nc</code>.</p>
-        <p class="mb-0">Do not add this account to the new Outlook: it always syncs IMAP accounts through the Microsoft cloud (see the warning above).</p>
-      </div>
-
-<cfelse>
-      <div class="card-body">
         <cfinclude template="setup_outlook_cloud_warning.cfm">
         <p>This sets up <strong>email, calendar, contacts and tasks</strong> in classic Outlook. You will get:</p>
         <ul>
@@ -79,7 +51,7 @@ Synchronizer is Windows-only.
         </ul>
       </div>
       <div class="card-footer">
-        <form method="post" action="setup_devices.cfm?device=outlook&client=classic">
+        <form method="post" action="setup_devices.cfm?device=outlook">
           <input type="hidden" name="action" value="generate_outlook_setup">
           <div class="row">
             <div class="col-md-6 mb-3">
@@ -92,7 +64,6 @@ Synchronizer is Windows-only.
           <a href="setup_devices.cfm" class="btn btn-link">Cancel</a>
         </form>
       </div>
-</cfif>
 
     </div>
   </div>

@@ -161,7 +161,7 @@ A condensed list. See [hermesseg.io/features](https://www.hermesseg.io/features/
 - Convert a departing user's mailbox into a shared mailbox, keeping their mail reachable instead of orphaned
 - User-defined Sieve rules (Mail Filters), plus administrator-defined global rules
 - Vacation auto-reply with date scoping and per-address filtering
-- Mobile device autoconfiguration via signed `.mobileconfig` profiles (iOS) and CalDAV/CardDAV autodiscovery
+- Guided device setup in the user portal: signed `.mobileconfig` profiles for iPhone, iPad and Mac, Android (DAVx5 plus K-9 Mail / Thunderbird), Thunderbird desktop, classic Outlook for Windows (manual IMAP so mail stays off the Microsoft cloud, plus a ready-made CalDAV Synchronizer profiles file for calendars and contacts), and Outlook for Mac (manual IMAP, with calendars and contacts in the macOS apps), with CalDAV/CardDAV autodiscovery
 - Personal email signatures (rich HTML, with template gallery)
 - External Sender Banner (inbound mail from outside the org gets a visual banner)
 
