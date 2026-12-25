@@ -142,6 +142,15 @@ archived mail may be deleted within an hour of the upgrade.
   for the mail account), so the user imports once instead of adding profiles
   one by one. (#417)
 
+- **Guided Outlook setup (Mac).** Outlook for Mac gets the same guided setup
+  as Windows: it first suggests the Apple apps or Thunderbird, which handle
+  mail, calendars and contacts, and says that Outlook for Mac does not
+  support calendars and contacts. It then fills in the computer name, creates
+  the app password, and walks through the manual IMAP setup (Choose the
+  provider, IMAP, **Sync directly with IMAP**, then the server settings with
+  copy buttons), warns against the Microsoft cloud option, and sets up
+  calendars and contacts in the macOS Calendar and Contacts apps. (#417)
+
 - **Inbound and outbound on the dashboard.** Messages Processed shows how
   many messages came in from outside and how many your users sent, and a
   **By direction** switch draws the chart as inbound and outbound lines.
@@ -172,11 +181,8 @@ archived mail may be deleted within an hour of the upgrade.
 ## Bug fixes
 
 - **Outlook for Mac setup said the servers are found automatically.** They
-  are not. Outlook for Mac now has the same guided setup as Outlook for
-  Windows: the page creates an app password for the Mac, then gives the
-  manual steps (Choose the provider, IMAP, Sync directly with IMAP, then
-  the server settings with copy buttons) and the Calendar and Contacts
-  steps, and warns against the Microsoft cloud option.
+  are not; the page now gives the manual steps (see Guided Outlook setup
+  (Mac) above).
 - **Documentation links opened the old docs.** The Documentation button at
   the top of the Admin Console, the Help button in the User Console, and the
   links on System Settings (telemetry) and Authentication Settings (Storage
